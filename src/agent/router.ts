@@ -12,6 +12,7 @@
  */
 import { Env } from "../types";
 import { API_VERSION, absolute } from "./config";
+import { publicOrigin } from "../lib/hosts";
 import { AgentHandlers } from "./deps";
 import {
 	CACHE_NEGOTIATED,
@@ -190,12 +191,12 @@ export async function handleAgentRoutes(
 	// ── Item 7: protected resource metadata ──────────────────────────────
 	if (path === "/.well-known/oauth-protected-resource") {
 		if (!isRead(request)) return methodNotAllowed(READ_ONLY);
-		return json(request, buildProtectedResource(env, "root"));
+		return json(request, buildProtectedResource(env, "root", publicOrigin(url)));
 	}
 
 	if (path === "/.well-known/oauth-protected-resource/mcp") {
 		if (!isRead(request)) return methodNotAllowed(READ_ONLY);
-		return json(request, buildProtectedResource(env, "mcp"));
+		return json(request, buildProtectedResource(env, "mcp", publicOrigin(url)));
 	}
 
 	// ── Authorization server metadata + agent_auth ───────────────────────

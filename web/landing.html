@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EleenAI: chat, images and web search in one assistant</title>
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+    <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta name="theme-color" content="#07071c">
+    <meta name="description" content="EleenAI is an AI assistant that chats, reads your images and documents, searches the web with sources, and makes images. Use it as a guest or sign in to keep your conversations.">
+    <!-- Served at https://eleenai.xyz/ (src/lib/hosts.ts). /landing is only its internal path. -->
+    <link rel="canonical" href="https://eleenai.xyz/">
+    <link rel="alternate" type="text/markdown" href="https://eleenai.xyz/index.md">
+    <link rel="preload" href="/scene-poster.webp" as="image" fetchpriority="high">
+    <!-- A plain page like privacy.html: the site's fonts and tokens, no script,
+         so it works under the site CSP and with JavaScript off. The chat itself
+         lives on app.eleenai.xyz. -->
+    <link rel="stylesheet" href="/src/styles/landing.css">
+</head>
+<body>
+    <header class="hero">
+        <!-- The robot from the live scene, as a still. Never filtered (DESIGN.md 2.1). -->
+        <img class="hero-scene" src="/scene-poster.webp" alt="" width="1920" height="1080" decoding="async" fetchpriority="high">
+        <div class="hero-scrim" aria-hidden="true"></div>
+
+        <div class="hero-body">
+            <a class="brand" href="/"><img src="/logo.webp" alt="EleenAI" width="160" height="40"></a>
+
+            <h1>Chat, make images and search the web in one place</h1>
+            <p class="lead">EleenAI is an AI assistant you can use straight away as a guest, in English or Arabic. Sign in from the chat to keep your conversations and pick up where you left off.</p>
+
+            <p class="actions">
+                <a class="cta" href="https://app.eleenai.xyz/">Start chatting</a>
+            </p>
+        </div>
+    </header>
+
+    <main class="page">
+        <section aria-labelledby="can-do">
+            <h2 id="can-do">What EleenAI can do</h2>
+            <dl class="abilities">
+                <div>
+                    <dt>Chat</dt>
+                    <dd>Answers appear as they are written. Choose a balanced, creative or logical reply style.</dd>
+                </div>
+                <div>
+                    <dt>Your files and photos</dt>
+                    <dd>Attach an image or a document and ask questions about it.</dd>
+                </div>
+                <div>
+                    <dt>Web search</dt>
+                    <dd>Looks things up live and lists the sources it used, so you can check them.</dd>
+                </div>
+                <div>
+                    <dt>Images</dt>
+                    <dd>Describe a picture in words and EleenAI draws it.</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="devs" aria-labelledby="devs">
+            <h2 id="devs">For developers and agents</h2>
+            <p>The same assistant is available over an HTTP API and an MCP server at <code>https://eleenai.xyz/mcp</code>. Guest calls need no key. <a href="/docs">Read the API docs</a> or the <a href="/auth.md">sign-in guide for agents</a>.</p>
+        </section>
+    </main>
+
+    <footer class="foot">
+        <p>EleenAI &copy; 2026, by CSECNIX Technologies</p>
+        <p><a href="/privacy">Privacy policy</a></p>
+    </footer>
+</body>
+</html>

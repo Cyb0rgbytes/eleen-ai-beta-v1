@@ -5,6 +5,7 @@
  */
 import { Env } from "../types";
 import { ORIGIN, absolute, clerkIssuer } from "./config";
+import { publicOrigin } from "../lib/hosts";
 
 // ─── Item 5: /.well-known/api-catalog ────────────────────────────────────────
 
@@ -106,11 +107,13 @@ export function buildApiCatalog(): unknown {
  * fetches `/.well-known/oauth-protected-resource/mcp`, so serving only the
  * root document leaves MCP's OAuth discovery broken.
  */
-export function buildProtectedResource(env: Env, variant: "root" | "mcp"): unknown {
+export function buildProtectedResource(env: Env, variant: "root" | "mcp", origin: string = ORIGIN): unknown {
 	const isMcp = variant === "mcp";
 
 	return {
-		resource: isMcp ? absolute("/mcp") : ORIGIN,
+		// The host the client actually connected to (src/lib/hosts.ts
+		// publicOrigin): an MCP client refuses a document naming another server.
+		resource: isMcp ? `${origin}/mcp` : origin,
 		authorization_servers: [clerkIssuer(env)],
 		bearer_methods_supported: ["header"],
 		scopes_supported: ["chat", "image", "vision", "search"],
@@ -196,11 +199,11 @@ export function buildAuthorizationServer(env: Env): unknown {
  * failed, so the parameter is conditional on a token actually being supplied.
  */
 export function bearerChallenge(request: Request, variant: "root" | "mcp" = "root"): string {
-	const metadataUrl = absolute(
-		variant === "mcp"
-			? "/.well-known/oauth-protected-resource/mcp"
-			: "/.well-known/oauth-protected-resource",
-	);
+	// On the host the request came in on, so the document it points at names
+	// that same host as the resource.
+	const metadataUrl =
+		publicOrigin(new URL(request.url)) +
+		(variant === "mcp" ? "/.well-known/oauth-protected-resource/mcp" : "/.well-known/oauth-protected-resource");
 
 	const presentedToken = /^Bearer\s+\S/i.test(request.headers.get("authorization") || "");
 

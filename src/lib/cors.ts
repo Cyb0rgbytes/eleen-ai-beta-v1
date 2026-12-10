@@ -8,10 +8,13 @@
  * though CORS is not itself an authentication mechanism.
  */
 
-// Only the page itself. assets.eleenai.xyz serves bucket objects under
-// their stored types and never calls the API, so it gets no credentialed
-// access (final audit #16).
-const ALLOWED_ORIGINS = new Set(["https://eleenai.xyz"]);
+import { APEX_ORIGIN, APP_ORIGIN } from "./hosts";
+
+// Only the site's own pages: the chat on app.eleenai.xyz, and the main domain
+// it lived on before the host split (src/lib/hosts.ts). assets.eleenai.xyz
+// serves bucket objects under their stored types and never calls the API, so
+// it gets no credentialed access (final audit #16).
+const ALLOWED_ORIGINS = new Set([APEX_ORIGIN, APP_ORIGIN]);
 
 /** Local dev servers, allowed only when not running in production. */
 const DEV_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;

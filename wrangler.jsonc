@@ -35,6 +35,11 @@
 			"/privacy.html",
 			"/studio",
 			"/studio.html",
+			// The main domain's landing page (src/lib/hosts.ts): through the
+			// Worker for the security headers, and so app.eleenai.xyz can send it
+			// back to the main domain.
+			"/landing",
+			"/landing.html",
 			// M5.5: the manifest, the service worker and its offline page, for the
 			// security headers and their own content type and cache rules.
 			"/manifest.webmanifest",
