@@ -1,0 +1,250 @@
+/*
+ * The landing page (web/landing.html), served as https://eleenai.xyz/ while
+ * the chat lives on app.eleenai.xyz (src/lib/hosts.ts). No script: the
+ * site's fonts and tokens only, dark theme, like privacy-page.css.
+ *
+ * One memorable thing: the robot from the live scene, full bleed and never
+ * filtered (DESIGN.md 2.1). Legibility comes from a scrim on the reading
+ * side, in the scrim colour the chat page uses. Everything else stays quiet.
+ * Logical properties throughout, so the page can mirror later.
+ */
+@import "./fonts.css";
+@import "./tokens.css";
+@import "./base.css";
+
+/* base.css pads the body for the chat's floating panels and paints glows for
+   the scene; this page runs edge to edge on one flat colour, the scrim's, so
+   the hero fades into the page without a seam. */
+body {
+	padding: 0;
+	background: rgb(var(--scrim-rgb));
+}
+
+/* ── Hero: the scene, a scrim, and the reading column on the start side ── */
+
+.hero {
+	position: relative;
+	display: grid;
+	align-items: center;
+	min-block-size: min(92svh, 60rem);
+	overflow: hidden;
+	isolation: isolate;
+}
+
+/* The poster's robot sits near its horizontal centre. The image box starts a
+   third of the way in, so the robot lands beside the text, not under it. */
+.hero-scene {
+	position: absolute;
+	inset-block: 0;
+	inset-inline: 30% 0;
+	z-index: -2;
+	inline-size: 70%;
+	block-size: 100%;
+	object-fit: cover;
+	object-position: 46% 55%;
+}
+
+.hero-scrim {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	background:
+		linear-gradient(to right, rgb(var(--scrim-rgb)) 0%, rgb(var(--scrim-rgb)) 30%, rgb(var(--scrim-rgb) / 0.55) 46%, rgb(var(--scrim-rgb) / 0) 62%),
+		linear-gradient(to top, rgb(var(--scrim-rgb)) 0%, rgb(var(--scrim-rgb) / 0) 24%);
+}
+
+.hero-body {
+	inline-size: min(100% - 2 * var(--sp-4), 72rem);
+	margin-inline: auto;
+	padding-block: calc(var(--sp-4) * 3);
+}
+
+.hero-body > * {
+	max-inline-size: 34rem;
+}
+
+.brand {
+	display: inline-block;
+	margin-block-end: calc(var(--sp-4) * 2);
+}
+
+.brand img {
+	display: block;
+	block-size: 40px;
+	inline-size: auto;
+	filter: var(--logo-shadow);
+}
+
+.hero h1 {
+	margin-block-end: var(--sp-3);
+	font-size: clamp(var(--fs-xl), 1.2rem + 2.6vw, 3.25rem);
+	font-weight: 600;
+	line-height: 1.12;
+	letter-spacing: -0.02em;
+	color: var(--text-strong);
+	text-wrap: balance;
+}
+
+.lead {
+	margin-block-end: calc(var(--sp-4) * 1.5);
+	font-size: var(--fs-lg);
+	line-height: 1.5;
+	color: var(--text);
+	text-wrap: pretty;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--sp-3) var(--sp-4);
+}
+
+.cta {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: 3rem;
+	padding-inline: var(--sp-4);
+	border-radius: 999px;
+	font-size: var(--fs-md);
+	font-weight: 500;
+	color: var(--on-accent);
+	text-decoration: none;
+	background: var(--accent);
+	box-shadow: var(--shadow-cta);
+	transition: background-color var(--dur-state) var(--ease), transform var(--dur-state) var(--ease);
+}
+
+.cta:hover {
+	background: var(--accent-hover, var(--accent));
+}
+
+.cta:active {
+	transform: translateY(1px);
+}
+
+/* ── Below the fold: plain reading, no cards ── */
+
+.page {
+	inline-size: min(100% - 2 * var(--sp-4), 72rem);
+	margin-inline: auto;
+	padding-block: calc(var(--sp-4) * 2.5) calc(var(--sp-4) * 2);
+}
+
+.page h2 {
+	margin-block-end: var(--sp-4);
+	font-size: var(--fs-lg);
+	font-weight: 600;
+	color: var(--text-strong);
+}
+
+.abilities {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+	gap: var(--sp-4) calc(var(--sp-4) * 1.5);
+}
+
+.abilities > div {
+	padding-block-start: var(--sp-3);
+	border-block-start: 2px solid var(--accent-line);
+}
+
+.abilities dt {
+	margin-block-end: 0.35rem;
+	font-weight: 600;
+	color: var(--text-strong);
+}
+
+.abilities dd {
+	line-height: 1.6;
+	color: var(--text-dim);
+}
+
+.devs {
+	margin-block-start: calc(var(--sp-4) * 2.5);
+	max-inline-size: 44rem;
+}
+
+.devs h2 {
+	margin-block-end: var(--sp-2);
+}
+
+.devs p {
+	line-height: 1.65;
+	color: var(--text-dim);
+}
+
+.page a,
+.foot a {
+	color: var(--accent-text);
+	text-underline-offset: 3px;
+	text-decoration-color: var(--link-line);
+}
+
+code {
+	font-family: var(--font-mono);
+	font-size: 0.9em;
+	color: var(--text);
+	overflow-wrap: anywhere;
+}
+
+.foot {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: var(--sp-2) var(--sp-4);
+	inline-size: min(100% - 2 * var(--sp-4), 72rem);
+	margin-inline: auto;
+	padding-block: var(--sp-3) var(--sp-4);
+	font-size: var(--fs-xs);
+	color: var(--text-faint);
+	border-block-start: 1px solid var(--line);
+}
+
+/* Keyboard focus, visible on every link (base.css may already set this; this keeps it explicit). */
+a:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 3px;
+	border-radius: 4px;
+}
+
+/* ── Narrow screens: robot on top, text below a bottom scrim ── */
+
+@media (max-width: 44rem) {
+	.hero {
+		align-items: end;
+		min-block-size: 88svh;
+	}
+
+	/* The robot above, the text below: the image fills the top half only. */
+	.hero-scene {
+		inset-inline: 0;
+		inset-block: 0 auto;
+		inline-size: 100%;
+		block-size: 58%;
+		object-position: 48% 72%;
+	}
+
+	.hero-scrim {
+		background: linear-gradient(to top, rgb(var(--scrim-rgb)) 0%, rgb(var(--scrim-rgb)) 46%, rgb(var(--scrim-rgb) / 0.6) 54%, rgb(var(--scrim-rgb) / 0) 66%);
+	}
+
+	.hero-body {
+		padding-block: var(--sp-4) calc(var(--sp-4) * 1.5);
+	}
+
+	.brand {
+		margin-block-end: var(--sp-4);
+	}
+
+	.lead {
+		font-size: var(--fs-md);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cta {
+		transition: none;
+	}
+}

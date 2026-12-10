@@ -22,6 +22,10 @@ import { bearerChallenge } from "./agent/wellknown";
 import { cspMode, withSecurityHeaders } from "./lib/security-headers";
 import { isPwaPath, withPwaHeaders } from "./lib/pwa";
 import { corsHeaders, handlePreflight } from "./lib/cors";
+import { ASSETS_HOST, hostRoute, isProductionHost } from "./lib/hosts";
+import { prefersMarkdown } from "./agent/negotiate";
+import { CACHE_NEGOTIATED } from "./agent/http";
+import { LINK_HEADER_HOME } from "./agent/links";
 import {
 	ValidationError,
 	validateChatBody,
@@ -309,7 +313,7 @@ async function route(
 ): Promise<Response> {
 	{
 		// ── Serve R2 Assets (Spline) ─────────────────────────────────────
-		if (url.hostname === "assets.eleenai.xyz" || url.pathname.endsWith(".splinecode")) {
+		if (url.hostname === ASSETS_HOST || url.pathname.endsWith(".splinecode")) {
 			if (request.method === "OPTIONS") {
 				return new Response(null, {
 					headers: {
@@ -339,6 +343,20 @@ async function route(
 			headers.set("Cache-Control", "public, max-age=31536000"); // Cache for 1 year
 
 			return new Response(object.body, { headers });
+		}
+
+		// ── Host split (src/lib/hosts.ts, docs/DOMAINS.md) ──────────────
+		// eleenai.xyz is the landing page; the chat lives on app.eleenai.xyz.
+		// The API, MCP and agent documents answer on both and never redirect.
+		const hosted = hostRoute(url, request.method, env.HOST_SPLIT === "on");
+		if (hosted && "redirect" in hosted) {
+			// 308 keeps the method and body. no-store, so switching the split
+			// off again isn't undone by redirects cached in browsers.
+			return new Response(null, { status: 308, headers: { location: hosted.redirect, "cache-control": "no-store" } });
+		}
+		// An agent asking "/" for markdown still gets the home document below.
+		if (hosted && !prefersMarkdown(request.headers.get("accept"))) {
+			return serveLanding(request, env, hosted.rewrite);
 		}
 
 		// ── Agent-readiness surfaces ─────────────────────────────────────
@@ -492,7 +510,24 @@ async function route(
 }
 
 function isProduction(url: URL): boolean {
-	return url.hostname.endsWith("eleenai.xyz");
+	return isProductionHost(url);
+}
+
+/**
+ * The landing page (web/landing.html) as the main domain's "/". Decorated
+ * like the negotiated homepage in src/agent/router.ts: one URL, two variants
+ * (HTML here, markdown for agents), so the same Link, Vary and cache headers.
+ */
+async function serveLanding(request: Request, env: Env, path: string): Promise<Response> {
+	const asset = await env.ASSETS.fetch(new Request(new URL(path, request.url), request));
+	const page = new Response(asset.body, asset);
+	if (page.headers.get("content-type") === "text/html") {
+		page.headers.set("content-type", "text/html; charset=utf-8");
+	}
+	page.headers.set("link", LINK_HEADER_HOME);
+	page.headers.append("vary", "Accept");
+	page.headers.set("cache-control", CACHE_NEGOTIATED);
+	return page;
 }
 
 interface RouteDefinition {

@@ -5,9 +5,14 @@
  * origin is a one-line change rather than a grep across a dozen files.
  */
 import { Env } from "../types";
+import { APEX_ORIGIN } from "../lib/hosts";
 
-/** Canonical public origin. No trailing slash. */
-export const ORIGIN = "https://eleenai.xyz";
+/**
+ * Canonical public origin. No trailing slash. The API and MCP are served on
+ * app.eleenai.xyz too, but the main domain stays the address agents are given
+ * (src/lib/hosts.ts).
+ */
+export const ORIGIN = APEX_ORIGIN;
 
 /**
  * Last modification date advertised in the sitemap, as YYYY-MM-DD.

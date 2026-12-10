@@ -7,8 +7,12 @@
  * instance was accepted there. One list, imported by both, keeps them equal.
  */
 
-const SITE_ORIGIN = "https://eleenai.xyz";
+import { APEX_ORIGIN, APP_ORIGIN } from "./hosts";
+
 const DEV_ORIGIN = "http://localhost:8787";
+
+/** The chat runs on app.eleenai.xyz (src/lib/hosts.ts); eleenai.xyz stays for tokens minted before the split. */
+const SITE_ORIGINS = [APEX_ORIGIN, APP_ORIGIN];
 
 /**
  * Origins whose Clerk tokens this request may carry. The local dev origin
@@ -18,7 +22,7 @@ const DEV_ORIGIN = "http://localhost:8787";
  */
 export function authorizedParties(url: URL): string[] {
 	const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-	return local ? [SITE_ORIGIN, DEV_ORIGIN] : [SITE_ORIGIN];
+	return local ? [...SITE_ORIGINS, DEV_ORIGIN] : [...SITE_ORIGINS];
 }
 
 /**

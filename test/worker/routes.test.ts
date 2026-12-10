@@ -495,8 +495,10 @@ describe("hardening (final audit)", () => {
 	});
 
 	it("accepts localhost tokens only when the Worker itself runs on localhost", () => {
-		expect(authorizedParties(new URL("https://eleenai.xyz/api/chat"))).toEqual(["https://eleenai.xyz"]);
-		expect(authorizedParties(new URL("https://eleen-ai-beta-v1.example.workers.dev/api/chat"))).toEqual(["https://eleenai.xyz"]);
+		const site = ["https://eleenai.xyz", "https://app.eleenai.xyz"];
+		expect(authorizedParties(new URL("https://eleenai.xyz/api/chat"))).toEqual(site);
+		expect(authorizedParties(new URL("https://app.eleenai.xyz/api/chat"))).toEqual(site);
+		expect(authorizedParties(new URL("https://eleen-ai-beta-v1.example.workers.dev/api/chat"))).toEqual(site);
 		expect(authorizedParties(new URL("http://localhost:8787/api/chat"))).toContain("http://localhost:8787");
 		expect(authorizedParties(new URL("http://127.0.0.1:8787/api/chat"))).toContain("http://localhost:8787");
 	});
