@@ -288,8 +288,9 @@ describe("models", () => {
 		expect(body.default).toBe("@cf/google/gemma-4-26b-a4b-it");
 		expect(body.models.find((m) => m.id === body.default)?.access).toBe("guest");
 		expect(body.models.find((m) => m.tier === "reasoning")?.access).toBe("sign-in");
-		// Third-party models are listed, unavailable until Unified Billing is on.
-		expect(body.models.find((m) => m.id === "openai/gpt-5.5")?.access).toBe("unavailable");
+		// Unified Billing is on in wrangler.jsonc: third-party models are listed by plan.
+		expect(body.models.find((m) => m.id === "openai/gpt-5.5")?.access).toBe("upgrade");
+		expect(body.models.find((m) => m.id === "anthropic/claude-haiku-5.5")?.access).toBe("sign-in");
 		expect(body.models.some((m) => m.access === "key-required")).toBe(false);
 	});
 
@@ -333,7 +334,7 @@ describe("chat model selection", () => {
 		expect(body.reason).toBe("sign-in");
 	});
 
-	it("refuses a third-party model while Unified Billing is off, before any provider call", async () => {
+	it("sends a guest asking for a third-party model to sign in, before any provider call", async () => {
 		const response = await fetchWorker("/api/chat/guest", {
 			method: "POST",
 			headers,
@@ -341,7 +342,7 @@ describe("chat model selection", () => {
 		});
 		expect(response.status).toBe(403);
 		const body = (await response.json()) as { reason: string };
-		expect(body.reason).toBe("unavailable");
+		expect(body.reason).toBe("sign-in");
 	});
 
 	it("passes an MCP tier argument through to the same checks", async () => {

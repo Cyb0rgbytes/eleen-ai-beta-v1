@@ -140,7 +140,7 @@ describe("plans", () => {
 
 	it("refuses a third-party model to everyone while Unified Billing is off", async () => {
 		const fake = fakeAi();
-		const result = await chat(ALICE, ask("anthropic/claude-haiku-5.5"), fake.ai);
+		const result = await chat(ALICE, ask("anthropic/claude-haiku-5.5"), fake.ai, "/api/chat", { UNIFIED_BILLING: undefined });
 		expect(result.status).toBe(403);
 		expect(JSON.parse(result.raw)).toMatchObject({ reason: "unavailable" });
 		expect(fake.chatCalls()).toHaveLength(0);
