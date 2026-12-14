@@ -18,7 +18,7 @@ import { ApiError } from "../api/client";
 import { currentLang, t } from "../i18n";
 import { showToast } from "../ui/toast";
 import { createTask, deleteTask, listTasks, markTaskRead, patchTask, runTaskNow } from "./api";
-import type { MountView } from "./shell";
+import type { MountView, WorkspaceContext } from "./shell";
 import { button, el, emptyState, errorState, field, input, loadingState, pageHead, relativeTime, select, signInState, textarea } from "./ui";
 
 function pad(n: number): string {
@@ -47,29 +47,22 @@ function errorMessage(error: unknown): string {
 	return error instanceof ApiError && error.kind === "validation" && error.message ? error.message : t("workspaceSaveFailed");
 }
 
-export const mount: MountView = (root, _view, context) => {
-	const newButton = button("ws-button primary", t("scheduledNew"), "plus");
-	const body = el("div", "ws-body");
-	root.append(pageHead(t("navScheduled"), t("scheduledIntro"), newButton), body);
+let openDialog: HTMLDialogElement | null = null;
 
-	if (!context.signedIn()) {
-		newButton.hidden = true;
-		body.append(signInState("navScheduled", context.openSignIn));
-		return;
-	}
+/** Close the task form if one is open (it then resolves with null). */
+export function closeTaskForm(): void {
+	openDialog?.close();
+}
 
-	let tasks: ScheduledTask[] = [];
-	let dialog: HTMLDialogElement | null = null;
-
-	function closeDialog() {
-		dialog?.close();
-		dialog?.remove();
-		dialog = null;
-	}
-
-	/** The create and edit form, in a modal dialog. */
-	function openForm(existing?: ScheduledTask) {
-		closeDialog();
+/**
+ * The create and edit form, in a modal dialog. Resolves with the saved task,
+ * or null when cancelled. Also opened from the Library's New menu.
+ */
+export function openTaskForm(context: Pick<WorkspaceContext, "changed">, existing?: ScheduledTask): Promise<ScheduledTask | null> {
+	closeTaskForm();
+	return new Promise((resolve) => {
+		const d = el("dialog", "ws-dialog");
+		let result: ScheduledTask | null = null;
 		const form = el("form", "ws-form");
 		const heading = el("h2", "ws-dialog-title", existing ? existing.title : t("scheduledNew"));
 		const title = input("title", existing?.title ?? "", MAX_TASK_TITLE_CHARS);
@@ -109,7 +102,7 @@ export const mount: MountView = (root, _view, context) => {
 		const status = el("p", "ws-form-error");
 		status.setAttribute("role", "alert");
 		const cancel = button("ws-button", t("workspaceCancel"));
-		cancel.addEventListener("click", closeDialog);
+		cancel.addEventListener("click", () => d.close());
 		const save = el("button", "ws-button primary", t("workspaceSave"));
 		save.type = "submit";
 		const actions = el("div", "ws-form-actions");
@@ -143,10 +136,8 @@ export const mount: MountView = (root, _view, context) => {
 			save.disabled = true;
 			status.textContent = "";
 			try {
-				const task = existing ? await patchTask(existing.id, input) : await createTask(input);
-				tasks = existing ? tasks.map((x) => (x.id === task.id ? task : x)) : [...tasks, task];
-				closeDialog();
-				draw();
+				result = existing ? await patchTask(existing.id, input) : await createTask(input);
+				d.close();
 				showToast(t(existing ? "taskSaved" : "taskCreated"), "success");
 				context.changed("scheduled");
 			} catch (error) {
@@ -155,18 +146,40 @@ export const mount: MountView = (root, _view, context) => {
 			}
 		});
 
-		const d = el("dialog", "ws-dialog");
 		d.setAttribute("aria-labelledby", "ws-task-heading");
 		heading.id = "ws-task-heading";
 		d.append(form);
 		d.addEventListener("close", () => {
 			d.remove();
-			if (dialog === d) dialog = null;
+			if (openDialog === d) openDialog = null;
+			resolve(result);
 		});
 		document.body.append(d);
-		dialog = d;
+		openDialog = d;
 		d.showModal();
 		title.focus();
+	});
+}
+
+export const mount: MountView = (root, _view, context) => {
+	const newButton = button("ws-button primary", t("scheduledNew"), "plus");
+	const body = el("div", "ws-body");
+	root.append(pageHead(t("navScheduled"), t("scheduledIntro"), newButton), body);
+
+	if (!context.signedIn()) {
+		newButton.hidden = true;
+		body.append(signInState("navScheduled", context.openSignIn));
+		return;
+	}
+
+	let tasks: ScheduledTask[] = [];
+
+	function openForm(existing?: ScheduledTask) {
+		void openTaskForm(context, existing).then((task) => {
+			if (!task || context.signal.aborted) return;
+			tasks = existing ? tasks.map((x) => (x.id === task.id ? task : x)) : [...tasks, task];
+			draw();
+		});
 	}
 
 	function row(task: ScheduledTask): HTMLElement {
@@ -276,5 +289,5 @@ export const mount: MountView = (root, _view, context) => {
 
 	newButton.addEventListener("click", () => openForm());
 	void load();
-	return closeDialog;
+	return closeTaskForm;
 };
