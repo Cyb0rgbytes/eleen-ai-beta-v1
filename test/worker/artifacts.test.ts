@@ -7,6 +7,7 @@ import { env } from "cloudflare:workers";
 import { FRAME_CSP } from "../../src/artifacts/frame";
 import { ARTIFACT_MAX_TOKENS } from "../../src/artifacts/prompt";
 import { setTestAuthenticator } from "../../src/lib/auth";
+import { APP_ORIGIN } from "../../src/lib/hosts";
 import type { ArtifactSummary } from "../../src/shared/artifacts";
 import { TEST_USER_HEADER, api, chat, fakeAi, send } from "./helpers";
 
@@ -35,7 +36,7 @@ async function historyOn(user: string) {
 
 describe("GET /artifact-frame", () => {
 	it("is a blank document with the sandbox policy, frameable by this origin only", async () => {
-		const { response } = await send("/artifact-frame", null);
+		const { response } = await send(`${APP_ORIGIN}/artifact-frame`, null);
 		expect(response.status).toBe(200);
 		expect(response.headers.get("content-type")).toContain("text/html");
 		expect(response.headers.get("content-security-policy")).toBe(FRAME_CSP);

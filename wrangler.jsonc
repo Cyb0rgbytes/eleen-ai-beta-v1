@@ -148,6 +148,8 @@
 		"CSP_MODE": "enforce",
 		// Studio's daily ceiling on provider spend: $1, in millionths of a dollar.
 		// Unset means no paid generation at all (src/lib/spend.ts).
-		"STUDIO_DAILY_SPEND_MICROS": "1000000"
+		"STUDIO_DAILY_SPEND_MICROS": "1000000",
+		// Landing page on eleenai.xyz, the chat on app.eleenai.xyz (docs/DOMAINS.md).
+		"HOST_SPLIT": "on"
 	}
 }

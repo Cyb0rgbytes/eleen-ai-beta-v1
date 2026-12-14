@@ -83,7 +83,7 @@ export interface Sent {
 	ctx: ExecutionContext;
 }
 
-/** One request as `user` (null for signed out). */
+/** One request as `user` (null for signed out). `path` may be a full URL, for another host. */
 export async function send(
 	path: string,
 	user: string | null,
@@ -95,7 +95,7 @@ export async function send(
 	if (init.body && !headers.has("content-type")) headers.set("content-type", "application/json");
 	const ctx = createExecutionContext();
 	const testEnv = { ...env, AI: ai, BURST: undefined } as unknown as Env;
-	const response = await worker.fetch(new Request(`${ORIGIN}${path}`, { ...init, headers }), testEnv, ctx);
+	const response = await worker.fetch(new Request(path.startsWith("https://") ? path : `${ORIGIN}${path}`,{ ...init, headers }), testEnv, ctx);
 	return { response, ctx };
 }
 
