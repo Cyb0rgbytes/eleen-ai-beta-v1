@@ -114,7 +114,7 @@ export function openPlansDialog(usage: Usage | null): void {
 	openStudio.href = "/studio";
 	studio.append(studioList, openStudio);
 
-	const current = usage?.plan === "studio" ? studio : free;
+	const current = usage && usage.plan !== "free" ? studio : free;
 	current.classList.add("is-current");
 	current.querySelector(".plan-name")?.append(el("span", "ws-badge is-new", t("planCurrent")));
 	grid.append(free, studio);

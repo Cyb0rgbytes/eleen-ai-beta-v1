@@ -36,7 +36,9 @@ describe("GET /api/v1/usage", () => {
 			expect(quota).toEqual({ bucket: quota.bucket, used: 0, limit: RULES[quota.bucket].user.limit });
 		}
 		expect(body.usage.plan).toBe("free");
-		expect(body.usage.credits).toBe(0);
+		// Free's monthly allowance, granted on this first read.
+		expect(body.usage).toMatchObject({ credits: 100, allowance: 100, allowanceTotal: 100, purchased: 0 });
+		expect(body.usage.renewsAt).toBeGreaterThan(Date.now());
 		expect(body.usage.resetSeconds).toBeGreaterThan(0);
 		expect(body.usage.resetSeconds).toBeLessThanOrEqual(3600);
 	});

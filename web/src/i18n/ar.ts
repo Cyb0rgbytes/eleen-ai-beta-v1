@@ -446,6 +446,8 @@ export const ar: Partial<Record<MessageKey, string>> = {
 	accountLoading: "جارٍ التحميل…",
 	plansTitle: "الخطط",
 	planFree: "مجاني",
+	planPro: "احترافي",
+	planMax: "ماكس",
 	planStudio: "الاستوديو",
 	planCurrent: "الحالية",
 	planFreePrice: "مجاني، بحدود لكل ساعة",

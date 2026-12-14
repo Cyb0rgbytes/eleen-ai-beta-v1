@@ -37,7 +37,11 @@ describe("parseUsage", () => {
 			],
 			resetSeconds: 120,
 			credits: 40,
-			plan: "studio",
+			allowance: 30,
+			allowanceTotal: 2000,
+			purchased: 10,
+			renewsAt: 1_800_000_000_000,
+			plan: "pro",
 		});
 		expect(usage).toEqual({
 			quotas: [
@@ -46,7 +50,11 @@ describe("parseUsage", () => {
 			],
 			resetSeconds: 120,
 			credits: 40,
-			plan: "studio",
+			allowance: 30,
+			allowanceTotal: 2000,
+			purchased: 10,
+			renewsAt: 1_800_000_000_000,
+			plan: "pro",
 		});
 	});
 
