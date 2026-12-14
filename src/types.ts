@@ -75,6 +75,13 @@ export interface Env {
 	CSP_MODE?: string;
 
 	/**
+	 * "on" splits the hosts: the landing page on eleenai.xyz, the chat on
+	 * app.eleenai.xyz (src/lib/hosts.ts, docs/DOMAINS.md). Anything else, or
+	 * unset, leaves every host serving everything as before.
+	 */
+	HOST_SPLIT?: string;
+
+	/**
 	 * Master key for users' stored provider keys: 32 random bytes, base64.
 	 * Set via `wrangler secret put KEY_ENCRYPTION_KEY`. Without it the key
 	 * store is unavailable and premium models stay locked (src/lib/keys.ts).
