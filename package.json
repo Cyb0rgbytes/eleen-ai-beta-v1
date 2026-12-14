@@ -17,7 +17,7 @@
 		"publish": true
 	},
 	"devDependencies": {
-		"@cloudflare/vitest-plugin": "1.4.2",
+		"@cloudflare/vitest-plugin": "1.11.3",
 		"@phosphor-icons/core": "2.1.1",
 		"@playwright/test": "^1.64.1",
 		"@types/node": "24.10.1",
@@ -25,8 +25,8 @@
 		"happy-dom": "21.0.4",
 		"typescript": "5.9.3",
 		"vite": "^8.3.4",
-		"vitest": "^4.1.11",
-		"wrangler": "^4.151.0"
+		"vitest": "^4.1.12",
+		"wrangler": "^4.173.1"
 	},
 	"private": true,
 	"scripts": {
