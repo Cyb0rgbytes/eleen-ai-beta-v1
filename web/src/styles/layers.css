@@ -8,6 +8,7 @@
  *   3     loader       #spline-loader
  *   4     auth         .auth-container, .auth-dock
  *   5     sidebar      #sidebar, #sidebar-scrim, #sidebar-toggle (M4.4)
+ *   5     artifact     #artifact-panel (2026-12), after the sidebar in the DOM
  *   1000  toasts       .toast
  *
  * A transparent element still receives pointer events. Every full-bleed
@@ -207,6 +208,13 @@ footer,
 		inset-block-start: var(--sp-2);
 		inset-inline-start: var(--sp-2);
 	}
+}
+
+/* 5. The artifact preview (2026-12): docked at the inline end on a wide
+   screen, over the chat on a narrow one (artifacts.css). */
+#artifact-panel {
+	position: fixed;
+	z-index: 5;
 }
 
 /* 1000. Toasts. */

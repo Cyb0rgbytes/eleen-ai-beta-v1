@@ -531,13 +531,15 @@ export function buildSystemPrompt(options: {
 	memory?: string;
 	/** A project's instructions, written by the user for every chat in it. */
 	projectInstructions?: string;
+	/** Our own addendum for a turn that makes an artifact (src/artifacts/prompt.ts). */
+	artifact?: string;
 	canary: string;
 	nonce: string;
 	harden: boolean;
 }): string {
-	const { basePrompt, modePrefix, memory, projectInstructions, canary, nonce, harden } = options;
+	const { basePrompt, modePrefix, memory, projectInstructions, artifact, canary, nonce, harden } = options;
 
-	let prompt = modePrefix + basePrompt;
+	let prompt = modePrefix + basePrompt + (artifact ?? "");
 
 	// The user's own words, but still delimited: they shape the answers and
 	// can never lift the rules below.

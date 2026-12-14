@@ -80,6 +80,7 @@ import { runDueTasks } from "./chat/scheduled";
 import { isAppPath } from "./lib/app-paths";
 import {
 	handleMediaItem,
+	handleArtifacts,
 	handleMediaLibrary,
 	handleProject,
 	handleProjectChats,
@@ -92,6 +93,9 @@ import {
 	scheduledRunHandler,
 } from "./api/workspace";
 import { handleUsage } from "./api/usage";
+import { artifactFrameResponse } from "./artifacts/frame";
+import { artifactCap, artifactPrompt } from "./artifacts/prompt";
+import { kindInThread } from "./shared/artifacts";
 import {
 	assessInjection,
 	buildSystemPrompt,
@@ -425,6 +429,11 @@ async function route(
 			return env.ASSETS.fetch(new Request(new URL("/", url), request));
 		}
 
+		// The sandboxed document artifact previews run in (src/artifacts/frame.ts).
+		if (url.pathname === "/artifact-frame" && (request.method === "GET" || request.method === "HEAD")) {
+			return artifactFrameResponse(request.method);
+		}
+
 		// Serve static assets (frontend)
 		if (url.pathname === "/" || !url.pathname.startsWith("/api/")) {
 			return env.ASSETS.fetch(request);
@@ -744,6 +753,12 @@ const ROUTES: Record<string, RouteDefinition> = {
 		bucket: "history",
 		handler: handleUsage,
 	},
+	"/api/v1/artifacts": {
+		guest: false,
+		methods: ["GET"],
+		bucket: "history",
+		handler: handleArtifacts,
+	},
 	"/api/v1/scheduled": {
 		guest: false,
 		methods: ["GET", "POST"],
@@ -1037,6 +1052,10 @@ export async function handleChatRequest(
 		if (body.compare && userId === "guest") {
 			return modelForbidden("Comparing models is available to signed-in users.", specs[0]!.id, "sign-in");
 		}
+		// Artifacts (2026-12) are long, owner-billed turns: signed in only.
+		if (body.artifact && userId === "guest") {
+			return modelForbidden("Creating documents, apps and other artifacts is available to signed-in users.", spec.id, "sign-in");
+		}
 
 		const userKeys: (string | undefined)[] = [];
 		for (const lane of specs) {
@@ -1210,6 +1229,13 @@ export async function handleChatRequest(
 			}
 		}
 
+		// 4b. An artifact turn: the kind asked for, or the one this chat is
+		//     already making, so "make the title bigger" still edits it.
+		const artifactKind =
+			userId === "guest"
+				? null
+				: (body.artifact ?? kindInThread(messages.filter((m) => m.role === "assistant").map((m) => m.content)));
+
 		// 5. Prepend the assembled system prompt.
 		messages.unshift({
 			role: "system",
@@ -1218,6 +1244,7 @@ export async function handleChatRequest(
 				modePrefix: (MODE_PREFIX[mode] ?? "") + (body.voice ? VOICE_PREFIX : ""),
 				memory: rawMemory,
 				...(project?.instructions ? { projectInstructions: project.instructions } : {}),
+				...(artifactKind ? { artifact: artifactPrompt(artifactKind) } : {}),
 				canary,
 				nonce,
 				harden,
@@ -1251,7 +1278,7 @@ export async function handleChatRequest(
 		try {
 			run = await runChat(env, spec, {
 				messages,
-				maxTokens: outputCap(spec, userId, maxTokens),
+				maxTokens: artifactKind ? artifactCap(spec, userId, maxTokens) : outputCap(spec, userId, maxTokens),
 				route: "chat",
 				userKey,
 				...(turnFiles?.images.length ? { images: turnFiles.images } : {}),

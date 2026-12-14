@@ -6,6 +6,7 @@
  * field before the UI sees it: names, prompts and instructions are user
  * text and reach the page only as strings set with textContent.
  */
+import { isArtifactKind, type ArtifactSummary } from "../../../src/shared/artifacts";
 import type { ConversationSummary } from "../../../src/shared/history";
 import type { FileRef } from "../../../src/shared/files";
 import type {
@@ -126,6 +127,26 @@ export async function listMedia(signal?: AbortSignal): Promise<MediaItem[]> {
 
 export async function deleteMedia(itemId: string): Promise<void> {
 	await json(`/api/v1/media/${enc(itemId)}`, { method: "DELETE" });
+}
+
+// ─── Artifacts (2026-12) ─────────────────────────────────────────────────────
+
+export function parseArtifact(value: unknown): ArtifactSummary | null {
+	const a = record(value);
+	if (!a || typeof a.id !== "string" || typeof a.conversationId !== "string" || !isArtifactKind(a.kind)) return null;
+	return {
+		id: a.id,
+		kind: a.kind,
+		title: str(a.title),
+		conversationId: a.conversationId,
+		messageId: str(a.messageId),
+		position: num(a.position),
+		createdAt: num(a.createdAt),
+	};
+}
+
+export async function listArtifacts(signal?: AbortSignal): Promise<ArtifactSummary[]> {
+	return list((await json("/api/v1/artifacts", { signal })).artifacts, parseArtifact);
 }
 
 // ─── Scheduled tasks ─────────────────────────────────────────────────────────

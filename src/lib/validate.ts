@@ -11,6 +11,7 @@ import { resolveModel } from "../ai/registry";
 import { Protocol, isProtocol } from "../ai/sse";
 import { MAX_COMPARE_LANES } from "../shared/stream";
 import { MAX_FILES_PER_TURN } from "../shared/files";
+import { ARTIFACT_KINDS, isArtifactKind, type ArtifactKind } from "../shared/artifacts";
 
 export const MAX_MESSAGES = 40;
 export const MAX_CONTENT_CHARS = 8000;
@@ -109,6 +110,8 @@ export function validateChatBody(raw: unknown): {
 	compare?: string[];
 	/** Uploaded file ids for this turn, deduplicated and lowercased. */
 	files?: string[];
+	/** Make or edit an artifact of this kind (2026-12, src/shared/artifacts.ts). */
+	artifact?: ArtifactKind;
 } {
 	const failures: ValidationFailure[] = [];
 	const body = (raw ?? {}) as Record<string, unknown>;
@@ -236,6 +239,14 @@ export function validateChatBody(raw: unknown): {
 		}
 	}
 
+	if (body.artifact !== undefined) {
+		if (!isArtifactKind(body.artifact)) {
+			failures.push({ field: "artifact", message: `must be one of ${ARTIFACT_KINDS.join(", ")}` });
+		} else if (body.compare !== undefined) {
+			failures.push({ field: "artifact", message: "cannot be combined with compare" });
+		}
+	}
+
 	if (failures.length) throw new ValidationError(failures);
 	if (!messages.length && !regenerate) {
 		throw new ValidationError([
@@ -255,6 +266,7 @@ export function validateChatBody(raw: unknown): {
 		replyTo: regenerate ? (body.replyTo as string).toLowerCase() : undefined,
 		compare,
 		files: files?.length ? files : undefined,
+		artifact: isArtifactKind(body.artifact) ? body.artifact : undefined,
 	};
 }
 

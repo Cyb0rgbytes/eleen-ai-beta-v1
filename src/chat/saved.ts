@@ -23,6 +23,7 @@ import { ReplyOutcome, ThreadMessage, finishReply, getMessageRef, hasMessages, i
 import type { FileRef } from "../shared/files";
 import { MAX_CONTENT_CHARS, ValidationError } from "../lib/validate";
 import type { SavedTurnMeta } from "../shared/history";
+import { indexArtifacts } from "../db/artifacts";
 
 const UTILITY_MODEL_ID = UTILITY_MODEL.id as "@cf/meta/llama-4-scout-17b-16e-instruct";
 
@@ -362,6 +363,10 @@ export async function finishSavedTurn(
 	{ primary = true }: { primary?: boolean } = {},
 ): Promise<void> {
 	await finishReply(env.DB, userId, plan.conversationId, ids.assistantMessageId, outcome, Date.now(), primary);
+	// Artifacts in the reply go into the Library's index (2026-12).
+	await indexArtifacts(env.DB, userId, plan.conversationId, ids.assistantMessageId, outcome.content).catch((error: unknown) =>
+		console.warn("Artifact index failed:", error instanceof Error ? error.message : "unknown"),
+	);
 
 	if (!primary || !plan.firstTurn || !plan.user || outcome.status !== "complete") return;
 	const fallback = fallbackTitle(plan.user.content);

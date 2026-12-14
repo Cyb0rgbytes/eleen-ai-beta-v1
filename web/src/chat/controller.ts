@@ -56,6 +56,10 @@ import { createSpeaker, shouldAutoSpeak, type Speaker } from "./speak";
 import { codeText } from "./code";
 import { appendFileChips, hasPendingUploads, hasReadyFiles, takeFiles } from "./attachments";
 import type { FileRef } from "../../../src/shared/files";
+import type { ArtifactKind } from "../../../src/shared/artifacts";
+
+/** Fired on document when the chat's artifact kind changes; detail.kind. */
+export const ARTIFACT_KIND_EVENT = "eleen:artifact-kind";
 
 const MAX_HISTORY = 20;
 /** A branch switch is saved once the clicking stops. */
@@ -122,6 +126,13 @@ export interface ChatApi {
 	 */
 	setCompare(models: readonly CompareChoice[] | null): void;
 	compareModels(): readonly CompareChoice[] | null;
+	/**
+	 * Create (2026-12): the kind of artifact this chat makes, sent with each
+	 * turn, or null. Cleared by a new or reopened chat; a saved chat that
+	 * already holds one keeps making it on the server's side.
+	 */
+	setArtifactKind(kind: ArtifactKind | null): void;
+	artifactKind(): ArtifactKind | null;
 	/** Reads replies aloud; shared with the composer's voice-out toggle. */
 	readonly speaker: Speaker;
 }
@@ -137,6 +148,8 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 	let mode: ResponseMode = "balanced";
 	let model = "fast";
 	let modelLabel = "";
+	let artifactKind: ArtifactKind | null = null;
+	const announceKind = () => document.dispatchEvent(new CustomEvent(ARTIFACT_KIND_EVENT, { detail: { kind: artifactKind } }));
 	/** Compare (M5.4): the models each new message goes to, or null. */
 	let compare: readonly CompareChoice[] | null = null;
 	/** Unsaved compare turns on the page, with each lane's text, for Continue. */
@@ -652,7 +665,14 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 	}
 
 	function requestBody(save: SavedTurn | undefined, voice: boolean, files: readonly FileRef[] = save?.files ?? []): ChatRequestBody {
-		const shared = { mode, model, ...(voice ? { voice: true } : {}), ...(files.length ? { files: files.map((f) => f.id) } : {}) };
+		const shared = {
+			mode,
+			model,
+			...(voice ? { voice: true } : {}),
+			...(files.length ? { files: files.map((f) => f.id) } : {}),
+			// Compare refuses an artifact kind; the compare path builds its own body.
+			...(artifactKind && !compare ? { artifact: artifactKind } : {}),
+		};
 		if (!save) return { messages: history, ...shared };
 		const conversationId = getHistoryState().conversationId;
 		return {
@@ -1047,6 +1067,10 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 		history = greeting();
 		saved = false;
 		summary = null;
+		if (artifactKind) {
+			artifactKind = null;
+			announceKind();
+		}
 		messages.replaceChildren(options.emptyState());
 		setHistoryState({ conversationId: null, messages: [], activeLeafId: null });
 	}
@@ -1057,6 +1081,10 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 	 */
 	async function openConversation(conversationId: string, leafId?: string): Promise<void> {
 		stop();
+		if (artifactKind) {
+			artifactKind = null;
+			announceKind();
+		}
 		flushSwitch();
 		const at = ++epoch;
 		const before = [...messages.childNodes];
@@ -1231,6 +1259,11 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 			compare = models && models.length >= 2 ? models.slice(0, MAX_COMPARE_LANES) : null;
 		},
 		compareModels: () => compare,
+		setArtifactKind: (kind) => {
+			artifactKind = kind;
+			announceKind();
+		},
+		artifactKind: () => artifactKind,
 		speaker,
 	};
 }
