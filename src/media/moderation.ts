@@ -16,6 +16,7 @@
  * problem and not a bad reply.
  */
 import { Env } from "../types";
+import { replyText } from "../ai/output";
 import { gatewayOptions } from "../ai/gateway";
 import { assessInjection, newNonce, normalizeForScreening, wrapUntrusted } from "../ai/guard";
 import { defaultForTier } from "../ai/registry";
@@ -87,9 +88,9 @@ async function classify(env: Env, prompt: string): Promise<Moderation> {
 				temperature: 0,
 			},
 			gatewayOptions(env, { route: "moderation" }),
-		)) as { response?: string };
+		));
 
-		const verdict = parseVerdict(result.response ?? "");
+		const verdict = parseVerdict(replyText(result));
 		if (verdict === "allow") return { outcome: "allowed" };
 		return { outcome: "blocked", reason: verdict ?? "unclear", source: "ai" };
 	} catch (error) {

@@ -73,6 +73,7 @@ import type { SavedTurnMeta } from "./shared/history";
 import { handleTranscribe } from "./ai/voice";
 import { handleSpeak } from "./ai/speak";
 import { gatewayOptions } from "./ai/gateway";
+import { replyText } from "./ai/output";
 import {
 	assessInjection,
 	buildSystemPrompt,
@@ -105,7 +106,7 @@ import {
  * summaries). Chat models come from src/ai/registry.ts. The literal type
  * keeps the binding's typed inputs for these two call sites.
  */
-const MODEL_ID = UTILITY_MODEL.id as "@cf/meta/llama-3.1-8b-instruct-fp8";
+const MODEL_ID = UTILITY_MODEL.id as "@cf/meta/llama-4-scout-17b-16e-instruct";
 
 /** Fallback image generation model */
 const FALLBACK_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
@@ -1122,13 +1123,25 @@ export async function handleChatRequest(
 		}
 
 		// 6. Run the model through its provider.
-		const run = await runChat(env, spec, {
-			messages,
-			maxTokens: outputCap(spec, userId, maxTokens),
-			route: "chat",
-			userKey,
-			...(turnFiles?.images.length ? { images: turnFiles.images } : {}),
-		});
+		let run: Awaited<ReturnType<typeof runChat>>;
+		try {
+			run = await runChat(env, spec, {
+				messages,
+				maxTokens: outputCap(spec, userId, maxTokens),
+				route: "chat",
+				userKey,
+				...(turnFiles?.images.length ? { images: turnFiles.images } : {}),
+			});
+		} catch (error) {
+			if (error instanceof KeyRequiredError) throw error;
+			// The provider refused before a token came back: most often a model
+			// retired from the catalog (2026-12). Say which, so the user can switch.
+			console.error("Model call failed:", spec.id, errorMessage(error));
+			return new Response(
+				JSON.stringify({ error: "This model is unavailable right now.", model: spec.id, reason: "model-unavailable" }),
+				{ status: 502, headers: { "content-type": "application/json" } },
+			);
+		}
 
 		// 7. Save the turn: the user message and an empty assistant row the
 		//    reply fills in when it ends. Only now that the model has started,
@@ -1226,9 +1239,9 @@ async function handleEnhancePrompt(
 				{ role: "user", content: clipped },
 			],
 			max_tokens: 300,
-		}, gatewayOptions(env, { route: "enhance" }))) as { response?: string };
+		}, gatewayOptions(env, { route: "enhance" })));
 
-		const enhanced = (result.response || "").trim();
+		const enhanced = replyText(result).trim();
 
 		return new Response(
 			JSON.stringify({ enhanced: enhanced || clipped }),

@@ -4,7 +4,7 @@
  * Every provider streams something different. Workers AI's native models send
  * `{"response": "…"}`; OpenAI-compatible providers (and newer Workers AI
  * models) send `{"choices":[{"delta":{"content":"…","reasoning_content":"…"}}]}`;
- * DeepSeek R1 distills put their reasoning inline as `<think>…</think>` text.
+ * Models that put their reasoning inline as `<think>…</think>` text use "think-tags".
  * Before this module the stream filter read only `.response`, so a model using
  * either of the other shapes came back silently empty.
  *

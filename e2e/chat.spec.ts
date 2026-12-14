@@ -57,7 +57,7 @@ test("streams a v2 reply, shows usage, and restores Send", async ({ page }) => {
 		await route.fulfill({
 			headers: { "content-type": "text/event-stream" },
 			body: v2([
-				["meta", { model: "@cf/meta/llama-3.1-8b-instruct-fp8", tier: "fast", protocol: 2 }],
+				["meta", { model: "@cf/meta/llama-4-scout-17b-16e-instruct", tier: "fast", protocol: 2 }],
 				["token", { text: "## Answer\n\n1. one\n2. two" }],
 				["usage", { promptTokens: 10, completionTokens: 37 }],
 				["done", {}],

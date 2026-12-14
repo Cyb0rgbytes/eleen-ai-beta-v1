@@ -28,6 +28,7 @@ export const en = {
 	errorRateLimitSoon: "You've reached the message limit for now. Try again shortly.",
 	errorSignIn: "{model} is available after you sign in.",
 	errorKeyRequired: "{model} runs on your own API key. Add one to use it.",
+	errorModelUnavailable: "{model} is unavailable right now. Pick another model and try again.",
 	errorImage: "Could not generate that image.",
 	studioLink: "New: EleenAI Studio",
 	studioTitle: "EleenAI Studio",

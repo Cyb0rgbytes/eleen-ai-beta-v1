@@ -31,6 +31,7 @@ export const ar: Partial<Record<MessageKey, string>> = {
 	errorRateLimitSoon: "وصلت إلى حد الرسائل حاليًا. حاول بعد قليل.",
 	errorSignIn: "{model} متاح بعد تسجيل الدخول.",
 	errorKeyRequired: "{model} يعمل بمفتاح API الخاص بك. أضف مفتاحًا لاستخدامه.",
+	errorModelUnavailable: "{model} غير متاح حاليًا. اختر نموذجًا آخر وحاول مجددًا.",
 	errorImage: "تعذّر إنشاء تلك الصورة.",
 	signIn: "تسجيل الدخول",
 	signUp: "أنشئ حسابًا مجانًا",

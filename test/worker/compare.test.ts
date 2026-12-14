@@ -14,9 +14,9 @@ import { TEST_USER_HEADER, api, chat, chatThenStop, fakeAi, send } from "./helpe
 
 const ALICE = "user_alice";
 const BOB = "user_bob";
-const FAST = "@cf/meta/llama-3.1-8b-instruct-fp8";
+const FAST = "@cf/meta/llama-4-scout-17b-16e-instruct";
 const SMART = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const REASONING = "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b";
+const REASONING = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
 
 beforeAll(() => setTestAuthenticator((request) => request.headers.get(TEST_USER_HEADER)));
 afterAll(() => setTestAuthenticator(null));

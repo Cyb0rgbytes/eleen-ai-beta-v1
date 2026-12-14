@@ -79,7 +79,7 @@ test("a guest cannot pick a locked model", async ({ page }) => {
 
 test("the reasoning panel times the thinking and folds away when the answer starts", async ({ page }) => {
 	await captureChat(page, [
-		["meta", { model: "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b", tier: "reasoning", protocol: 2 }],
+		["meta", { model: "@cf/deepseek-ai/deepseek-v4.1-flash-1017", tier: "reasoning", protocol: 2 }],
 		["reasoning", { text: "First, consider the question. " }],
 		["reasoning", { text: "Then answer it." }],
 		["token", { text: "**42**" }],
