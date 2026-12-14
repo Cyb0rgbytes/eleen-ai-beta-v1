@@ -34,7 +34,7 @@ test("the picker lists the tiers from /api/v1/models and sends the chosen one", 
 	const listbox = page.getByRole("listbox", { name: "Choose a model" });
 	await expect(listbox).toBeFocused();
 	// The owner-billed model's short name comes from the real listing.
-	await expect(page.getByRole("option", { name: /Fast.*Llama 3\.1 8B/ })).toHaveAttribute("aria-selected", "true");
+	await expect(page.getByRole("option", { name: /Fast.*Llama 4 Scout/ })).toHaveAttribute("aria-selected", "true");
 	await expect(page.getByRole("option", { name: /Reasoning.*Sign in/ })).toBeVisible();
 	await expect(page.getByRole("option", { name: /GPT-5\.5.*Sign in/ })).toBeVisible();
 

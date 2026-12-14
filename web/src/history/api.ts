@@ -44,6 +44,7 @@ export function parseSummary(value: unknown): ConversationSummary | null {
 		title: str(c.title),
 		pinned: c.pinned === true,
 		folderId: strOrNull(c.folderId),
+		...(typeof c.projectId === "string" && c.projectId ? { projectId: c.projectId } : {}),
 		createdAt: num(c.createdAt),
 		updatedAt: num(c.updatedAt),
 	};
@@ -52,7 +53,7 @@ export function parseSummary(value: unknown): ConversationSummary | null {
 const STATUSES: readonly MessageStatus[] = ["streaming", "complete", "stopped", "error"];
 
 /** An attachment on a user turn (M5.2). Its type must be one the server accepts. */
-function parseFileRef(value: unknown): FileRef | null {
+export function parseFileRef(value: unknown): FileRef | null {
 	const f = record(value);
 	if (!f || !id(f.id) || !(UPLOAD_TYPES as readonly unknown[]).includes(f.type)) return null;
 	return { id: f.id, name: str(f.name), type: f.type as FileRef["type"], size: num(f.size), kind: f.kind === "image" ? "image" : "document" };

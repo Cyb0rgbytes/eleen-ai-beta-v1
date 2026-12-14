@@ -59,7 +59,36 @@ const ICONS = {
 	export: { mirror: false }, // export a chat (M5.3)
 	columns: { mirror: false }, // compare models side by side (M5.4)
 	paperclip: { mirror: false }, // composer: attach files (M5.2)
-	"file-text": { mirror: false }, // attachment chip: a document
+	"file-text": { mirror: false }, // attachment chip: a document; Create: Doc
+	// Workspace (2026-12): navigation, Library, Images, Scheduled, Projects.
+	"squares-four": { mirror: false }, // Library; grid view
+	images: { mirror: false }, // Images library
+	clock: { mirror: false }, // Scheduled; Create: Scheduled task
+	archive: { mirror: false }, // Projects; Create: Project
+	list: { mirror: false }, // list view
+	"sort-ascending": { mirror: false }, // sort menu
+	trash: { mirror: false }, // delete
+	play: { mirror: false }, // run now; resume
+	pause: { mirror: false }, // pause a task
+	"download-simple": { mirror: false }, // download; Get apps
+	"upload-simple": { mirror: false }, // add files to a project
+	"arrow-square-out": { mirror: true }, // open elsewhere
+	// Account menu.
+	gear: { mirror: false }, // Settings
+	gauge: { mirror: false }, // Usage
+	globe: { mirror: false }, // Language; Create: Website
+	question: { mirror: false }, // Help
+	"list-checks": { mirror: false }, // View all plans
+	// Chat/Code toggle and the Create menu.
+	"chat-circle": { mirror: false }, // Chat mode
+	presentation: { mirror: false }, // Create: Slides
+	table: { mirror: false }, // Create: Sheet
+	"chart-bar": { mirror: false }, // Create: Data
+	palette: { mirror: false }, // Create: Design
+	"app-window": { mirror: false }, // Create: App
+	"chalkboard-simple": { mirror: false }, // Create: Whiteboard
+	"arrows-out": { mirror: false }, // artifact: full screen
+	eye: { mirror: false }, // artifact: preview
 };
 
 const SOURCE = "node_modules/@phosphor-icons/core/assets/regular";

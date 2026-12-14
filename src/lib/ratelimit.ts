@@ -114,6 +114,12 @@ export const RULES = {
 		user: { limit: 20, windowSeconds: HOUR },
 		failClosedForGuests: true,
 	},
+	// "Run now" on a scheduled task: one model call each (src/chat/scheduled.ts).
+	scheduled: {
+		guest: { limit: 0, windowSeconds: HOUR },
+		user: { limit: 20, windowSeconds: HOUR },
+		failClosedForGuests: true,
+	},
 	// Conversation history, folders, search, consent and memory. Database
 	// reads and writes only, no inference, so the ceiling is generous: the
 	// sidebar alone makes several calls per page load. Guests have no history.

@@ -189,7 +189,7 @@ test("allows at most three models, and none that are locked", async ({ page }) =
 	const dialog = page.getByRole("dialog", { name: "Compare models" });
 	const apply = dialog.getByRole("button", { name: "Compare", exact: true });
 	await expect(apply).toBeDisabled();
-	await dialog.getByRole("checkbox", { name: /Llama 3\.1 8B/ }).check();
+	await dialog.getByRole("checkbox", { name: /Llama 4 Scout/ }).check();
 	await expect(apply).toBeDisabled();
 	await dialog.getByRole("checkbox", { name: /Llama 3\.3 70B/ }).check();
 	await dialog.getByRole("checkbox", { name: /DeepSeek/ }).check();

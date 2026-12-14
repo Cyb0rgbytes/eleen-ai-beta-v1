@@ -76,6 +76,8 @@ export interface ConversationSummary {
 	title: string;
 	pinned: boolean;
 	folderId: string | null;
+	/** The project the chat belongs to (workspace, 2026-12). Absent from older fixtures. */
+	projectId?: string | null;
 	createdAt: number;
 	updatedAt: number;
 }

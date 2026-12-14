@@ -21,12 +21,13 @@ export interface ConversationRow {
 	title: string;
 	pinned: number;
 	folder_id: string | null;
+	project_id: string | null;
 	active_leaf_id: string | null;
 	created_at: number;
 	updated_at: number;
 }
 
-const COLUMNS = "id, title, pinned, folder_id, active_leaf_id, created_at, updated_at";
+const COLUMNS = "id, title, pinned, folder_id, project_id, active_leaf_id, created_at, updated_at";
 
 export function toSummary(row: ConversationRow): ConversationSummary {
 	return {
@@ -34,6 +35,7 @@ export function toSummary(row: ConversationRow): ConversationSummary {
 		title: row.title,
 		pinned: row.pinned === 1,
 		folderId: row.folder_id,
+		projectId: row.project_id,
 		createdAt: row.created_at,
 		updatedAt: row.updated_at,
 	};
@@ -75,7 +77,7 @@ export function decodeCursor(value: string): Cursor | null {
 export async function listConversations(
 	db: D1Database,
 	userId: string,
-	options: { folder?: string; cursor?: Cursor | null; limit?: number } = {},
+	options: { folder?: string; project?: string; cursor?: Cursor | null; limit?: number } = {},
 ): Promise<{ conversations: ConversationSummary[]; nextCursor: string | null }> {
 	const limit = options.limit ?? PAGE_SIZE;
 	const where = ["user_id = ?1", "deleted_at IS NULL"];
@@ -86,6 +88,11 @@ export async function listConversations(
 	} else if (options.folder) {
 		binds.push(options.folder);
 		where.push(`folder_id = ?${binds.length}`);
+	}
+
+	if (options.project) {
+		binds.push(options.project);
+		where.push(`project_id = ?${binds.length}`);
 	}
 
 	const cursor = options.cursor;
@@ -118,13 +125,15 @@ export async function createConversation(
 	title = "",
 	now = Date.now(),
 	id: string = crypto.randomUUID(),
+	/** A project of the caller's, already checked by the caller. */
+	projectId: string | null = null,
 ): Promise<ConversationSummary> {
 	const row = await db
 		.prepare(
-			`INSERT INTO conversations (id, user_id, title, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)
+			`INSERT INTO conversations (id, user_id, title, project_id, created_at, updated_at) VALUES (?1, ?2, ?3, ?5, ?4, ?4)
 			RETURNING ${COLUMNS}`,
 		)
-		.bind(id, userId, title, now)
+		.bind(id, userId, title, now, projectId)
 		.first<ConversationRow>();
 	if (!row) throw new Error("Conversation insert returned no row");
 	return toSummary(row);

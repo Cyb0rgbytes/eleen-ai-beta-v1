@@ -33,6 +33,7 @@ import { initSidebar } from "./sidebar";
 import { revealIn } from "./ui/motion";
 import { showToast } from "./ui/toast";
 import { registerWebMcp } from "./webmcp";
+import { initWorkspace, type WorkspaceShell } from "./workspace/shell";
 
 declare global {
 	interface Window {
@@ -51,6 +52,7 @@ function enableComposerFallback(): void {
 let picker: Picker | null = null;
 let keys: KeysDialog | null = null;
 let compareToggle: CompareToggle | null = null;
+let workspace: WorkspaceShell | null = null;
 
 /** The picker's locks and the keys form follow the auth state. */
 let applied: AuthState["status"] | null = null;
@@ -60,6 +62,8 @@ function applyAuth(state: AuthState): void {
 	const signedIn = state.status === "signed-in";
 	picker?.setSignedIn(signedIn);
 	compareToggle?.setSignedIn(signedIn);
+	// A workspace view drawn before sign-in was known shows it now.
+	workspace?.refresh();
 	if (signedIn) void keys?.refresh();
 	else keys?.reset();
 }
@@ -131,6 +135,12 @@ async function boot(): Promise<void> {
 	registerWebMcp(chat);
 	// After the chat and privacy: the sidebar drives one and opens the other.
 	initSidebar({ chat, openPrivacy: () => void privacy.openPanel() });
+	// Library, Images, Scheduled and Projects (workspace, 2026-12).
+	workspace = initWorkspace({
+		chat,
+		isSignedIn: () => authState().status === "signed-in",
+		openSignIn: () => void openSignIn(),
+	});
 
 	const header = document.querySelector(".gateway-container > header");
 	if (header) revealIn(header);
