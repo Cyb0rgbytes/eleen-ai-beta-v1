@@ -139,10 +139,13 @@
 	// For production, set via: wrangler secret put CLERK_SECRET_KEY
 	"vars": {
 		"CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsuZWxlZW5haS54eXok",
-		// Workers AI calls are routed through this gateway (src/ai/gateway.ts).
-		// It must hold no provider keys: the gateway falls back to a stored key
-		// when a request carries none, which would bill the owner silently.
+		// Every model call is routed through this gateway (src/ai/gateway.ts).
 		"AI_GATEWAY_ID": "eleenai-gateway",
+		// "on" once the gateway's Unified Billing for third-party providers is
+		// switched on and funded: OpenAI, Anthropic and Google models then run
+		// on the owner's Cloudflare credits. Unset, they are listed as
+		// unavailable and refused before any call (src/ai/registry.ts).
+		"UNIFIED_BILLING": "on",
 		// "enforce" (the default) or "report": the way back to a Report-Only
 		// CSP if enforcement ever breaks the page (src/lib/security-headers.ts).
 		"CSP_MODE": "enforce",
