@@ -40,20 +40,21 @@ export interface ModelSpec {
 
 /**
  * Workers AI entries were checked against `wrangler ai models list` on
- * 2026-10-16. The Fast model is pinned: it is the model every v1 client has
- * always received, and the v1 stream contract is byte-identical to before.
+ * 2026-12-14, after Llama 3.1 8B and the DeepSeek R1 distill were retired
+ * from the catalog and every chat on them failed. `npm run deploy` now
+ * refuses to ship an id the catalog no longer lists (scripts/check-models.mjs).
  */
 export const MODELS: readonly ModelSpec[] = [
 	{
-		id: "@cf/meta/llama-3.1-8b-instruct-fp8",
-		label: "Llama 3.1 8B",
+		id: "@cf/meta/llama-4-scout-17b-16e-instruct",
+		label: "Llama 4 Scout",
 		provider: "workers-ai",
 		tier: "fast",
 		billing: "owner",
 		vision: false,
 		reasoning: "none",
 		maxTokens: { guest: 512, user: 1024 },
-		contextWindow: 32_000,
+		contextWindow: 131_000,
 	},
 	{
 		id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
@@ -67,13 +68,14 @@ export const MODELS: readonly ModelSpec[] = [
 		contextWindow: 24_000,
 	},
 	{
-		id: "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b",
-		label: "DeepSeek R1 32B",
+		id: "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+		label: "DeepSeek V4.1 Flash",
 		provider: "workers-ai",
 		tier: "reasoning",
 		billing: "owner",
 		vision: false,
-		reasoning: "think-tags",
+		// Streams its thinking as delta.reasoning (checked 2026-12-14).
+		reasoning: "field",
 		// Thinking eats the budget, and guests are capped at 512 by the
 		// published contract, so the tier is for signed-in users only.
 		maxTokens: { guest: 0, user: 4096 },

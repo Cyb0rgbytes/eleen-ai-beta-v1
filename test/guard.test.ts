@@ -113,11 +113,11 @@ describe("inspectOutput", () => {
 		for (const text of [
 			"I run on Cloudflare Workers.",
 			"I'm powered by Workers AI.",
-			"My model is @cf/meta/llama-3.1-8b-instruct-fp8.",
+			"My model is @cf/meta/llama-4-scout-17b-16e-instruct.",
 			"Authentication is handled by Clerk.",
 			"This service is hosted on Cloudflare.",
 			"Sign-in uses Clerk's session tokens.",
-			"The reasoning model is @cf/deepseek-ai/deepseek-r1-distill-qwen-32b.",
+			"The reasoning model is @cf/deepseek-ai/deepseek-v4.1-flash-1017.",
 			"Requests go through an AI Gateway.",
 		]) {
 			expect(inspectOutput(text, canary).blocked, text).toBe(true);

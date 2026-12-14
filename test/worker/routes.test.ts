@@ -330,7 +330,7 @@ describe("models", () => {
 			default: string;
 			models: { id: string; tier: string; access: string }[];
 		};
-		expect(body.default).toBe("@cf/meta/llama-3.1-8b-instruct-fp8");
+		expect(body.default).toBe("@cf/meta/llama-4-scout-17b-16e-instruct");
 		expect(body.models.find((m) => m.id === body.default)?.access).toBe("guest");
 		expect(body.models.find((m) => m.tier === "reasoning")?.access).toBe("sign-in");
 		expect(body.models.some((m) => m.access === "key-required")).toBe(true);

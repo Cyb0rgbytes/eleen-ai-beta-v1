@@ -33,6 +33,10 @@ if (branch !== "main") {
 	console.warn(`Deploying from branch "${branch}", not main.`);
 }
 
+// A retired model id fails every chat on it, and no test can see that.
+const models = spawnSync(process.execPath, ["scripts/check-models.mjs"], { stdio: "inherit" });
+if (models.status !== 0) process.exit(models.status ?? 1);
+
 const stamp = dirty ? `${sha}-dirty` : sha;
 console.log(`Deploying ${stamp.slice(0, 12)} from ${branch}`);
 

@@ -11,11 +11,12 @@
 import { Env, ChatMessage } from "../types";
 import { gatewayOptions } from "../ai/gateway";
 import { newNonce, wrapUntrusted } from "../ai/guard";
+import { replyText } from "../ai/output";
 import { UTILITY_MODEL } from "../ai/registry";
 import { ensureUser } from "../db/users";
 import { MAX_FACTS, addFacts } from "../db/memory";
 
-const UTILITY_MODEL_ID = UTILITY_MODEL.id as "@cf/meta/llama-3.1-8b-instruct-fp8";
+const UTILITY_MODEL_ID = UTILITY_MODEL.id as "@cf/meta/llama-4-scout-17b-16e-instruct";
 
 /** The legacy KV key. Only ever deleted now. */
 function legacyMemoryKey(userId: string): string {
@@ -117,8 +118,8 @@ Reply with ONLY a JSON array of NEW facts about the user that are not already kn
 			gatewayOptions(env, { route: "memory" }),
 		);
 
-		const output = (response as { response?: unknown }).response;
-		if (typeof output !== "string" || !output.trim()) return;
+		const output = replyText(response);
+		if (!output.trim()) return;
 
 		const facts = parseFacts(output).slice(0, 10);
 		if (facts.length) await addFacts(env.DB, userId, facts, sourceMessageId);

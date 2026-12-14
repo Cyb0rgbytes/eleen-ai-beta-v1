@@ -446,6 +446,9 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 		if (error instanceof ApiError) {
 			if (error.kind === "network") return t("errorNetwork");
 			if (error.kind === "timeout") return t("errorTimeout");
+			if (error.kind === "server" && error.status === 502) {
+				return t("errorModelUnavailable", { model: modelLabel || t("thisModel") });
+			}
 			if (error.kind === "forbidden") {
 				const name = modelLabel || t("thisModel");
 				return error.reason === "key-required"

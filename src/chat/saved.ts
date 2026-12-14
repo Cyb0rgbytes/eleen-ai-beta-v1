@@ -15,6 +15,7 @@
 import { ChatMessage, Env } from "../types";
 import { gatewayOptions } from "../ai/gateway";
 import { newNonce, wrapUntrusted } from "../ai/guard";
+import { replyText } from "../ai/output";
 import { UTILITY_MODEL } from "../ai/registry";
 import type { StreamObserver } from "../ai/stream";
 import { getConversation } from "../db/conversations";
@@ -23,7 +24,7 @@ import type { FileRef } from "../shared/files";
 import { MAX_CONTENT_CHARS, ValidationError } from "../lib/validate";
 import type { SavedTurnMeta } from "../shared/history";
 
-const UTILITY_MODEL_ID = UTILITY_MODEL.id as "@cf/meta/llama-3.1-8b-instruct-fp8";
+const UTILITY_MODEL_ID = UTILITY_MODEL.id as "@cf/meta/llama-4-scout-17b-16e-instruct";
 
 /** About twenty exchanges: the same ceiling the client-sent history had (MAX_MESSAGES). */
 export const MAX_CONTEXT_MESSAGES = 40;
@@ -397,9 +398,7 @@ export async function generateTitle(env: Env, firstMessage: string): Promise<str
 			},
 			gatewayOptions(env, { route: "title" }),
 		);
-		const output = (response as { response?: unknown }).response;
-		if (typeof output !== "string") return null;
-		return cleanTitle(output) || null;
+		return cleanTitle(replyText(response)) || null;
 	} catch (error) {
 		console.warn("Title generation failed:", error instanceof Error ? error.message : "unknown");
 		return null;

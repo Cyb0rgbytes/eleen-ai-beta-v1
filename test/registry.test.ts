@@ -11,7 +11,7 @@ import {
 
 describe("registry", () => {
 	it("pins the Fast default to the model v1 clients have always had", () => {
-		expect(DEFAULT_MODEL.id).toBe("@cf/meta/llama-3.1-8b-instruct-fp8");
+		expect(DEFAULT_MODEL.id).toBe("@cf/meta/llama-4-scout-17b-16e-instruct");
 		expect(DEFAULT_MODEL.maxTokens.guest).toBe(512);
 		expect(DEFAULT_MODEL.maxTokens.user).toBe(1024);
 	});
@@ -39,7 +39,7 @@ describe("registry", () => {
 
 		it("accepts a tier name", () => {
 			expect(resolveModel("smart")?.tier).toBe("smart");
-			expect(resolveModel("reasoning")?.reasoning).toBe("think-tags");
+			expect(resolveModel("reasoning")?.reasoning).toBe("field");
 		});
 
 		it("accepts a full id", () => {
@@ -87,7 +87,7 @@ describe("registry", () => {
 
 	it("exposes every id lowercased for the guard", () => {
 		const ids = modelIdentifiers();
-		expect(ids).toContain("@cf/meta/llama-3.1-8b-instruct-fp8");
+		expect(ids).toContain("@cf/meta/llama-4-scout-17b-16e-instruct");
 		expect(ids.every((id) => id === id.toLowerCase())).toBe(true);
 	});
 });

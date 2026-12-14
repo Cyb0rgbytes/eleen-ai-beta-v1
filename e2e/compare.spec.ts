@@ -44,7 +44,7 @@ function compareFrames(body: Body, turn: number): string {
 			{
 				protocol: 2,
 				lane,
-				model: model === "fast" ? "@cf/meta/llama-3.1-8b-instruct-fp8" : "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+				model: model === "fast" ? "@cf/meta/llama-4-scout-17b-16e-instruct" : "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
 				conversationId: "c1",
 				userMessageId: `u${turn}`,
 				assistantMessageId: `a${turn}-${lane}`,
@@ -137,7 +137,7 @@ test("chooses two models, streams both lanes side by side, and continues with th
 	const mock = await savedChat(page);
 	await open(page);
 
-	await chooseModels(page, ["Llama 3.1 8B", "Llama 3.3 70B"]);
+	await chooseModels(page, ["Llama 4 Scout", "Llama 3.3 70B"]);
 	const toggle = page.locator("#compare-btn");
 	await expect(toggle).toHaveAttribute("aria-pressed", "true");
 	await expect(toggle).toHaveText("Compare 2");
@@ -155,7 +155,7 @@ test("chooses two models, streams both lanes side by side, and continues with th
 	await expect(turn.locator(".compare-tabs")).toBeHidden();
 	const [first, second] = await Promise.all([lane(page, 0).boundingBox(), lane(page, 1).boundingBox()]);
 	expect(Math.abs((first?.y ?? 0) - (second?.y ?? 1))).toBeLessThan(2);
-	await expect(lane(page, 0).locator(".compare-lane-model")).toHaveText("Llama 3.1 8B");
+	await expect(lane(page, 0).locator(".compare-lane-model")).toHaveText("Llama 4 Scout");
 	await expect(lane(page, 1).locator(".compare-lane-model")).toHaveText("Llama 3.3 70B");
 	await expect(lane(page, 0)).toContainText("Lane 0 answer 1");
 	await expect(lane(page, 1)).toContainText("Lane 1 answer 1");
@@ -208,7 +208,7 @@ test("shows one lane at a time as tabs on a phone", async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await savedChat(page);
 	await open(page);
-	await chooseModels(page, ["Llama 3.1 8B", "Llama 3.3 70B"]);
+	await chooseModels(page, ["Llama 4 Scout", "Llama 3.3 70B"]);
 	await send(page, "Compare on a phone");
 
 	const tabs = page.locator(".compare-turn [role='tab']");
@@ -246,7 +246,7 @@ test("Stop stops every lane", async ({ page }) => {
 		};
 	});
 	await open(page);
-	await chooseModels(page, ["Llama 3.1 8B", "Llama 3.3 70B"]);
+	await chooseModels(page, ["Llama 4 Scout", "Llama 3.3 70B"]);
 	await page.locator("#user-input").fill("Write two essays");
 	await page.locator("#send-button").click();
 	await expect(lane(page, 1)).toContainText("Partial one");
@@ -290,7 +290,7 @@ test("reopening a saved conversation shows its compare turn again, counted once"
 		messages: [
 			m("q1", 1, "user", null, "Original question"),
 			m("r1", 2, "assistant", "q1", "A single answer"),
-			m("k0", 3, "assistant", "q1", "Fast compared", { model: "@cf/meta/llama-3.1-8b-instruct-fp8", compareGroup: "g" }),
+			m("k0", 3, "assistant", "q1", "Fast compared", { model: "@cf/meta/llama-4-scout-17b-16e-instruct", compareGroup: "g" }),
 			m("k1", 4, "assistant", "q1", "Smart compared", { model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", compareGroup: "g" }),
 		],
 	};
@@ -302,7 +302,7 @@ test("reopening a saved conversation shows its compare turn again, counted once"
 	await expect(turn.locator(".compare-lane")).toHaveCount(2);
 	await expect(turn.locator(".compare-head .branch-count")).toHaveText("2/2");
 	await expect(lane(page, 1).locator(".compare-lane-chosen")).toBeVisible();
-	await expect(lane(page, 0).locator(".compare-lane-model")).toHaveText("Llama 3.1 8B");
+	await expect(lane(page, 0).locator(".compare-lane-model")).toHaveText("Llama 4 Scout");
 
 	await turn.getByRole("button", { name: "Previous version" }).click();
 	await expect(page.locator(".compare-turn")).toHaveCount(0);
