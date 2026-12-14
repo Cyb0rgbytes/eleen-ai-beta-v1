@@ -176,7 +176,7 @@ export async function handleAgentRoutes(
 		if (!isRead(request)) return methodNotAllowed(READ_ONLY);
 		return json(
 			request,
-			buildModelsDocument(url.searchParams.get("tier") ?? undefined),
+			buildModelsDocument(env, url.searchParams.get("tier") ?? undefined),
 			"application/json; charset=utf-8",
 			{ "cache-control": "public, max-age=300" },
 		);

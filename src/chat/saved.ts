@@ -16,7 +16,7 @@ import { ChatMessage, Env } from "../types";
 import { gatewayOptions } from "../ai/gateway";
 import { newNonce, wrapUntrusted } from "../ai/guard";
 import { replyText } from "../ai/output";
-import { UTILITY_MODEL } from "../ai/registry";
+import { UTILITY_MODEL, thinkingOffInput } from "../ai/registry";
 import type { StreamObserver } from "../ai/stream";
 import { getConversation } from "../db/conversations";
 import { ReplyOutcome, ThreadMessage, finishReply, getMessageRef, hasMessages, insertTurn, loadThread, parseFiles } from "../db/messages";
@@ -25,7 +25,7 @@ import { MAX_CONTENT_CHARS, ValidationError } from "../lib/validate";
 import type { SavedTurnMeta } from "../shared/history";
 import { indexArtifacts } from "../db/artifacts";
 
-const UTILITY_MODEL_ID = UTILITY_MODEL.id as "@cf/meta/llama-4-scout-17b-16e-instruct";
+const UTILITY_MODEL_ID = UTILITY_MODEL.id as "@cf/zai-org/glm-4.7-flash";
 
 /** About twenty exchanges: the same ceiling the client-sent history had (MAX_MESSAGES). */
 export const MAX_CONTEXT_MESSAGES = 40;
@@ -412,8 +412,9 @@ export async function generateTitle(env: Env, firstMessage: string): Promise<str
 					{ role: "user", content: wrapUntrusted(firstMessage.slice(0, 2000), nonce) },
 				],
 				max_tokens: 24,
+				...thinkingOffInput(UTILITY_MODEL),
 			},
-			gatewayOptions(env, { route: "title" }),
+			gatewayOptions(env, { route: "title", model: UTILITY_MODEL.id }),
 		);
 		return cleanTitle(replyText(response)) || null;
 	} catch (error) {

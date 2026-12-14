@@ -24,7 +24,7 @@ import { initVoiceOutToggle } from "./chat/speak";
 import { initVoice } from "./chat/voice";
 import { initExportControl } from "./export/control";
 import { t } from "./i18n";
-import { createKeysDialog, type KeysDialog } from "./keys/dialog";
+import { openPlans } from "./account/open-plans";
 import { initPrivacy } from "./privacy/init";
 import { initPrefs } from "./prefs/controls";
 import { initServiceWorker } from "./pwa/register";
@@ -50,11 +50,10 @@ function enableComposerFallback(): void {
 }
 
 let picker: Picker | null = null;
-let keys: KeysDialog | null = null;
 let compareToggle: CompareToggle | null = null;
 let workspace: WorkspaceShell | null = null;
 
-/** The picker's locks and the keys form follow the auth state. */
+/** The picker's locks follow the auth state and, once signed in, the plan. */
 let applied: AuthState["status"] | null = null;
 function applyAuth(state: AuthState): void {
 	if (state.status === "loading" || state.status === applied) return;
@@ -64,8 +63,17 @@ function applyAuth(state: AuthState): void {
 	compareToggle?.setSignedIn(signedIn);
 	// A workspace view drawn before sign-in was known shows it now.
 	workspace?.refresh();
-	if (signedIn) void keys?.refresh();
-	else keys?.reset();
+	if (signedIn) void refreshPlan();
+}
+
+/** The signed-in caller's plan, for the picker's Pro and Max locks. */
+async function refreshPlan(): Promise<void> {
+	try {
+		const { getUsage } = await import("./account/api");
+		picker?.setPlan((await getUsage()).plan);
+	} catch {
+		// The picker stays on Free's locks; the server enforces the plan anyway.
+	}
 }
 
 function onAuthChange(state: AuthState, previous: AuthState): void {
@@ -106,17 +114,13 @@ async function boot(): Promise<void> {
 	// The static welcome in the HTML is the no-JavaScript fallback.
 	messages.replaceChildren(emptyState());
 	composer = initComposer(chat);
-	keys = createKeysDialog({
-		onChange: (providers) => picker?.setKeys(providers),
-		onClose: () => picker?.focusTrigger(),
-	});
 	const pickerRoot = document.getElementById("model-picker");
 	if (pickerRoot) {
 		picker = initPicker(pickerRoot, {
 			onModelChange: (model, label) => chat.setModel(model, label),
 			onModeChange: (mode) => chat.setMode(mode),
 			openSignIn: () => void openSignIn(),
-			openKeys: (provider) => keys?.open(provider),
+			openPlans: () => void openPlans(),
 		});
 	}
 	const compareButton = document.getElementById("compare-btn");
@@ -139,7 +143,6 @@ async function boot(): Promise<void> {
 		openPrivacy: () => void privacy.openPanel(),
 		account: {
 			openSettings: () => void privacy.openPanel(),
-			openKeys: () => keys?.open(),
 		},
 	});
 	// Library, Images, Scheduled and Projects (workspace, 2026-12).

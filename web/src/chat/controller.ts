@@ -32,6 +32,7 @@ import { isSignedIn, openSignIn } from "../auth/clerk";
 import { t } from "../i18n";
 import { setIcon } from "../ui/icons";
 import { showToast } from "../ui/toast";
+import { openPlans } from "../account/open-plans";
 import { announceConversation, getHistoryState, isSavedMode, setHistoryState, subscribeHistory } from "../history/state";
 import { getConversation, patchConversation } from "../history/api";
 import { buildTree, compareMembers, deepestLeaf, defaultLeaf, pathTo, siblingInfo } from "../history/tree";
@@ -432,6 +433,25 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 	/** A designed notice for the failures a person can act on. */
 	function failureNotice(error: unknown): HTMLElement | null {
 		if (!(error instanceof ApiError)) return null;
+		// A paid model above the plan, or a message the credits can't cover:
+		// say so, with the way to fix it one click away.
+		if (error.kind === "forbidden" && (error.reason === "upgrade" || error.reason === "insufficient-credits")) {
+			const name = modelLabel || t("thisModel");
+			const node = createNotice([
+				{ text: t(error.reason === "upgrade" ? "errorUpgrade" : "errorNoCredits", { model: name }), emphasis: true },
+			]);
+			node.classList.add("is-limit");
+			const body = node.querySelector(".message-body");
+			const button = document.createElement("button");
+			button.type = "button";
+			button.className = "auth-button primary-cta";
+			const label = document.createElement("span");
+			label.textContent = t("viewPlans");
+			button.append(label);
+			button.addEventListener("click", () => void openPlans());
+			body?.append(button);
+			return node;
+		}
 		if (error.kind === "rate-limited") {
 			const minutes = error.retryAfter ? Math.max(1, Math.ceil(error.retryAfter / 60)) : null;
 			const node = createNotice([
@@ -464,9 +484,10 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 			}
 			if (error.kind === "forbidden") {
 				const name = modelLabel || t("thisModel");
-				return error.reason === "key-required"
-					? t("errorKeyRequired", { model: name })
-					: t("errorSignIn", { model: name });
+				if (error.reason === "upgrade") return t("errorUpgrade", { model: name });
+				if (error.reason === "unavailable") return t("errorModelUnavailable", { model: name });
+				if (error.reason === "insufficient-credits") return t("errorNoCredits", { model: name });
+				return t("errorSignIn", { model: name });
 			}
 		}
 		return t("errorGeneric");
@@ -698,6 +719,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 		let raw = "";
 		let reasoningText = "";
 		let completionTokens: number | undefined;
+		let charged: number | undefined;
 		let status: MessageStatus = "complete";
 		let replyModel: string | null = null;
 		// S2: a turn that carried a file or was hardened (meta `contained`).
@@ -745,6 +767,8 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 						requestAnimationFrame(() => follow(messages));
 					} else if (event.type === "usage") {
 						completionTokens = event.data.completionTokens;
+					} else if (event.type === "credits") {
+						charged = event.data.charged;
 					} else if (event.type === "error") {
 						failed = event.data.message;
 					}
@@ -762,6 +786,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 			} else {
 				const extracted = view.finish(raw, {
 					completionTokens,
+					...(charged !== undefined ? { credits: charged } : {}),
 					stopped,
 					...(save && ids ? { stoppedNote: t("replyStoppedSaved") } : {}),
 				});

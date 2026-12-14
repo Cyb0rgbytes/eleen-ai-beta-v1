@@ -31,7 +31,7 @@ async function mockChat(page: Page, reply: string) {
 		route.fulfill({
 			headers: { "content-type": "text/event-stream" },
 			body: v2([
-				["meta", { model: "@cf/meta/llama-4-scout-17b-16e-instruct", tier: "fast", protocol: 2 }],
+				["meta", { model: "@cf/google/gemma-4-26b-a4b-it", tier: "fast", protocol: 2 }],
 				["token", { text: reply }],
 				["usage", { promptTokens: 12, completionTokens: 40 }],
 				["done", {}],
@@ -140,7 +140,6 @@ const SAVED = {
 
 async function mockSaved(page: Page) {
 	await page.route("https://clerk.eleenai.xyz/**", (route) => route.fulfill({ contentType: "application/javascript", body: fakeClerk }));
-	await page.route("**/api/v1/keys", (route) => route.fulfill({ json: { keys: [] } }));
 	await page.route("**/api/v1/consent", (route) =>
 		route.fulfill({ json: { consent: { history: true, memory: false, policyVersion: 1, updatedAt: 1 }, policyVersion: 1 } }),
 	);

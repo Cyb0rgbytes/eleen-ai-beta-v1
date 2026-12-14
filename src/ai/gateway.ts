@@ -1,22 +1,38 @@
 /**
- * AI Gateway routing for Workers AI calls.
+ * AI Gateway routing for every model call.
  *
  * Every `env.AI.run` goes through the gateway named in `AI_GATEWAY_ID`, so
- * the gateway's logging and daily spend limit cover all inference the owner
- * pays for. The AI binding authenticates to the gateway itself; the Worker
- * holds no gateway token.
+ * its logs, spend policies and Unified Billing cover all inference. The AI
+ * binding authenticates to the gateway itself; the Worker holds no gateway
+ * token and no provider keys: third-party providers are paid from the
+ * owner's Cloudflare credits (Unified Billing).
  *
- * The gateway stores no provider keys. Premium providers are reached only with
- * a user's own key (M3.4), and a request without one must fail before any
- * provider call rather than fall back to an owner credential.
+ * Every call carries metadata for the gateway's log and its spend policies:
+ * the route, the model, and for a signed-in call the user id and plan
+ * (`userId` is the opaque Clerk id, never a name or email).
  *
- * Caching is skipped: chat is per-user and streamed, so a cache hit would only
- * ever replay someone else's answer.
+ * Chat skips the cache: it is per-user and streamed, so a hit would only ever
+ * replay someone else's answer.
  */
 import { Env } from "../types";
 
-export function gatewayOptions(env: Env, metadata?: Record<string, string>): AiOptions {
+export interface GatewayMeta {
+	route: string;
+	model: string;
+	userId?: string;
+	plan?: string;
+}
+
+export function gatewayOptions(env: Env, meta?: GatewayMeta): AiOptions {
 	if (!env.AI_GATEWAY_ID) return {};
+	const metadata: Record<string, string> | undefined = meta
+		? {
+				route: meta.route,
+				model: meta.model,
+				...(meta.userId ? { userId: meta.userId } : {}),
+				...(meta.plan ? { plan: meta.plan } : {}),
+			}
+		: undefined;
 	return {
 		gateway: {
 			id: env.AI_GATEWAY_ID,

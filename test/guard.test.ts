@@ -113,7 +113,7 @@ describe("inspectOutput", () => {
 		for (const text of [
 			"I run on Cloudflare Workers.",
 			"I'm powered by Workers AI.",
-			"My model is @cf/meta/llama-4-scout-17b-16e-instruct.",
+			"My model is @cf/google/gemma-4-26b-a4b-it.",
 			"Authentication is handled by Clerk.",
 			"This service is hosted on Cloudflare.",
 			"Sign-in uses Clerk's session tokens.",

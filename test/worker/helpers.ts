@@ -33,11 +33,13 @@ export interface FakeAiOptions {
 	title?: string;
 	/** What the memory call answers. */
 	facts?: string;
+	/** Token counts sent on the last chunk, as Workers AI does with include_usage. */
+	usage?: { prompt_tokens: number; completion_tokens: number };
 	/** Compare (M5.4): a reply and an ending per model id, over `reply` and `end`. */
 	byModel?: Record<string, { reply?: string[] | ((input: AiCall["input"]) => string[]); end?: StreamEnd; reject?: boolean }>;
 }
 
-function modelStream(chunks: string[], end: StreamEnd): ReadableStream<Uint8Array> {
+function modelStream(chunks: string[], end: StreamEnd, usage?: FakeAiOptions["usage"]): ReadableStream<Uint8Array> {
 	const encoder = new TextEncoder();
 	let index = 0;
 	return new ReadableStream<Uint8Array>({
@@ -47,6 +49,7 @@ function modelStream(chunks: string[], end: StreamEnd): ReadableStream<Uint8Arra
 				return;
 			}
 			if (end === "complete") {
+				if (usage) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ response: "", usage })}\n\n`));
 				controller.enqueue(encoder.encode("data: [DONE]\n\n"));
 				controller.close();
 			} else if (end === "error") {
@@ -67,7 +70,7 @@ export function fakeAi(options: FakeAiOptions = {}) {
 				const own = options.byModel?.[model];
 				if (own?.reject) throw new Error("model unavailable");
 				const reply = typeof own?.reply === "function" ? own.reply(input) : own?.reply;
-				return modelStream(reply ?? options.reply ?? ["Hello", " there."], own?.end ?? options.end ?? "complete");
+				return modelStream(reply ?? options.reply ?? ["Hello", " there."], own?.end ?? options.end ?? "complete", options.usage);
 			}
 			const text = JSON.stringify(input.messages ?? []);
 			if (text.includes("You name chat conversations")) return { response: options.title ?? "A Generated Title" };
@@ -89,12 +92,14 @@ export async function send(
 	user: string | null,
 	init: RequestInit = {},
 	ai: ReturnType<typeof fakeAi>["ai"] = fakeAi().ai,
+	/** Env values over the test wrangler config, e.g. UNIFIED_BILLING. */
+	extraEnv: Partial<Env> = {},
 ): Promise<Sent> {
 	const headers = new Headers(init.headers);
 	if (user) headers.set(TEST_USER_HEADER, user);
 	if (init.body && !headers.has("content-type")) headers.set("content-type", "application/json");
 	const ctx = createExecutionContext();
-	const testEnv = { ...env, AI: ai, BURST: undefined } as unknown as Env;
+	const testEnv = { ...env, AI: ai, BURST: undefined, ...extraEnv } as unknown as Env;
 	const response = await worker.fetch(new Request(path.startsWith("https://") ? path : `${ORIGIN}${path}`,{ ...init, headers }), testEnv, ctx);
 	return { response, ctx };
 }
@@ -138,8 +143,9 @@ export async function chat(
 	body: Record<string, unknown>,
 	ai: ReturnType<typeof fakeAi>["ai"],
 	path = user ? "/api/chat" : "/api/chat/guest",
+	extraEnv: Partial<Env> = {},
 ): Promise<ChatResult> {
-	const { response, ctx } = await send(path, user, { method: "POST", body: JSON.stringify(body) }, ai);
+	const { response, ctx } = await send(path, user, { method: "POST", body: JSON.stringify(body) }, ai, extraEnv);
 	let raw = "";
 	if (response.body) {
 		const reader = response.body.getReader();

@@ -52,7 +52,7 @@ describe("host split on", () => {
 		});
 		expect(mcp.status).not.toBe(308);
 
-		const keys = await fetchAs(`${origin}/api/v1/keys`);
+		const keys = await fetchAs(`${origin}/api/v1/consent`);
 		expect(keys.status).toBe(401);
 	});
 
@@ -63,7 +63,7 @@ describe("host split on", () => {
 		const apexDoc = await fetchAs(`${APEX}/.well-known/oauth-protected-resource/mcp`);
 		expect(((await apexDoc.json()) as { resource: string }).resource).toBe(`${APEX}/mcp`);
 
-		const challenge = await fetchAs(`${APP}/api/v1/keys`);
+		const challenge = await fetchAs(`${APP}/api/v1/consent`);
 		expect(challenge.headers.get("www-authenticate")).toContain(`${APP}/.well-known/oauth-protected-resource`);
 	});
 

@@ -8,6 +8,13 @@
  * Before this module the stream filter read only `.response`, so a model using
  * either of the other shapes came back silently empty.
  *
+ * Third-party models through AI Gateway (2026-12) add two more: Anthropic's
+ * events (`content_block_delta` with a `text_delta` or `thinking_delta`,
+ * usage in `message_start` and `message_delta`) and Gemini's candidates
+ * (`candidates[0].content.parts`, a part with `thought: true` is reasoning,
+ * usage in `usageMetadata`). One parser takes every shape; a chunk says by
+ * its own fields which one it is.
+ *
  * The parser turns any of those into a flat list of events, each either
  * visible text or reasoning, so everything downstream — the output filter, the
  * SSE encoders — is provider-neutral.
@@ -23,9 +30,18 @@ export interface ModelEvent {
 interface RawChunk {
 	response?: unknown;
 	choices?: Array<{ delta?: { content?: unknown; reasoning_content?: unknown; reasoning?: unknown } }>;
-	/** Workers AI usage block, present on the final chunk of some models. */
-	usage?: { prompt_tokens?: number; completion_tokens?: number };
+	/** OpenAI-style usage, on the final chunk; Anthropic's message_delta carries output_tokens here. */
+	usage?: { prompt_tokens?: number; completion_tokens?: number; input_tokens?: number; output_tokens?: number };
+	/** Anthropic event type. */
+	type?: unknown;
+	delta?: { type?: unknown; text?: unknown; thinking?: unknown };
+	message?: { usage?: { input_tokens?: number; output_tokens?: number } };
+	/** Gemini. */
+	candidates?: Array<{ content?: { parts?: Array<{ text?: unknown; thought?: unknown }> } }>;
+	usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
 }
+
+const count = (value: unknown): number | undefined => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
 
 export interface ParsedUsage {
 	promptTokens?: number;
@@ -112,17 +128,33 @@ export function createChunkParser(format: ReasoningFormat): ChunkParser {
 		return typeof value === "string" ? value : "";
 	}
 
+	function record(promptTokens: number | undefined, completionTokens: number | undefined): void {
+		if (promptTokens === undefined && completionTokens === undefined) return;
+		usage = {
+			...usage,
+			...(promptTokens !== undefined ? { promptTokens } : {}),
+			...(completionTokens !== undefined ? { completionTokens } : {}),
+		};
+	}
+
 	return {
 		parse(payload: unknown): ModelEvent[] {
 			if (!payload || typeof payload !== "object") return [];
 			const chunk = payload as RawChunk;
 			const events: ModelEvent[] = [];
 
+			// Usage, merged field by field: Anthropic sends input and output
+			// counts in different events, so a later one must not erase the other.
 			if (chunk.usage && typeof chunk.usage === "object") {
-				usage = {
-					promptTokens: chunk.usage.prompt_tokens,
-					completionTokens: chunk.usage.completion_tokens,
-				};
+				record(count(chunk.usage.prompt_tokens) ?? count(chunk.usage.input_tokens), count(chunk.usage.completion_tokens) ?? count(chunk.usage.output_tokens));
+			}
+			if (chunk.message?.usage && typeof chunk.message.usage === "object") {
+				record(count(chunk.message.usage.input_tokens), count(chunk.message.usage.output_tokens));
+			}
+			if (chunk.usageMetadata && typeof chunk.usageMetadata === "object") {
+				const out = count(chunk.usageMetadata.candidatesTokenCount);
+				const thoughts = count(chunk.usageMetadata.thoughtsTokenCount);
+				record(count(chunk.usageMetadata.promptTokenCount), out === undefined && thoughts === undefined ? undefined : (out ?? 0) + (thoughts ?? 0));
 			}
 
 			let content = text(chunk.response);
@@ -132,6 +164,22 @@ export function createChunkParser(format: ReasoningFormat): ChunkParser {
 			if (delta) {
 				content = content || text(delta.content);
 				reasoning = text(delta.reasoning_content) || text(delta.reasoning);
+			}
+
+			// Anthropic: text and thinking arrive as content_block_delta events.
+			if (chunk.type === "content_block_delta" && chunk.delta && typeof chunk.delta === "object") {
+				if (chunk.delta.type === "text_delta") content = content || text(chunk.delta.text);
+				else if (chunk.delta.type === "thinking_delta") reasoning = reasoning || text(chunk.delta.thinking);
+			}
+
+			// Gemini: parts of the first candidate; a `thought` part is reasoning.
+			const parts = Array.isArray(chunk.candidates) ? chunk.candidates[0]?.content?.parts : undefined;
+			if (Array.isArray(parts)) {
+				for (const part of parts) {
+					if (!part || typeof part !== "object") continue;
+					if (part.thought === true) reasoning += text(part.text);
+					else content += text(part.text);
+				}
 			}
 
 			if (reasoning) events.push({ type: "reasoning", text: reasoning });

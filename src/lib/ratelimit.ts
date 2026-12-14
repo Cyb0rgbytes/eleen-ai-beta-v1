@@ -108,12 +108,6 @@ export const RULES = {
 		user: { limit: 1500, windowSeconds: HOUR },
 		failClosedForGuests: true,
 	},
-	// Storing a provider key makes one call to that provider to check it.
-	keys: {
-		guest: { limit: 0, windowSeconds: HOUR },
-		user: { limit: 20, windowSeconds: HOUR },
-		failClosedForGuests: true,
-	},
 	// "Run now" on a scheduled task: one model call each (src/chat/scheduled.ts).
 	scheduled: {
 		guest: { limit: 0, windowSeconds: HOUR },

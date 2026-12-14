@@ -72,11 +72,11 @@ test.describe("inference-free API", () => {
 		for (const tier of ["fast", "smart", "reasoning"]) {
 			expect(body.models.some((m) => m.tier === tier), tier).toBe(true);
 		}
-		expect(body.models.every((m) => ["guest", "sign-in", "key-required"].includes(m.access))).toBe(true);
+		expect(body.models.every((m) => ["guest", "sign-in", "upgrade", "unavailable"].includes(m.access))).toBe(true);
 	});
 
-	test("keys requires sign-in", async ({ request }) => {
+	test("the retired keys route is gone", async ({ request }) => {
 		const response = await request.get("/api/v1/keys");
-		expect(response.status()).toBe(401);
+		expect(response.status()).toBe(404);
 	});
 });

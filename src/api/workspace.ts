@@ -190,7 +190,7 @@ export function taskInput(body: Record<string, unknown>, base?: Required<Schedul
 
 	const requested = pick("model") ?? "fast";
 	const spec = resolveModel(requested);
-	if (!spec || spec.billing !== "owner" || spec.provider !== "workers-ai") {
+	if (!spec || !spec.free || spec.provider !== "workers-ai") {
 		failures.push({ field: "model", message: "must be one of the free EleenAI models" });
 	}
 	if (prompt && assessInjection(prompt).refuse) {

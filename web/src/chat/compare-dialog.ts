@@ -10,7 +10,7 @@
 import { MAX_COMPARE_LANES } from "../../../src/shared/stream";
 import { t } from "../i18n";
 import { icon } from "../ui/icons";
-import type { CompareOption } from "./picker";
+import { lockText, type CompareOption } from "./picker";
 
 export interface CompareDialogOptions {
 	choices: readonly CompareOption[];
@@ -76,7 +76,7 @@ export function openCompareDialog(options: CompareDialogOptions): HTMLDialogElem
 		name.textContent = choice.name;
 		const detail = el("span", "compare-option-detail");
 		detail.textContent = choice.lock
-			? `${choice.detail} · ${t(choice.lock === "sign-in" ? "lockedSignIn" : "lockedAddKey")}`
+			? `${choice.detail} · ${lockText(choice.lock, choice.minTier)}`
 			: choice.detail;
 		text.append(name, detail);
 		row.append(box, text);

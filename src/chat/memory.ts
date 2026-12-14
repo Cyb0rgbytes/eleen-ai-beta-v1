@@ -12,11 +12,11 @@ import { Env, ChatMessage } from "../types";
 import { gatewayOptions } from "../ai/gateway";
 import { newNonce, wrapUntrusted } from "../ai/guard";
 import { replyText } from "../ai/output";
-import { UTILITY_MODEL } from "../ai/registry";
+import { UTILITY_MODEL, thinkingOffInput } from "../ai/registry";
 import { ensureUser } from "../db/users";
 import { MAX_FACTS, addFacts } from "../db/memory";
 
-const UTILITY_MODEL_ID = UTILITY_MODEL.id as "@cf/meta/llama-4-scout-17b-16e-instruct";
+const UTILITY_MODEL_ID = UTILITY_MODEL.id as "@cf/zai-org/glm-4.7-flash";
 
 /** The legacy KV key. Only ever deleted now. */
 function legacyMemoryKey(userId: string): string {
@@ -114,8 +114,8 @@ Reply with ONLY a JSON array of NEW facts about the user that are not already kn
 
 		const response = await env.AI.run(
 			UTILITY_MODEL_ID,
-			{ messages: [{ role: "user", content: prompt }], max_tokens: 256 },
-			gatewayOptions(env, { route: "memory" }),
+			{ messages: [{ role: "user", content: prompt }], max_tokens: 256, ...thinkingOffInput(UTILITY_MODEL) },
+			gatewayOptions(env, { route: "memory", model: UTILITY_MODEL.id }),
 		);
 
 		const output = replyText(response);

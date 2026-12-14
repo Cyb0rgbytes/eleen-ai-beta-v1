@@ -8,7 +8,6 @@
  *   Help ›                             API docs, privacy policy
  *   View all plans                     Free and Studio credits
  *   Get the app                        the install prompt, or how to install
- *   API keys                           the provider keys dialog
  *   Log out
  *
  * It lives in the sidebar's chunk, so a guest never downloads it. While it
@@ -27,8 +26,6 @@ import { openAppsDialog, openPlansDialog, openUsageDialog } from "./dialogs";
 export interface AccountOptions {
 	/** The privacy and data panel. */
 	openSettings(): void;
-	/** The provider keys dialog. */
-	openKeys(): void;
 }
 
 export interface AccountFooter {
@@ -141,7 +138,6 @@ export function createAccountFooter(options: AccountOptions): AccountFooter {
 		},
 		{ label: t("accountPlans"), icon: "sparkle", onSelect: () => openPlansDialog(usage) },
 		{ label: t("accountApps"), icon: "download-simple", onSelect: openAppsDialog },
-		{ label: t("accountKeys"), icon: "key", onSelect: options.openKeys },
 		{ label: t("logout"), icon: "sign-out", onSelect: () => void signOut() },
 	];
 

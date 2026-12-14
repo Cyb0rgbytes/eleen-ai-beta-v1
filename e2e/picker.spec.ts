@@ -33,20 +33,25 @@ test("the picker lists the tiers from /api/v1/models and sends the chosen one", 
 	await trigger.click();
 	const listbox = page.getByRole("listbox", { name: "Choose a model" });
 	await expect(listbox).toBeFocused();
-	// The owner-billed model's short name comes from the real listing.
-	await expect(page.getByRole("option", { name: /Fast.*Llama 4 Scout/ })).toHaveAttribute("aria-selected", "true");
+	// The default model's short name comes from the real listing.
+	await expect(page.getByRole("option", { name: /Fast.*Gemma 4 26B/ })).toHaveAttribute("aria-selected", "true");
+	await expect(page.getByRole("option", { name: /Smart.*Sign in/ })).toBeVisible();
 	await expect(page.getByRole("option", { name: /Reasoning.*Sign in/ })).toBeVisible();
-	await expect(page.getByRole("option", { name: /GPT-5\.5.*Sign in/ })).toBeVisible();
+	// Other models show their provider and cost; third-party ones are hidden
+	// while Unified Billing is off, as it is locally.
+	await expect(page.getByRole("option", { name: /Qwen 3\.8 27B.*Cloudflare · ~\d+ credits.*Sign in/ })).toBeVisible();
+	await expect(page.getByRole("option", { name: /GPT-5\.5/ })).toHaveCount(0);
 
-	await page.keyboard.press("ArrowDown");
+	// GLM 4.7 Flash, the first model after the tiers, is open to guests.
+	for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
 	await page.keyboard.press("Enter");
 	await expect(page.locator("#model-popover")).toBeHidden();
 	await expect(trigger).toBeFocused();
-	await expect(trigger).toHaveText("Smart");
+	await expect(trigger).toHaveText("GLM 4.7 Flash");
 
 	await send(page, "hello");
 	await expect(page.locator(".assistant-message .message-body p").last()).toHaveText("ok");
-	expect(bodies[0]?.model).toBe("smart");
+	expect(bodies[0]?.model).toBe("@cf/zai-org/glm-4.7-flash");
 });
 
 test("Escape closes the picker without choosing, and focus returns to the trigger", async ({ page }) => {

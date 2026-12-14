@@ -50,7 +50,9 @@ upload each with `POST /api/v1/files` (signed in), then list up to 4 ids in
 `model` is optional: a model id or a tier name (`fast`, `smart`, `reasoning`)
 from `GET /api/v1/models`. Omitted means the default model. An unknown value
 is a `422`; a model the caller may not use is a `403` whose `reason` is
-`sign-in` or `key-required`.
+`sign-in`, `upgrade` (a paid plan, named in `minTier`) or `unavailable`. A
+message the caller's credits can't cover is a `402` (`insufficient-credits`,
+with `needed` and `balance`); nothing is run or charged.
 
 The response is `text/event-stream`. Each `data:` line holds a JSON object with
 a `response` string carrying the next token delta; the stream ends with
@@ -78,11 +80,17 @@ data: {"text":"TLS"}
 event: usage
 data: {"promptTokens":120,"completionTokens":48}
 
+event: credits
+data: {"charged":2,"balance":98}
+
 event: done
 data: {}
 ```
 
 An `error` event replaces the reply when a request is refused mid-stream.
+`credits` is sent only when the reply cost credits: what was charged and the
+balance left. `meta` carries `trimmed` when the oldest turns were left out to
+fit the plan's context cap.
 
 Authenticated callers may send `"compare": ["fast", "smart"]` (2 or 3
 distinct model ids or tier names, with `"protocol": 2` and no `model`) to have
@@ -108,18 +116,10 @@ data: {}
 ### `GET /api/v1/models`
 
 The models the chat endpoint can run, with each entry's `access` requirement:
-`guest`, `sign-in`, or `key-required` for third-party models that run only
-with the caller's own provider key. Costs no inference. Filter with
+`guest`, `sign-in`, `upgrade` for models on a paid plan (`minTier`), or
+`unavailable` for models not offered right now. `credits` is what a typical
+message costs (0 for the free models). Costs no inference. Filter with
 `?tier=fast|smart|reasoning`.
-
-### `GET` · `PUT` · `DELETE /api/v1/keys`
-
-Authenticated only. Third-party models (OpenAI, Anthropic, Google, DeepSeek)
-run on the caller's own API key, never on EleenAI's. `PUT` with
-`{ "provider": "anthropic", "key": "sk-ant-…" }` checks the key with one
-inference-free call to the provider and stores it encrypted; `GET` lists
-providers with the key's last four characters; `DELETE` with
-`{ "provider": "…" }` removes it. The key itself is never returned.
 
 ### `POST /api/image/generate` · `POST /api/image/generate/guest`
 

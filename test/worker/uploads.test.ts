@@ -280,7 +280,12 @@ describe("chat with files", () => {
 	it("gives a model without vision the image's description", async () => {
 		const file = await uploaded(ALICE, PNG, "chart.png", aiWith("A bar chart with three bars.").ai);
 		const { ai, chatCalls } = aiWith();
-		const result = await chat(ALICE, { messages: [{ role: "user", content: "Read the chart" }], files: [file.id] }, ai as never);
+		// GLM 4.7 Flash reads no images.
+		const result = await chat(
+			ALICE,
+			{ model: "@cf/zai-org/glm-4.7-flash", messages: [{ role: "user", content: "Read the chart" }], files: [file.id] },
+			ai as never,
+		);
 		expect(result.status).toBe(200);
 		const text = JSON.stringify(chatCalls()[0]!.input.messages);
 		expect(text).toContain("An automatic description of the image:\\nA bar chart with three bars.");

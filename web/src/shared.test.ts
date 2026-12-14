@@ -14,6 +14,7 @@ describe("shared stream contract", () => {
 			v2.reasoning("r"),
 			v2.token("t"),
 			v2.usage({ completionTokens: 1 }),
+			v2.credits({ charged: 2, balance: 98 }),
 			v2.error("e"),
 			v2.done(),
 		].join("");

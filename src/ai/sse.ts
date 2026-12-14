@@ -14,6 +14,7 @@
  *   event: reasoning  data: {"text":"…"}
  *   event: token      data: {"text":"…"}
  *   event: usage      data: {"promptTokens":n,"completionTokens":n}
+ *   event: credits    data: {"charged":n,"balance":n}
  *   event: error      data: {"message":"…"}
  *   event: done       data: {}
  *
@@ -21,7 +22,7 @@
  * with a `lane` adds that field to every payload (src/chat/compare.ts).
  */
 
-import type { MetaPayload, Protocol, UsagePayload } from "../shared/stream";
+import type { CreditsPayload, MetaPayload, Protocol, UsagePayload } from "../shared/stream";
 
 // The event payloads are shared with the browser's decoder in web/src/api.
 export type { Protocol } from "../shared/stream";
@@ -32,6 +33,8 @@ export interface SseEncoder {
 	token(text: string): string;
 	reasoning(text: string): string;
 	usage(fields: UsagePayload): string;
+	/** What the reply cost in credits. Nothing in v1. */
+	credits(fields: Omit<CreditsPayload, "lane">): string;
 	/** A refusal or failure. In v1 it is rendered as reply text. */
 	error(message: string): string;
 	done(): string;
@@ -58,6 +61,7 @@ export function createEncoder(protocol: Protocol, options: { lane?: number } = {
 			token: (text) => (text ? v2Event("token", { text, lane }) : ""),
 			reasoning: (text) => (text ? v2Event("reasoning", { text, lane }) : ""),
 			usage: (fields) => v2Event("usage", { ...fields, lane }),
+			credits: (fields) => v2Event("credits", { ...fields, lane }),
 			error: (message) => v2Event("error", { message, lane }),
 			done: () => v2Event("done", { lane }),
 		};
@@ -70,6 +74,7 @@ export function createEncoder(protocol: Protocol, options: { lane?: number } = {
 			token: (text) => (text ? v1Line(text) : ""),
 			reasoning: () => "",
 			usage: () => "",
+			credits: () => "",
 			error: (message) => v1Line(message),
 			done: () => "data: [DONE]\n\n",
 		};
@@ -81,6 +86,7 @@ export function createEncoder(protocol: Protocol, options: { lane?: number } = {
 		token: (text) => (text ? v2Event("token", { text }) : ""),
 		reasoning: (text) => (text ? v2Event("reasoning", { text }) : ""),
 		usage: (fields) => v2Event("usage", fields),
+		credits: (fields) => v2Event("credits", fields),
 		error: (message) => v2Event("error", { message }),
 		done: () => v2Event("done", {}),
 	};
