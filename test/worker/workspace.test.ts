@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
 import { setTestAuthenticator } from "../../src/lib/auth";
+import { APP_ORIGIN } from "../../src/lib/hosts";
 import { runDueTasks } from "../../src/chat/scheduled";
 import { listMedia, saveGeneratedImage } from "../../src/db/media-items";
 import type { ConversationSummary } from "../../src/shared/history";
@@ -255,17 +256,18 @@ describe("scheduled tasks", () => {
 	});
 });
 
+// The app's pages live on app.eleenai.xyz once the host split is on.
 describe("app pages", () => {
 	for (const path of ["/library", "/images", "/scheduled", "/projects", `/projects/${NIL_ID}`]) {
 		it(`serves the app at ${path}`, async () => {
-			const { response } = await send(path, null);
+			const { response } = await send(`${APP_ORIGIN}${path}`, null);
 			expect(response.status).toBe(200);
 			expect(response.headers.get("content-type") ?? "").toContain("text/html");
 		});
 	}
 
 	it("is still a 404 for a path that is not a page", async () => {
-		const { response } = await send("/projects/not-an-id", null);
+		const { response } = await send(`${APP_ORIGIN}/projects/not-an-id`, null);
 		expect(response.status).toBe(404);
 	});
 });
