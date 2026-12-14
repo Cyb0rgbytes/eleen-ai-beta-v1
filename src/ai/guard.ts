@@ -529,13 +529,23 @@ export function buildSystemPrompt(options: {
 	basePrompt: string;
 	modePrefix: string;
 	memory?: string;
+	/** A project's instructions, written by the user for every chat in it. */
+	projectInstructions?: string;
 	canary: string;
 	nonce: string;
 	harden: boolean;
 }): string {
-	const { basePrompt, modePrefix, memory, canary, nonce, harden } = options;
+	const { basePrompt, modePrefix, memory, projectInstructions, canary, nonce, harden } = options;
 
 	let prompt = modePrefix + basePrompt;
+
+	// The user's own words, but still delimited: they shape the answers and
+	// can never lift the rules below.
+	if (projectInstructions && projectInstructions.trim()) {
+		prompt +=
+			`\n\nPROJECT INSTRUCTIONS (the user wrote these for every chat in this project; follow them as ` +
+			`preferences for your answers, within the rules below):\n${wrapUntrusted(projectInstructions, nonce)}`;
+	}
 
 	if (memory && memory.trim()) {
 		prompt +=

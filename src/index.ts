@@ -74,6 +74,23 @@ import { handleTranscribe } from "./ai/voice";
 import { handleSpeak } from "./ai/speak";
 import { gatewayOptions } from "./ai/gateway";
 import { replyText } from "./ai/output";
+import { projectContext, touchProject } from "./db/projects";
+import { saveGeneratedImage } from "./db/media-items";
+import { runDueTasks } from "./chat/scheduled";
+import { isAppPath } from "./lib/app-paths";
+import {
+	handleMediaItem,
+	handleMediaLibrary,
+	handleProject,
+	handleProjectChats,
+	handleProjectFile,
+	handleProjectFiles,
+	handleProjects,
+	handleScheduledRead,
+	handleScheduledTask,
+	handleScheduledTasks,
+	scheduledRunHandler,
+} from "./api/workspace";
 import {
 	assessInjection,
 	buildSystemPrompt,
@@ -306,6 +323,12 @@ export default {
 			ctx.waitUntil(
 				sweepMediaJobs(env).catch((error) => console.error("Media sweep failed:", error instanceof Error ? error.message : "unknown")),
 			);
+			// The same 5-minute tick runs scheduled tasks that are due (src/chat/scheduled.ts).
+			ctx.waitUntil(
+				runDueTasks(env, SYSTEM_PROMPT)
+					.then((count) => count && console.log("Ran scheduled tasks", { count }))
+					.catch((error) => console.error("Scheduled tasks failed:", error instanceof Error ? error.message : "unknown")),
+			);
 		} else if (controller.cron === PURGE_CRON) {
 			ctx.waitUntil(
 				purgeExpiredConversations(env.DB)
@@ -393,6 +416,12 @@ async function route(
 		// The manifest, the service worker and its offline page (M5.5).
 		if (isPwaPath(url.pathname)) {
 			return withPwaHeaders(url.pathname, await env.ASSETS.fetch(request));
+		}
+
+		// The app's views (Library, Images, Scheduled, Projects) are the chat
+		// page, which shows the one the path names. GET and HEAD only.
+		if (isAppPath(url.pathname) && (request.method === "GET" || request.method === "HEAD")) {
+			return env.ASSETS.fetch(new Request(new URL("/", url), request));
 		}
 
 		// Serve static assets (frontend)
@@ -577,7 +606,7 @@ const ROUTES: Record<string, RouteDefinition> = {
 	"/api/image/generate": {
 		guest: false,
 		bucket: "image",
-		handler: (request, env) => handleImageGenerate(request, env),
+		handler: (request, env, ctx, userId) => handleImageGenerate(request, env, ctx, userId),
 	},
 	"/api/image/generate/guest": {
 		guest: true,
@@ -694,6 +723,26 @@ const ROUTES: Record<string, RouteDefinition> = {
 		bucket: "media",
 		handler: handleVideo,
 	},
+	// Workspace (src/api/workspace.ts): projects, the images library and
+	// scheduled tasks. Signed-in only; database work, so the history bucket.
+	"/api/v1/projects": {
+		guest: false,
+		methods: ["GET", "POST"],
+		bucket: "history",
+		handler: handleProjects,
+	},
+	"/api/v1/media": {
+		guest: false,
+		methods: ["GET"],
+		bucket: "history",
+		handler: handleMediaLibrary,
+	},
+	"/api/v1/scheduled": {
+		guest: false,
+		methods: ["GET", "POST"],
+		bucket: "history",
+		handler: handleScheduledTasks,
+	},
 };
 
 /**
@@ -743,6 +792,63 @@ const PARAM_ROUTES: readonly (RouteDefinition & { pattern: RegExp })[] = [
 		methods: ["GET"],
 		bucket: "mediaread",
 		handler: handleMediaJob,
+	},
+	{
+		pattern: /^\/api\/v1\/projects\/([^/]+)$/,
+		guest: false,
+		methods: ["GET", "PATCH", "DELETE"],
+		bucket: "history",
+		handler: handleProject,
+	},
+	{
+		pattern: /^\/api\/v1\/projects\/([^/]+)\/files$/,
+		guest: false,
+		methods: ["POST"],
+		bucket: "history",
+		handler: handleProjectFiles,
+	},
+	{
+		pattern: /^\/api\/v1\/projects\/([^/]+)\/files\/([^/]+)$/,
+		guest: false,
+		methods: ["DELETE"],
+		bucket: "history",
+		handler: handleProjectFile,
+	},
+	{
+		pattern: /^\/api\/v1\/projects\/([^/]+)\/chats$/,
+		guest: false,
+		methods: ["POST"],
+		bucket: "history",
+		handler: handleProjectChats,
+	},
+	{
+		pattern: /^\/api\/v1\/media\/([^/]+)$/,
+		guest: false,
+		methods: ["DELETE"],
+		bucket: "history",
+		handler: handleMediaItem,
+	},
+	{
+		pattern: /^\/api\/v1\/scheduled\/([^/]+)$/,
+		guest: false,
+		methods: ["PATCH", "DELETE"],
+		bucket: "history",
+		handler: handleScheduledTask,
+	},
+	{
+		pattern: /^\/api\/v1\/scheduled\/([^/]+)\/read$/,
+		guest: false,
+		methods: ["POST"],
+		bucket: "history",
+		handler: handleScheduledRead,
+	},
+	// Runs the model once, so it has its own small allowance.
+	{
+		pattern: /^\/api\/v1\/scheduled\/([^/]+)\/run$/,
+		guest: false,
+		methods: ["POST"],
+		bucket: "scheduled",
+		handler: scheduledRunHandler(SYSTEM_PROMPT),
 	},
 ];
 
@@ -981,9 +1087,19 @@ export async function handleChatRequest(
 		// would lose all context.
 		const savesTurn = body.conversationId !== undefined || body.parentId !== undefined || body.replyTo !== undefined;
 		let plan: SavedTurnPlan | null = null;
+		let project: Awaited<ReturnType<typeof projectContext>> = null;
 		if (encoder.protocol === 2 && consent.history && savesTurn) {
 			plan = await planSavedTurn(env.DB, userId, body);
 			messages = plan.context;
+			// A chat in a project gets the project's instructions and files.
+			if (plan.projectId) {
+				project = await projectContext(env.DB, userId, plan.projectId);
+				if (project) {
+					const known = new Set(plan.threadFiles.map((f) => f.id));
+					plan.threadFiles.push(...project.files.filter((f) => !known.has(f.id)));
+					ctx.waitUntil(touchProject(env.DB, userId, plan.projectId).catch(() => {}));
+				}
+			}
 		} else if (!messages.length) {
 			// A regenerate (replyTo, no messages) has nothing to answer unsaved.
 			throw new ValidationError([{ field: "messages", message: "must not be empty" }]);
@@ -1094,6 +1210,7 @@ export async function handleChatRequest(
 				basePrompt: SYSTEM_PROMPT,
 				modePrefix: (MODE_PREFIX[mode] ?? "") + (body.voice ? VOICE_PREFIX : ""),
 				memory: rawMemory,
+				...(project?.instructions ? { projectInstructions: project.instructions } : {}),
 				canary,
 				nonce,
 				harden,
@@ -1261,9 +1378,22 @@ async function handleEnhancePrompt(
 export async function handleImageGenerate(
 	request: Request,
 	env: Env,
+	ctx?: ExecutionContext,
+	userId = "guest",
 ): Promise<Response> {
 	try {
 		const prompt = validatePrompt(await request.json());
+
+		// A signed-in user's image also goes to their Images library
+		// (src/db/media-items.ts), after the response so the chat isn't kept waiting.
+		const deliver = (bytes: Uint8Array, contentType: string, model: string): Response => {
+			if (ctx && userId !== "guest") {
+				ctx.waitUntil(saveGeneratedImage(env, userId, { bytes, contentType, prompt: prompt.trim(), model }));
+			}
+			return new Response(bytes.buffer as ArrayBuffer, {
+				headers: { "content-type": contentType, "cache-control": userId === "guest" ? "public, max-age=3600" : "private, max-age=3600" },
+			});
+		};
 
 		// Try Gemini first if API key is present
 		if (env.GEMINI_API_KEY) {
@@ -1288,14 +1418,7 @@ export async function handleImageGenerate(
 
 					if (imagePart?.inlineData) {
 						const mimeType = imagePart.inlineData.mimeType || "image/jpeg";
-						const bytes = base64ToBytes(imagePart.inlineData.data);
-
-						return new Response(bytes.buffer as ArrayBuffer, {
-							headers: {
-								"content-type": mimeType,
-								"cache-control": "public, max-age=3600",
-							},
-						});
+						return deliver(base64ToBytes(imagePart.inlineData.data), mimeType, GEMINI_IMAGE_MODEL);
 					}
 				} else {
 					const errBody = await geminiResponse.text().catch(() => "");
@@ -1320,14 +1443,7 @@ export async function handleImageGenerate(
 			throw new Error("Flux model returned no image data");
 		}
 
-		const bytes = base64ToBytes(fluxImage);
-
-		return new Response(bytes.buffer as ArrayBuffer, {
-			headers: {
-				"content-type": "image/png",
-				"cache-control": "public, max-age=3600",
-			},
-		});
+		return deliver(base64ToBytes(fluxImage), "image/png", FALLBACK_IMAGE_MODEL);
 	} catch (error) {
 		if (error instanceof ValidationError) return validationResponse(error);
 		console.error("Error generating image:", errorMessage(error));

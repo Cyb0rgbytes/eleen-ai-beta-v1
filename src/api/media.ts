@@ -17,6 +17,7 @@ import { balance, hold, release, settle } from "../lib/credits";
 import { parseCeiling, releaseSpend, reserveSpend, spendDay } from "../lib/spend";
 import { FalError, FalJob, falStatus, falVideoUrl, submitFal } from "../media/fal";
 import { MEDIA_FILE_PREFIX, signMediaUrl, verifyMediaUrl } from "../media/signed";
+import { imageObjectKey } from "../db/media-items";
 import { moderatePrompt } from "../media/moderation";
 import { mediaModel, publicModels } from "../media/registry";
 
@@ -232,10 +233,13 @@ export async function handleMediaFile(request: Request, env: Env, url: URL): Pro
 	const id = url.pathname.slice(MEDIA_FILE_PREFIX.length).toLowerCase();
 	if (!isUuid(id) || !(await verifyMediaUrl(env, id, url))) return new Response("Not found", { status: 404 });
 
+	// A Studio clip, or an image from the chat (the Images library). Both ids
+	// are random UUIDs, and the signature already proved who it was minted for.
 	const job = await env.DB.prepare("SELECT r2_key FROM media_jobs WHERE id = ?1").bind(id).first<{ r2_key: string | null }>();
-	if (!job?.r2_key) return new Response("Not found", { status: 404 });
+	const key = job?.r2_key ?? (await imageObjectKey(env.DB, id));
+	if (!key) return new Response("Not found", { status: 404 });
 
-	const object = await env.MEDIA.get(job.r2_key, { range: request.headers });
+	const object = await env.MEDIA.get(key, { range: request.headers });
 	if (!object) return new Response("Not found", { status: 404 });
 
 	const headers = new Headers({ "accept-ranges": "bytes", "cache-control": "private, max-age=3600" });

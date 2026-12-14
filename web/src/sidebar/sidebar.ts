@@ -48,6 +48,11 @@ import { showToast } from "../ui/toast";
 import { createDrawer, type Drawer } from "./drawer";
 import { closeMenu, isMenuOpen, toggleMenu, type MenuItem } from "./menu";
 import { createSearch } from "./search";
+import { currentView, navigate, onViewChange } from "../nav/router";
+import type { View, ViewName } from "../nav/routes";
+import type { IconName } from "../ui/icons.data";
+import { WORKSPACE_CHANGED_EVENT } from "../workspace/shell";
+import { listTasks } from "../workspace/api";
 import { cleanTitle, groupConversations, sortFolders } from "./store";
 
 /** Fired on window by privacy/panel.ts after "Delete all my conversations". */
@@ -165,6 +170,54 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 	newChatButton.dataset.focusKey = "new-chat";
 	newChatButton.append(icon("plus"), el("span", undefined, t("newChat")));
 
+	// Workspace (2026-12): the Gemini-style links under New chat.
+	const nav = el("nav", "sidebar-nav");
+	nav.setAttribute("aria-label", t("sidebarWorkspace"));
+	const navList = el("ul", "sidebar-nav-list");
+	const navItems = new Map<ViewName, HTMLButtonElement>();
+	const scheduledBadge = el("span", "sidebar-nav-badge");
+	scheduledBadge.hidden = true;
+	const NAV: [View, IconName, "navLibrary" | "navImages" | "navScheduled" | "navProjects"][] = [
+		[{ name: "library" }, "squares-four", "navLibrary"],
+		[{ name: "images" }, "images", "navImages"],
+		[{ name: "scheduled" }, "clock", "navScheduled"],
+		[{ name: "projects" }, "archive", "navProjects"],
+	];
+	for (const [view, glyph, label] of NAV) {
+		const item = el("li");
+		const link = button("sidebar-nav-link");
+		link.dataset.focusKey = `nav-${view.name}`;
+		link.append(icon(glyph), el("span", undefined, t(label)));
+		if (view.name === "scheduled") link.append(scheduledBadge);
+		link.addEventListener("click", () => {
+			navigate(view);
+			drawer.closeIfDrawer();
+		});
+		navItems.set(view.name, link);
+		item.append(link);
+		navList.append(item);
+	}
+	nav.append(navList);
+
+	function markView(name: ViewName = currentView().name) {
+		const active = name === "project" ? "projects" : name;
+		for (const [key, link] of navItems) {
+			if (key === active) link.setAttribute("aria-current", "page");
+			else link.removeAttribute("aria-current");
+		}
+	}
+
+	async function refreshUnread() {
+		try {
+			const unread = (await listTasks()).filter((task) => task.unread).length;
+			scheduledBadge.hidden = unread === 0;
+			scheduledBadge.textContent = unread ? String(unread) : "";
+			scheduledBadge.setAttribute("aria-label", t("taskNewAnswer"));
+		} catch {
+			scheduledBadge.hidden = true;
+		}
+	}
+
 	const body = el("div", "sidebar-body");
 	const results = el("div", "sidebar-results");
 	const sections = el("div", "sidebar-sections");
@@ -216,7 +269,7 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 	off.append(offHint, offOpen);
 
 	body.append(results, sections, off);
-	panel.replaceChildren(head, newChatButton, body);
+	panel.replaceChildren(head, newChatButton, nav, body);
 
 	const drawer = createDrawer({
 		panel,
@@ -641,6 +694,7 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 	// ── Chat actions ───────────────────────────────────────────────────────
 	function openChat(id: string, leafId?: string) {
 		drawer.closeIfDrawer();
+		navigate({ name: "chat" });
 		try {
 			const opening = leafId === undefined ? chat.openConversation(id) : chat.openConversation(id, leafId);
 			// A rejection shows nothing new: the chat toasts its own failure.
@@ -874,6 +928,7 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 
 	// ── Wiring ─────────────────────────────────────────────────────────────
 	newChatButton.addEventListener("click", () => {
+		navigate({ name: "chat" });
 		chat.newChat();
 		drawer.closeIfDrawer();
 		document.getElementById("user-input")?.focus();
@@ -908,6 +963,11 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 		if (mode !== "saved") return;
 		reset();
 		void load();
+	}, on);
+	const stopViews = onViewChange((view) => markView(view.name));
+	listening.signal.addEventListener("abort", stopViews);
+	window.addEventListener(WORKSPACE_CHANGED_EVENT, (event) => {
+		if ((event as CustomEvent<{ what?: string }>).detail?.what === "scheduled" && mode !== "hidden") void refreshUnread();
 	}, on);
 	document.addEventListener("eleen:turn-complete", () => {
 		if (mode !== "saved") return;
@@ -951,9 +1011,11 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 		applyMode();
 		drawer.setAvailable(mode !== "hidden");
 		if (mode === "saved") void load();
+		if (mode !== "hidden") void refreshUnread();
 	}
 
 	applyMode();
+	markView();
 	return {
 		setMode,
 		mode: () => mode,

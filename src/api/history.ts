@@ -39,17 +39,17 @@ const MAX_FOLDER_POSITION = 100_000;
 
 const JSON_HEADERS = { "content-type": "application/json", "cache-control": "no-store" };
 
-function reply(status: number, body: unknown): Response {
+export function reply(status: number, body: unknown): Response {
 	return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 }
 
-const noContent = () => new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
-const notFound = () => reply(404, { error: "Not found." });
+export const noContent = () => new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+export const notFound = () => reply(404, { error: "Not found." });
 
 class BadJson extends Error {}
 
 /** The JSON object body. `optional` lets an empty body stand for {}. */
-async function readBody(request: Request, optional = false): Promise<Record<string, unknown>> {
+export async function readBody(request: Request, optional = false): Promise<Record<string, unknown>> {
 	const raw = await request.text();
 	if (optional && !raw.trim()) return {};
 	let parsed: unknown;
@@ -63,7 +63,7 @@ async function readBody(request: Request, optional = false): Promise<Record<stri
 }
 
 /** A title or name: trimmed, within limits. */
-function text(
+export function text(
 	value: unknown,
 	field: string,
 	limits: { min: number; max: number },
@@ -92,7 +92,7 @@ type Handler = (request: Request, env: Env, ctx: ExecutionContext, userId: strin
  * handler, with body and validation errors mapped to 400 and 422. Logs carry
  * no ids or content, only that a route failed.
  */
-function historyRoute(handler: Handler): Handler {
+export function historyRoute(handler: Handler): Handler {
 	return async (request, env, ctx, userId, params) => {
 		try {
 			await ensureAccount(env, ctx, userId);

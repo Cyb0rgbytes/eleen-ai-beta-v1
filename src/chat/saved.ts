@@ -53,6 +53,8 @@ export interface SavedTurnPlan {
 	context: ChatMessage[];
 	/** Files attached to earlier user turns of the thread, newest first (M5.2). */
 	threadFiles: FileRef[];
+	/** The project the conversation belongs to, if any (workspace, 2026-12). */
+	projectId: string | null;
 }
 
 /** Files on the thread's user turns, newest turn first, each once. */
@@ -127,7 +129,16 @@ export async function planSavedTurn(db: D1Database, userId: string, body: SavedT
 		}
 		const context = await thread(target.id);
 		if (!context.length) throw new ValidationError([{ field: "replyTo", message: "has nothing to answer" }]);
-		return { conversationId, create: false, firstTurn, user: null, replyTo: target.id, context, threadFiles: files };
+		return {
+			conversationId,
+			create: false,
+			firstTurn,
+			user: null,
+			replyTo: target.id,
+			context,
+			threadFiles: files,
+			projectId: conversation?.project_id ?? null,
+		};
 	}
 
 	const latest = body.messages[body.messages.length - 1];
@@ -157,6 +168,7 @@ export async function planSavedTurn(db: D1Database, userId: string, body: SavedT
 		replyTo: null,
 		context,
 		threadFiles: files,
+		projectId: conversation?.project_id ?? null,
 	};
 }
 
