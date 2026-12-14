@@ -11,6 +11,7 @@ import { resolveModel } from "../ai/registry";
 import { claimAndRun } from "../chat/scheduled";
 import { createConversation, listConversations } from "../db/conversations";
 import { deleteImage, listMedia } from "../db/media-items";
+import { listArtifacts } from "../db/artifacts";
 import {
 	addProjectFile,
 	countProjects,
@@ -146,6 +147,10 @@ export const handleProjectChats = historyRoute(async (_request, env, _ctx, userI
 });
 
 // ─── Images library ──────────────────────────────────────────────────────────
+
+export const handleArtifacts = historyRoute(async (_request, env, _ctx, userId) => {
+	return reply(200, { artifacts: await listArtifacts(env.DB, userId) });
+});
 
 export const handleMediaLibrary = historyRoute(async (_request, env, _ctx, userId) => {
 	return reply(200, { items: await listMedia(env, userId) });

@@ -22,6 +22,8 @@ import { prefersReducedMotion } from "../ui/motion";
 import { enhanceCode } from "./code";
 import { extractMarkers, type Extracted } from "./markers";
 import { renderMarkdown } from "./markdown";
+import { splitArtifacts, type ParsedArtifact } from "../../../src/shared/artifacts";
+import { artifactCards, openArtifact } from "../artifacts/card";
 
 /**
  * How long newly arrived text takes to fade in while a reply streams. The
@@ -390,8 +392,15 @@ export function createAssistantMessage(): AssistantView {
 	const arrivals: Arrival[] = [];
 	const fade = !prefersReducedMotion();
 
-	function paint(raw: string, streaming: boolean): Extracted {
-		const extracted = extractMarkers(raw, { streaming });
+	/** The reply's artifacts at the last paint (2026-12). */
+	let artifacts: ParsedArtifact[] = [];
+	/** True once tokens arrived live, so a finished artifact opens on its own. */
+	let streamed = false;
+
+	function paint(raw: string, streaming: boolean, stopped = false): Extracted {
+		const split = splitArtifacts(raw, { streaming });
+		artifacts = split.artifacts;
+		const extracted = extractMarkers(split.text, { streaming });
 		const blocks = renderMarkdown(extracted.text);
 		if (streaming && fade) markFresh(blocks, arrivals, performance.now());
 		if (reasoning) {
@@ -402,6 +411,7 @@ export function createAssistantMessage(): AssistantView {
 		} else {
 			body.replaceChildren(blocks);
 		}
+		if (artifacts.length) body.append(artifactCards(artifacts, { stopped: !streaming && stopped }));
 		return extracted;
 	}
 
@@ -424,6 +434,7 @@ export function createAssistantMessage(): AssistantView {
 		},
 		update(raw) {
 			reasoning?.settle();
+			streamed = true;
 			pending = raw;
 			markReceiving();
 			if (frame) return;
@@ -439,8 +450,14 @@ export function createAssistantMessage(): AssistantView {
 			pending = null;
 			reasoning?.settle();
 
-			const extracted = paint(raw, false);
+			const extracted = paint(raw, false, true);
 			stopReceiving();
+			// A reply that just finished building an artifact shows it, as Claude does.
+			const built = streamed && !options.stopped ? artifacts.filter((a) => a.complete).at(-1) : undefined;
+			if (built) {
+				const trigger = [...body.querySelectorAll<HTMLButtonElement>(".artifact-card:not(:disabled)")].at(-1);
+				openArtifact(built, trigger);
+			}
 			root.classList.remove("is-streaming");
 			if (!extracted.text && !options.stopped) {
 				const p = el("p");

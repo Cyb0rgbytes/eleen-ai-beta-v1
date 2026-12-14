@@ -161,6 +161,15 @@ export function openTaskForm(context: Pick<WorkspaceContext, "changed">, existin
 	});
 }
 
+/** "Scheduled task" in the Create menu: the view opens its form once it has drawn. */
+const NEW_TASK_EVENT = "eleen:new-task";
+let newTaskWanted = false;
+
+export function requestNewTask(): void {
+	newTaskWanted = true;
+	window.dispatchEvent(new Event(NEW_TASK_EVENT));
+}
+
 export const mount: MountView = (root, _view, context) => {
 	const newButton = button("ws-button primary", t("scheduledNew"), "plus");
 	const body = el("div", "ws-body");
@@ -288,6 +297,17 @@ export const mount: MountView = (root, _view, context) => {
 	}
 
 	newButton.addEventListener("click", () => openForm());
-	void load();
+	let loaded = false;
+	const takeNewTask = () => {
+		if (!newTaskWanted || !loaded || context.signal.aborted) return;
+		newTaskWanted = false;
+		if (tasks.length < MAX_SCHEDULED_TASKS) openForm();
+		else showToast(t("taskLimit", { count: MAX_SCHEDULED_TASKS }), "error");
+	};
+	window.addEventListener(NEW_TASK_EVENT, takeNewTask, { signal: context.signal });
+	void load().then(() => {
+		loaded = true;
+		takeNewTask();
+	});
 	return closeTaskForm;
 };

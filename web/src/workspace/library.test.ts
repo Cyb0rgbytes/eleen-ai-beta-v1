@@ -33,6 +33,12 @@ describe("inTab", () => {
 		expect(kinds(all.filter((i) => inTab(i, "scheduled", "all")))).toEqual(["task"]);
 		expect(kinds(all.filter((i) => inTab(i, "images", "all")))).toEqual(["image", "video"]);
 	});
+
+	it("Artifacts shows artifacts, which Recents can narrow to", () => {
+		const withArtifact = [...all, item("artifact", "Launch deck", 6)];
+		expect(kinds(withArtifact.filter((i) => inTab(i, "artifacts", "all")))).toEqual(["artifact"]);
+		expect(kinds(withArtifact.filter((i) => inTab(i, "recents", "artifact")))).toEqual(["artifact"]);
+	});
 });
 
 describe("matches", () => {

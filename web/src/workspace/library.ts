@@ -1,7 +1,8 @@
 /**
  * The Library (/library): everything the user has made, in one place.
  *
- * Tabs for Recents (all of it, newest first), Projects, Scheduled and Images;
+ * Tabs for Recents (all of it, newest first), Projects, Artifacts, Scheduled
+ * and Images;
  * a search box (Ctrl+F while the page is open); a Type filter on Recents; a
  * sort menu; a grid or list layout, remembered on this device; and a New menu
  * for a chat, a project or a scheduled task. The tab is kept in the URL
@@ -10,20 +11,22 @@
  * Everything comes from the routes the other views use; nothing here writes
  * except through their dialogs.
  */
+import type { ArtifactSummary } from "../../../src/shared/artifacts";
 import type { ConversationSummary } from "../../../src/shared/history";
+import { KIND_ICON as ARTIFACT_ICON, KIND_LABEL as ARTIFACT_LABEL } from "../artifacts/card";
 import type { MediaItem, Project, ScheduledTask } from "../../../src/shared/workspace";
 import { listConversations } from "../history/api";
 import { t, type MessageKey } from "../i18n";
 import { toggleMenu, type MenuItem } from "../sidebar/menu";
 import { icon } from "../ui/icons";
 import type { IconName } from "../ui/icons.data";
-import { listMedia, listProjects, listTasks } from "./api";
+import { listArtifacts, listMedia, listProjects, listTasks } from "./api";
 import { openProjectForm } from "./projects";
 import { openTaskForm, scheduleLabel } from "./scheduled";
 import type { MountView, WorkspaceContext } from "./shell";
 import { button, el, emptyState, errorState, iconButton, loadingState, relativeTime, signInState } from "./ui";
 
-export type ItemKind = "chat" | "project" | "task" | "image" | "video";
+export type ItemKind = "chat" | "project" | "artifact" | "task" | "image" | "video";
 
 export interface LibraryItem {
 	key: string;
@@ -35,20 +38,23 @@ export interface LibraryItem {
 	updatedAt: number;
 	/** A signed image URL for the card's picture. */
 	thumb?: string;
+	/** The glyph, where it differs from the kind's (an artifact's own kind). */
+	glyph?: IconName;
 	/** A short flag such as "New answer". */
 	badge?: string;
 	open(): void;
 }
 
-export const TABS = ["recents", "projects", "scheduled", "images"] as const;
+export const TABS = ["recents", "projects", "artifacts", "scheduled", "images"] as const;
 export type Tab = (typeof TABS)[number];
 export type Sort = "recent" | "name" | "created";
 export type Layout = "grid" | "list";
-export type TypeFilter = "all" | "chat" | "project" | "task" | "media";
+export type TypeFilter = "all" | "chat" | "project" | "artifact" | "task" | "media";
 
 const TAB_LABEL: Record<Tab, MessageKey> = {
 	recents: "libraryRecents",
 	projects: "navProjects",
+	artifacts: "libraryTabArtifacts",
 	scheduled: "navScheduled",
 	images: "navImages",
 };
@@ -56,6 +62,7 @@ const TAB_LABEL: Record<Tab, MessageKey> = {
 const KIND_LABEL: Record<ItemKind, MessageKey> = {
 	chat: "libraryKindChat",
 	project: "libraryKindProject",
+	artifact: "libraryKindArtifact",
 	task: "libraryKindTask",
 	image: "libraryKindImage",
 	video: "libraryKindVideo",
@@ -64,6 +71,7 @@ const KIND_LABEL: Record<ItemKind, MessageKey> = {
 const KIND_ICON: Record<ItemKind, IconName> = {
 	chat: "chat-circle",
 	project: "archive",
+	artifact: "sparkle",
 	task: "clock",
 	image: "image",
 	video: "play",
@@ -79,6 +87,7 @@ const TYPE_LABEL: Record<TypeFilter, MessageKey> = {
 	all: "libraryTypeAll",
 	chat: "libraryKindChat",
 	project: "libraryKindProject",
+	artifact: "libraryKindArtifact",
 	task: "libraryKindTask",
 	media: "navImages",
 };
@@ -129,6 +138,8 @@ export function inTab(item: LibraryItem, tab: Tab, type: TypeFilter): boolean {
 	switch (tab) {
 		case "projects":
 			return item.kind === "project";
+		case "artifacts":
+			return item.kind === "artifact";
 		case "scheduled":
 			return item.kind === "task";
 		case "images":
@@ -179,6 +190,30 @@ function projectItem(project: Project, context: WorkspaceContext): LibraryItem {
 	};
 }
 
+/** Open the chat the artifact is in, then the artifact itself. */
+async function openArtifactIn(artifact: ArtifactSummary, context: WorkspaceContext): Promise<void> {
+	await context.openChat(artifact.conversationId);
+	const turn = document.querySelector(`[data-message-id="${CSS.escape(artifact.messageId)}"]`);
+	const cards = turn ? [...turn.querySelectorAll<HTMLButtonElement>(".artifact-card:not(:disabled)")] : [];
+	const card = cards[artifact.position];
+	if (!card) return;
+	card.scrollIntoView({ block: "center" });
+	card.click();
+}
+
+function artifactItem(artifact: ArtifactSummary, context: WorkspaceContext): LibraryItem {
+	return {
+		key: `artifact:${artifact.id}`,
+		kind: "artifact",
+		glyph: ARTIFACT_ICON[artifact.kind],
+		title: artifact.title,
+		detail: t(ARTIFACT_LABEL[artifact.kind]),
+		createdAt: artifact.createdAt,
+		updatedAt: artifact.createdAt,
+		open: () => void openArtifactIn(artifact, context),
+	};
+}
+
 function taskItem(task: ScheduledTask, context: WorkspaceContext): LibraryItem {
 	return {
 		key: `task:${task.id}`,
@@ -216,6 +251,7 @@ async function gather(context: WorkspaceContext): Promise<Gathered> {
 	const results = await Promise.allSettled([
 		listConversations({ signal }).then((r) => r.conversations.map((c) => chatItem(c, context))),
 		listProjects(signal).then((list) => list.map((p) => projectItem(p, context))),
+		listArtifacts(signal).then((list) => list.map((a) => artifactItem(a, context))),
 		listTasks(signal).then((list) => list.map((task) => taskItem(task, context))),
 		listMedia(signal).then((list) => list.map((m) => mediaItem(m, context))),
 	]);
@@ -245,7 +281,7 @@ function picture(item: LibraryItem): HTMLElement {
 		img.decoding = "async";
 		frame.append(img);
 	} else {
-		frame.append(icon(KIND_ICON[item.kind]));
+		frame.append(icon(item.glyph ?? KIND_ICON[item.kind]));
 	}
 	return frame;
 }
@@ -269,7 +305,7 @@ function row(item: LibraryItem): HTMLElement {
 	const li = el("li");
 	const open = button("lib-row");
 	const glyph = el("span", `lib-row-icon is-${item.kind}`);
-	glyph.append(icon(KIND_ICON[item.kind]));
+	glyph.append(icon(item.glyph ?? KIND_ICON[item.kind]));
 	const text = el("span", "lib-row-text");
 	text.append(el("span", "lib-row-title", item.title));
 	if (item.detail) text.append(el("span", "lib-row-detail", item.detail));
@@ -461,7 +497,7 @@ export const mount: MountView = (root, _view, context) => {
 			parts.push(note);
 		}
 		if (!shown.length) {
-			parts.push(emptyState(query.trim() ? t("libraryNoMatch", { query: query.trim() }) : t("libraryEmpty")));
+			parts.push(emptyState(query.trim() ? t("libraryNoMatch", { query: query.trim() }) : t(tab === "artifacts" ? "libraryArtifactsEmpty" : "libraryEmpty")));
 		} else {
 			const list = el("ul", prefs.layout === "grid" ? "lib-grid" : "lib-list");
 			list.append(...shown.map((item) => (prefs.layout === "grid" ? card(item) : row(item))));

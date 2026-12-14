@@ -8,6 +8,7 @@
 import type { ModelTier } from "./models";
 import type { Protocol } from "./stream";
 import type { SavedTurnRequest } from "./history";
+import type { ArtifactKind } from "./artifacts";
 
 export interface ChatMessage {
 	role: "system" | "user" | "assistant";
@@ -58,6 +59,11 @@ export interface ChatRequestBody {
 	 * turns of the thread are read again on their own.
 	 */
 	files?: string[];
+	/**
+	 * Make or edit an artifact of this kind (2026-12, src/shared/artifacts.ts).
+	 * Signed-in only; not combined with `compare`.
+	 */
+	artifact?: ArtifactKind;
 }
 
 /** 403 body when the requested model is not available to this caller. */

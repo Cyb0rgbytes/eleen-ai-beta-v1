@@ -55,6 +55,8 @@ import { WORKSPACE_CHANGED_EVENT } from "../workspace/shell";
 import { listTasks } from "../workspace/api";
 import { cleanTitle, groupConversations, sortFolders } from "./store";
 import { createAccountFooter, type AccountOptions } from "../account/menu";
+import type { ArtifactKind } from "../../../src/shared/artifacts";
+import { createCreateButton } from "../create/menu";
 
 /** Fired on window by privacy/panel.ts after "Delete all my conversations". */
 export const HISTORY_DELETED_EVENT = "eleen:history-deleted";
@@ -81,6 +83,8 @@ export interface SidebarChat {
 	newChat(): void;
 	openConversation(conversationId: string, leafId?: string): Promise<void>;
 	currentConversationId(): string | null;
+	/** The artifact the next chat makes (Create menu, 2026-12). */
+	setArtifactKind?(kind: ArtifactKind | null): void;
 }
 
 export interface SidebarOptions {
@@ -175,6 +179,7 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 	const newChatButton = button("sidebar-new");
 	newChatButton.dataset.focusKey = "new-chat";
 	newChatButton.append(icon("plus"), el("span", undefined, t("newChat")));
+	const create = createCreateButton({ chat, afterChoose: () => drawer.closeIfDrawer() });
 
 	// Workspace (2026-12): the Gemini-style links under New chat.
 	const nav = el("nav", "sidebar-nav");
@@ -276,7 +281,7 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 
 	body.append(results, sections, off);
 	const account = options.account ? createAccountFooter(options.account) : null;
-	panel.replaceChildren(head, newChatButton, nav, body, ...(account ? [account.element] : []));
+	panel.replaceChildren(head, newChatButton, create, nav, body, ...(account ? [account.element] : []));
 
 	const drawer = createDrawer({
 		panel,

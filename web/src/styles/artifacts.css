@@ -1,0 +1,760 @@
+/*
+ * Artifacts and the Create menu (2026-12): the cards in a reply, the preview
+ * panel (web/src/artifacts), the composer's "making" chip and the sidebar's
+ * Create flyout with its preview drawings (web/src/create). The panel's
+ * layer is in layers.css. Colours, radii and timing come from tokens.css;
+ * every inline direction is logical, so RTL mirrors.
+ */
+
+:root {
+	--artifact-w: min(46vw, 760px);
+}
+
+/* ── Cards in a reply ────────────────────────────────────────────────── */
+
+.artifact-cards {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-1);
+	margin-block: var(--sp-2);
+}
+
+.artifact-card {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-2);
+	inline-size: 100%;
+	max-inline-size: 26rem;
+	padding: var(--sp-2);
+	text-align: start;
+	color: var(--text);
+	background: var(--field);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--r-md);
+	transition:
+		background-color var(--dur-state) var(--ease),
+		border-color var(--dur-state) var(--ease);
+}
+
+.artifact-card:not(:disabled):hover {
+	background: var(--field-hover);
+	border-color: var(--accent-line);
+}
+
+.artifact-card:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.artifact-card:disabled {
+	cursor: default;
+}
+
+.artifact-card > .icon {
+	flex: none;
+	inline-size: 16px;
+	block-size: 16px;
+	margin-inline-start: auto;
+	color: var(--text-faint);
+}
+
+.artifact-card-icon {
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	inline-size: 2.5rem;
+	block-size: 2.5rem;
+	color: var(--accent-text);
+	background: var(--accent-soft);
+	border-radius: var(--r-sm);
+}
+
+.artifact-card-icon .icon {
+	inline-size: 20px;
+	block-size: 20px;
+}
+
+.artifact-card-text {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-inline-size: 0;
+}
+
+.artifact-card-title {
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.artifact-card-meta {
+	font-size: var(--fs-xs);
+	color: var(--text-faint);
+}
+
+.artifact-card.is-building .artifact-card-icon {
+	animation: artifact-pulse 1.4s var(--ease) infinite alternate;
+}
+
+.artifact-card.is-stopped {
+	opacity: 0.7;
+}
+
+@keyframes artifact-pulse {
+	from {
+		opacity: 0.45;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+/* ── The preview panel ───────────────────────────────────────────────── */
+
+.artifact-panel {
+	inset-block: 0;
+	inset-inline-end: 0;
+	display: flex;
+	flex-direction: column;
+	inline-size: 100%;
+	color: var(--text);
+	background: var(--bg-deep);
+	border-inline-start: 1px solid var(--line);
+	box-shadow: var(--shadow-toast);
+}
+
+.artifact-panel[hidden] {
+	display: none;
+}
+
+@media (min-width: 1100px) {
+	.artifact-panel {
+		inline-size: var(--artifact-w);
+		box-shadow: none;
+	}
+
+	/* The chat moves over, as it does for the pinned sidebar. */
+	:root[data-artifact="open"] .gateway-container {
+		inline-size: calc(100% - var(--artifact-w));
+		margin-inline: 0 var(--artifact-w);
+	}
+
+	:root[data-artifact="open"][data-sidebar="open"] .gateway-container {
+		inline-size: calc(100% - var(--sidebar-w) - var(--artifact-w));
+		margin-inline: var(--sidebar-w) var(--artifact-w);
+	}
+
+	/* The account corner keeps clear of it. */
+	:root[data-artifact="open"] .auth-container {
+		inset-inline-end: calc(var(--artifact-w) + var(--sp-3));
+	}
+}
+
+.artifact-panel-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--sp-2);
+	padding: var(--sp-2) var(--sp-3);
+	border-block-end: 1px solid var(--line);
+}
+
+.artifact-panel-icon {
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	inline-size: 2rem;
+	block-size: 2rem;
+	color: var(--accent-text);
+	background: var(--accent-soft);
+	border-radius: var(--r-sm);
+}
+
+.artifact-panel-icon .icon {
+	inline-size: 18px;
+	block-size: 18px;
+}
+
+.artifact-panel-titles {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 8rem;
+}
+
+.artifact-panel-title {
+	margin: 0;
+	overflow: hidden;
+	font-size: var(--fs-md);
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.artifact-panel-title:focus {
+	outline: none;
+}
+
+.artifact-panel-kind {
+	font-size: var(--fs-xs);
+	color: var(--text-faint);
+}
+
+.artifact-tools {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.artifact-views {
+	display: inline-flex;
+	margin-inline-end: var(--sp-1);
+	padding: 2px;
+	background: var(--field);
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+}
+
+.artifact-view {
+	padding: 0.25rem 0.75rem;
+	font-size: var(--fs-xs);
+	font-weight: 600;
+	color: var(--text-dim);
+	background: none;
+	border: none;
+	border-radius: var(--r-pill);
+}
+
+.artifact-view[aria-pressed="true"] {
+	color: var(--text-strong);
+	background: var(--field-raised);
+}
+
+.artifact-tool {
+	display: inline-grid;
+	place-items: center;
+	inline-size: 2rem;
+	block-size: 2rem;
+	color: var(--text-dim);
+	background: none;
+	border: none;
+	border-radius: var(--r-sm);
+}
+
+.artifact-tool:hover {
+	color: var(--text);
+	background: var(--field-hover);
+}
+
+.artifact-tool .icon {
+	inline-size: 18px;
+	block-size: 18px;
+}
+
+:is(.artifact-view, .artifact-tool):focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 1px;
+}
+
+.artifact-stage {
+	display: flex;
+	flex: 1;
+	min-block-size: 0;
+	background: var(--surface-sunken);
+}
+
+/* The artifact paints its own page: white unless it says otherwise. */
+.artifact-frame {
+	flex: 1;
+	inline-size: 100%;
+	block-size: 100%;
+	background: #fff;
+	border: none;
+}
+
+.artifact-code {
+	flex: 1;
+	margin: 0;
+	padding: var(--sp-3);
+	overflow: auto;
+	font-family: var(--font-mono);
+	font-size: var(--fs-xs);
+	line-height: 1.55;
+	color: var(--text);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	background: var(--surface-code);
+}
+
+.artifact-code:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: -2px;
+}
+
+/* ── The composer chip ───────────────────────────────────────────────── */
+
+.create-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	padding: 2px 4px 2px 10px;
+	font-size: 0.8rem;
+	line-height: 1;
+	color: var(--accent-text);
+	background: var(--accent-soft);
+	border: 1px solid var(--accent-line);
+	border-radius: var(--r-pill);
+}
+
+.create-chip[hidden] {
+	display: none;
+}
+
+.create-chip-icon .icon,
+.create-chip-remove .icon {
+	display: block;
+	inline-size: 0.95rem;
+	block-size: 0.95rem;
+}
+
+.create-chip-remove {
+	display: inline-grid;
+	place-items: center;
+	padding: 3px;
+	color: inherit;
+	background: none;
+	border: none;
+	border-radius: 50%;
+}
+
+.create-chip-remove:hover {
+	background: var(--field-hover);
+}
+
+.create-chip-remove:focus-visible {
+	outline: 2px solid var(--focus-ring);
+}
+
+/* ── The Create button and flyout ────────────────────────────────────── */
+
+.create {
+	position: relative;
+}
+
+.sidebar-create {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-2);
+	inline-size: 100%;
+	padding: 0.45rem var(--sp-2);
+	font-size: var(--fs-sm);
+	font-weight: 500;
+	text-align: start;
+	color: var(--text-dim);
+	background: none;
+	border: none;
+	border-radius: var(--r-sm);
+	transition:
+		background-color var(--dur-state) var(--ease),
+		color var(--dur-state) var(--ease);
+}
+
+.sidebar-create:hover,
+.sidebar-create[aria-expanded="true"] {
+	color: var(--text);
+	background: var(--field);
+}
+
+.sidebar-create:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: -2px;
+}
+
+.sidebar-create .icon {
+	flex: none;
+	inline-size: 18px;
+	block-size: 18px;
+}
+
+.sidebar-create .icon:last-child {
+	inline-size: 14px;
+	block-size: 14px;
+	margin-inline-start: auto;
+	color: var(--text-faint);
+}
+
+.create-flyout {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: calc(100% + var(--sp-2));
+	display: flex;
+	gap: var(--sp-1);
+	padding: var(--sp-1);
+	background: var(--surface-solid);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--r-md);
+	box-shadow: var(--shadow-toast);
+	animation: create-in var(--dur-state) var(--ease);
+}
+
+@keyframes create-in {
+	from {
+		opacity: 0;
+		transform: translateX(calc(-6px * var(--dir-sign, 1)));
+	}
+}
+
+.create-list {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	inline-size: 13rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.create-item {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-2);
+	inline-size: 100%;
+	padding: 0.45rem var(--sp-2);
+	font-size: var(--fs-sm);
+	text-align: start;
+	color: var(--text);
+	background: none;
+	border: none;
+	border-radius: var(--r-sm);
+}
+
+.create-item:focus,
+.create-item:hover {
+	outline: none;
+	background: var(--field-hover);
+}
+
+.create-item:focus-visible {
+	box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.create-item > .icon {
+	flex: none;
+	inline-size: 18px;
+	block-size: 18px;
+	color: var(--text-dim);
+}
+
+.create-item > .icon:last-child:not(:first-child) {
+	inline-size: 14px;
+	block-size: 14px;
+	margin-inline-start: auto;
+	color: var(--text-faint);
+}
+
+.create-item-text {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-1);
+}
+
+.create-beta {
+	padding: 1px 6px;
+	font-size: 0.65rem;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	color: var(--accent-text);
+	background: var(--accent-soft);
+	border-radius: var(--r-pill);
+}
+
+.create-preview {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	inline-size: 15rem;
+	padding: var(--sp-2);
+	background: var(--surface-sunken);
+	border-radius: var(--r-sm);
+}
+
+.create-preview:empty {
+	display: none;
+}
+
+.create-preview-name {
+	margin: var(--sp-1) 0 0;
+	font-size: var(--fs-sm);
+	font-weight: 600;
+}
+
+.create-preview-hint {
+	margin: 0;
+	font-size: var(--fs-xs);
+	color: var(--text-dim);
+}
+
+/* On a phone the sidebar is the whole width: the list opens below the
+   button, and the drawings stay out of the way. */
+@media (max-width: 768px) {
+	.create-flyout {
+		inset-block-start: calc(100% + 4px);
+		inset-inline: 0;
+	}
+
+	.create-list {
+		inline-size: 100%;
+	}
+
+	.create-preview {
+		display: none;
+	}
+}
+
+/* ── Preview drawings: shapes in the theme's colours ─────────────────── */
+
+.create-mock {
+	position: relative;
+	display: grid;
+	gap: 5px;
+	block-size: 8.5rem;
+	padding: 12px;
+	overflow: hidden;
+	background: var(--field);
+	border: 1px solid var(--line);
+	border-radius: var(--r-sm);
+	--ink: var(--line-strong);
+	--hi: var(--accent);
+}
+
+.create-mock span {
+	display: block;
+	border-radius: 3px;
+	background: var(--ink);
+}
+
+/* Doc: a heading and lines of text. */
+.create-mock.is-doc {
+	align-content: start;
+}
+
+.is-doc .m-title {
+	inline-size: 55%;
+	block-size: 10px;
+	margin-block-end: 6px;
+	background: var(--hi);
+}
+
+.is-doc .m-line {
+	block-size: 6px;
+}
+
+.is-doc .m-line:nth-child(3n) {
+	inline-size: 70%;
+}
+
+/* Slides: a slide and its dots. */
+.create-mock.is-slides {
+	grid-template-columns: repeat(3, 8px);
+	grid-template-rows: 1fr 8px;
+	justify-content: center;
+}
+
+.is-slides .m-slide {
+	grid-column: 1 / -1;
+	inline-size: 11rem;
+	justify-self: center;
+	background: linear-gradient(135deg, var(--hi), var(--accent-2, var(--hi)));
+	opacity: 0.85;
+}
+
+.is-slides .m-dot {
+	border-radius: 50%;
+}
+
+.is-slides .m-dot:nth-child(2) {
+	background: var(--hi);
+}
+
+/* Sheet: a grid of cells. */
+.create-mock.is-sheet {
+	grid-template-columns: repeat(4, 1fr);
+	grid-auto-rows: 1fr;
+}
+
+.is-sheet .m-cell:nth-child(-n + 4) {
+	background: var(--hi);
+	opacity: 0.8;
+}
+
+/* Data: bars. */
+.create-mock.is-data {
+	grid-template-columns: repeat(6, 1fr);
+	align-items: end;
+}
+
+.is-data .m-bar {
+	background: var(--hi);
+}
+
+.is-data .m-bar:nth-child(1) { block-size: 35%; }
+.is-data .m-bar:nth-child(2) { block-size: 60%; }
+.is-data .m-bar:nth-child(3) { block-size: 45%; }
+.is-data .m-bar:nth-child(4) { block-size: 80%; }
+.is-data .m-bar:nth-child(5) { block-size: 65%; }
+.is-data .m-bar:nth-child(6) { block-size: 95%; }
+
+/* Design: shapes on a canvas. */
+.create-mock.is-design {
+	place-items: center;
+	grid-template-columns: repeat(3, 1fr);
+}
+
+.is-design .m-circle {
+	inline-size: 2.8rem;
+	block-size: 2.8rem;
+	border-radius: 50%;
+	background: var(--hi);
+}
+
+.is-design .m-rect {
+	inline-size: 2.6rem;
+	block-size: 3.6rem;
+	transform: rotate(-8deg);
+}
+
+.create-mock .m-tri {
+	inline-size: 0;
+	block-size: 0;
+	background: none;
+	border-inline: 1.5rem solid transparent;
+	border-block-end: 2.6rem solid var(--accent-2, var(--hi));
+	border-radius: 0;
+}
+
+/* Website: browser chrome, a hero and three cards. */
+.create-mock.is-website {
+	grid-template-columns: repeat(3, 1fr);
+	grid-template-rows: 8px 1fr 2.2rem;
+}
+
+.is-website .m-chrome {
+	grid-column: 1 / -1;
+}
+
+.is-website .m-hero {
+	grid-column: 1 / -1;
+	background: var(--hi);
+	opacity: 0.8;
+}
+
+/* App: a display and keys. */
+.create-mock.is-app {
+	grid-template-columns: repeat(3, 1fr);
+	grid-template-rows: 2.4rem repeat(2, 1fr);
+	inline-size: 9rem;
+	margin-inline: auto;
+}
+
+.is-app .m-screen {
+	grid-column: 1 / -1;
+	background: var(--hi);
+	opacity: 0.8;
+}
+
+.is-app .m-key {
+	border-radius: 6px;
+}
+
+/* Whiteboard: sticky notes and a stroke. */
+.create-mock.is-whiteboard {
+	grid-template-columns: repeat(2, 3.6rem);
+	grid-auto-rows: 2.6rem;
+	justify-content: center;
+	align-content: center;
+	gap: 10px 26px;
+}
+
+.is-whiteboard .m-note {
+	background: var(--warn);
+	opacity: 0.85;
+}
+
+.is-whiteboard .m-note:nth-child(2n) {
+	background: var(--hi);
+	transform: rotate(4deg);
+}
+
+.is-whiteboard .m-stroke {
+	position: absolute;
+	inset: 50% 30%;
+	block-size: 3px;
+	background: var(--text-dim);
+	transform: rotate(-20deg);
+}
+
+/* Project: a folder and its files. */
+.create-mock.is-project {
+	place-items: center;
+	grid-template-areas: "stack";
+}
+
+.create-mock.is-project span {
+	grid-area: stack;
+}
+
+.is-project .m-folder {
+	inline-size: 7rem;
+	block-size: 4.8rem;
+	border-radius: 6px 6px 8px 8px;
+	background: var(--hi);
+	opacity: 0.85;
+	translate: 0 10px;
+}
+
+.is-project .m-sheet {
+	inline-size: 5.4rem;
+	block-size: 4.2rem;
+	background: var(--text-dim);
+	translate: 10px -16px;
+	rotate: 6deg;
+}
+
+.is-project .m-sheet + .m-sheet {
+	background: var(--ink);
+	translate: -10px -14px;
+	rotate: -5deg;
+}
+
+/* Scheduled task: a clock. */
+.create-mock.is-task {
+	place-items: center;
+	grid-template-areas: "stack";
+}
+
+.create-mock.is-task span {
+	grid-area: stack;
+}
+
+.is-task .m-clock {
+	inline-size: 5.5rem;
+	block-size: 5.5rem;
+	background: none;
+	border: 5px solid var(--hi);
+	border-radius: 50%;
+}
+
+.is-task .m-hand {
+	inline-size: 4px;
+	block-size: 1.8rem;
+	background: var(--text);
+	transform-origin: 50% 100%;
+	translate: 0 -0.9rem;
+}
+
+.is-task .m-hand + .m-hand {
+	block-size: 1.3rem;
+	translate: 0 -0.65rem;
+	rotate: 110deg;
+}
