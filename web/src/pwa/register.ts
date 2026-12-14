@@ -78,7 +78,43 @@ async function register(): Promise<void> {
 	});
 }
 
+interface InstallPromptEvent extends Event {
+	prompt(): Promise<void>;
+	userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+let installEvent: InstallPromptEvent | null = null;
+
+/**
+ * The browser's install prompt, kept for the account menu's "Get the app"
+ * (web/src/account). It fires once, early, before the menu exists, so it is
+ * caught here at boot. Null when the browser offers no prompt (Safari,
+ * Firefox, or the app is already installed).
+ */
+export function installPrompt(): (() => Promise<boolean>) | null {
+	const event = installEvent;
+	if (!event) return null;
+	return async () => {
+		installEvent = null;
+		await event.prompt();
+		return (await event.userChoice).outcome === "accepted";
+	};
+}
+
+/** True when this page is running as the installed app. */
+export function isInstalled(): boolean {
+	return window.matchMedia?.("(display-mode: standalone)").matches === true;
+}
+
 export function initServiceWorker(): void {
+	window.addEventListener("beforeinstallprompt", (event) => {
+		// Keep it for "Get the app" rather than show Chrome's mini-infobar.
+		event.preventDefault();
+		installEvent = event as InstallPromptEvent;
+	});
+	window.addEventListener("appinstalled", () => {
+		installEvent = null;
+	});
 	if (!("serviceWorker" in navigator) || !swAllowed(window.location, storage())) return;
 	const start = () => {
 		register().catch((error: unknown) => console.warn("Service worker registration failed:", error));

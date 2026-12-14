@@ -116,6 +116,21 @@ async function mockApi(page: Page, { signedIn = true }: { signedIn?: boolean } =
 			},
 		}),
 	);
+	await page.route("**/api/v1/usage", (route) =>
+		route.fulfill({
+			json: {
+				usage: {
+					quotas: [
+						{ bucket: "chat", used: 50, limit: 200 },
+						{ bucket: "image", used: 5, limit: 50 },
+					],
+					resetSeconds: 1500,
+					credits: 0,
+					plan: "free",
+				},
+			},
+		}),
+	);
 	return api;
 }
 
@@ -245,6 +260,56 @@ test("the Library's New menu opens the project form", async ({ page }) => {
 	await page.getByRole("button", { name: "New", exact: true }).click();
 	await page.getByRole("menuitem", { name: "Scheduled task" }).click();
 	await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+});
+
+test("the account menu at the foot of the sidebar replaces the corner's name and Logout", async ({ page }) => {
+	await mockApi(page);
+	await page.goto("/");
+	const account = page.getByRole("button", { name: "Account: Test User" });
+	await expect(account).toBeVisible();
+	await expect(account).toContainText("Free");
+	await expect(account).toContainText("TU");
+	await expect(page.locator("#logout-button")).toBeHidden();
+
+	await account.click();
+	const menu = page.getByRole("menu");
+	await expect(menu.getByRole("menuitem")).toHaveText([
+		/Settings/,
+		/Usage\s*25%/,
+		/Language/,
+		/Help/,
+		"View all plans",
+		"Get the app",
+		"API keys",
+		"Logout",
+	]);
+	await page.screenshot({ path: "test-results/account-menu.png" });
+
+	// Usage: this hour's quotas.
+	await menu.getByRole("menuitem", { name: "Usage" }).click();
+	const usage = page.getByRole("dialog", { name: "Usage" });
+	await expect(usage).toContainText("Limits reset in 25 min");
+	await expect(usage.locator(".usage-item").first()).toContainText("Messages50 of 200");
+	await usage.getByRole("button", { name: "Close" }).click();
+	await expect(usage).toBeHidden();
+
+	// Plans: Free is current.
+	await account.click();
+	await page.getByRole("menuitem", { name: "View all plans" }).click();
+	const plans = page.getByRole("dialog", { name: "Plans" });
+	await expect(plans.locator(".plan-card.is-current")).toContainText("Free");
+	await expect(plans).toContainText("200 messages an hour");
+	await page.keyboard.press("Escape");
+
+	// Language is a submenu with the current one checked.
+	await account.click();
+	await page.getByRole("menuitem", { name: "Language" }).click();
+	await expect(page.getByRole("menuitemradio", { name: "English" })).toHaveAttribute("aria-checked", "true");
+	await page.keyboard.press("Escape");
+
+	// Ctrl+Shift+, opens Settings.
+	await page.keyboard.press("Control+Shift+Comma");
+	await expect(page.getByRole("dialog", { name: "Memory and privacy" })).toBeVisible();
 });
 
 test("a guest on a workspace URL is asked to sign in", async ({ page }) => {

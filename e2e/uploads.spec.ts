@@ -102,7 +102,7 @@ async function open(page: Page, signedIn = true) {
 	const consent = signedIn ? page.waitForResponse((r) => r.url().includes("/api/v1/consent")) : null;
 	await page.goto("/");
 	await consent;
-	if (signedIn) await expect(page.locator("#logout-button")).toBeVisible();
+	if (signedIn) await expect(page.locator("html")).toHaveAttribute("data-auth", "signed-in");
 	await page.waitForTimeout(150);
 	await expect(page.locator("#user-input")).toBeEnabled();
 }

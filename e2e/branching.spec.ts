@@ -101,7 +101,7 @@ async function open(page: Page) {
 	const consent = page.waitForResponse((r) => r.url().includes("/api/v1/consent"));
 	await page.goto("/");
 	await consent;
-	await expect(page.locator("#logout-button")).toBeVisible();
+	await expect(page.locator("html")).toHaveAttribute("data-auth", "signed-in");
 	// The consent answer is applied once its body is parsed.
 	await page.waitForTimeout(150);
 }

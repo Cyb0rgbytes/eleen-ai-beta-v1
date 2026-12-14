@@ -134,7 +134,14 @@ async function boot(): Promise<void> {
 	initExportControl(chat);
 	registerWebMcp(chat);
 	// After the chat and privacy: the sidebar drives one and opens the other.
-	initSidebar({ chat, openPrivacy: () => void privacy.openPanel() });
+	initSidebar({
+		chat,
+		openPrivacy: () => void privacy.openPanel(),
+		account: {
+			openSettings: () => void privacy.openPanel(),
+			openKeys: () => keys?.open(),
+		},
+	});
 	// Library, Images, Scheduled and Projects (workspace, 2026-12).
 	workspace = initWorkspace({
 		chat,

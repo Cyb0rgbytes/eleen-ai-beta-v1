@@ -9,12 +9,23 @@
  * swaps the menu's items for the submenu's (Move to folder).
  */
 
+import { icon } from "../ui/icons";
+import type { IconName } from "../ui/icons.data";
+
 export interface MenuItem {
 	label: string;
 	onSelect?(): void;
 	submenu?: () => MenuItem[];
 	/** Marks the current choice in a submenu. */
 	checked?: boolean;
+	/** A glyph before the label (the account menu). */
+	icon?: IconName;
+	/** Quiet text at the far end: a shortcut, a percentage. Not part of the name. */
+	hint?: string;
+	/** A link rather than an action; opens in a new tab. */
+	href?: string;
+	/** Language of the label, when it differs from the page's. */
+	lang?: string;
 }
 
 interface OpenMenu {
@@ -66,7 +77,27 @@ export function toggleMenu(
 				button.type = "button";
 				button.className = "sidebar-menu-item";
 				button.tabIndex = -1;
-				button.textContent = item.label;
+				if (item.icon || item.hint || item.submenu) {
+					// Icon, label, then the hint or a caret; the hint is
+					// aria-hidden so the accessible name stays the label.
+					if (item.icon) button.append(icon(item.icon));
+					const text = document.createElement("span");
+					text.className = "sidebar-menu-label";
+					text.textContent = item.label;
+					if (item.lang) text.lang = item.lang;
+					button.append(text);
+					if (item.hint) {
+						const hint = document.createElement("span");
+						hint.className = "sidebar-menu-hint";
+						hint.setAttribute("aria-hidden", "true");
+						hint.textContent = item.hint;
+						button.append(hint);
+					}
+					if (item.submenu) button.append(icon("caret-right"));
+				} else {
+					button.textContent = item.label;
+					if (item.lang) button.lang = item.lang;
+				}
 				if (item.checked !== undefined) {
 					button.setAttribute("role", "menuitemradio");
 					button.setAttribute("aria-checked", String(item.checked));
@@ -82,6 +113,7 @@ export function toggleMenu(
 						return;
 					}
 					close(false);
+					if (item.href) window.open(item.href, "_blank", "noopener");
 					item.onSelect?.();
 				});
 				li.append(button);

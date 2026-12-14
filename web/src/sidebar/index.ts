@@ -8,11 +8,13 @@
  *   signed in, history on            "saved": the full sidebar
  */
 import { subscribeHistory, type HistoryState } from "../history/state";
+import type { AccountOptions } from "../account/menu";
 import type { Sidebar, SidebarChat, SidebarMode } from "./sidebar";
 
 export interface SidebarInit {
 	chat: SidebarChat;
 	openPrivacy(): void;
+	account?: AccountOptions;
 }
 
 export function sidebarMode(state: HistoryState): SidebarMode {
