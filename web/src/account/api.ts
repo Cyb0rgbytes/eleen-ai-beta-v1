@@ -3,6 +3,7 @@
  * field by field like the other API clients.
  */
 import { USAGE_BUCKETS, type Usage, type UsageBucket, type UsageQuota } from "../../../src/shared/account";
+import { isTierName } from "../../../src/shared/tiers";
 import { request } from "../api/client";
 
 type Json = Record<string, unknown>;
@@ -24,7 +25,11 @@ export function parseUsage(value: unknown): Usage | null {
 		quotas,
 		resetSeconds: count(u.resetSeconds),
 		credits: count(u.credits),
-		plan: u.plan === "studio" ? "studio" : "free",
+		allowance: count(u.allowance),
+		allowanceTotal: count(u.allowanceTotal),
+		purchased: count(u.purchased),
+		renewsAt: count(u.renewsAt),
+		plan: isTierName(u.plan) ? u.plan : "free",
 	};
 }
 

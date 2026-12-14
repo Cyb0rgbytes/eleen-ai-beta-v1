@@ -17,7 +17,8 @@
  */
 import { usagePercent, type Usage } from "../../../src/shared/account";
 import { authState, signOut } from "../auth/clerk";
-import { currentLang, t } from "../i18n";
+import type { Tier } from "../../../src/shared/tiers";
+import { currentLang, t, type MessageKey } from "../i18n";
 import { toggleMenu, type MenuItem } from "../sidebar/menu";
 import { icon } from "../ui/icons";
 import { getUsage } from "./api";
@@ -48,6 +49,8 @@ export function initials(name: string): string {
 export function isSettingsShortcut(event: Pick<KeyboardEvent, "ctrlKey" | "metaKey" | "shiftKey" | "altKey" | "key" | "code">): boolean {
 	return (event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && (event.code === "Comma" || event.key === "," || event.key === "<");
 }
+
+const PLAN_LABEL: Record<Tier, MessageKey> = { free: "planFree", pro: "planPro", max: "planMax" };
 
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
@@ -84,7 +87,7 @@ export function createAccountFooter(options: AccountOptions): AccountFooter {
 		const state = authState();
 		const display = state.status === "signed-in" ? state.name : "";
 		name.textContent = display;
-		plan.textContent = t(usage?.plan === "studio" ? "planStudio" : "planFree");
+		plan.textContent = t(PLAN_LABEL[usage?.plan ?? "free"]);
 		trigger.setAttribute("aria-label", t("accountMenuLabel", { name: display }));
 		if (state.status === "signed-in" && state.imageUrl) {
 			const img = document.createElement("img");

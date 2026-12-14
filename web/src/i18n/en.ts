@@ -451,6 +451,8 @@ export const en = {
 	accountLoading: "Loading…",
 	plansTitle: "Plans",
 	planFree: "Free",
+	planPro: "Pro",
+	planMax: "Max",
 	planStudio: "Studio",
 	planCurrent: "Current",
 	planFreePrice: "Free, with hourly limits",

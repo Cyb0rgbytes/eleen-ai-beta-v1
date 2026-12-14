@@ -1,9 +1,10 @@
 /**
- * GET /api/v1/usage (2026-12): this hour's quotas and the Studio balance, for
- * the account menu. Reads only: the counters are the ones checkRateLimit
+ * GET /api/v1/usage (2026-12): this hour's quotas, the plan and its credits,
+ * for the account menu. Renews Free's monthly allowance if due. Reads only: the counters are the ones checkRateLimit
  * writes (src/lib/ratelimit.ts), keyed `${bucket}:u:${userId}` per window.
  */
-import { balance } from "../lib/credits";
+import { balances } from "../lib/credits";
+import { refreshAllowance, TIERS } from "../lib/tiers";
 import { RULES } from "../lib/ratelimit";
 import { USAGE_BUCKETS, type Usage } from "../shared/account";
 import { Env } from "../types";
@@ -16,11 +17,12 @@ export async function readUsage(env: Env, userId: string, nowMs = Date.now()): P
 	const start = Math.floor(now / HOUR) * HOUR;
 	const keys = USAGE_BUCKETS.map((bucket) => `${bucket}:u:${userId}`);
 	const placeholders = keys.map((_, i) => `?${i + 2}`).join(", ");
-	const [{ results }, credits] = await Promise.all([
+	const plan = await refreshAllowance(env.DB, userId, nowMs);
+	const [{ results }, pools] = await Promise.all([
 		env.DB.prepare(`SELECT key, units FROM usage_counters WHERE window_start = ?1 AND key IN (${placeholders})`)
 			.bind(start, ...keys)
 			.all<{ key: string; units: number }>(),
-		balance(env.DB, userId, nowMs),
+		balances(env.DB, userId, nowMs),
 	]);
 	const used = new Map(results.map((row) => [row.key, row.units]));
 	return {
@@ -30,8 +32,12 @@ export async function readUsage(env: Env, userId: string, nowMs = Date.now()): P
 			limit: RULES[bucket].user.limit,
 		})),
 		resetSeconds: start + HOUR - now,
-		credits,
-		plan: credits > 0 ? "studio" : "free",
+		credits: pools.allowance + pools.purchased,
+		allowance: pools.allowance,
+		allowanceTotal: TIERS[plan.tier].monthlyCredits,
+		purchased: pools.purchased,
+		renewsAt: plan.periodEnd,
+		plan: plan.tier,
 	};
 }
 
