@@ -7,61 +7,133 @@
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
     <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <meta name="theme-color" content="#07071c">
+    <meta name="theme-color" content="#05041a">
     <meta name="description" content="EleenAI is an AI assistant that chats, reads your images and documents, searches the web with sources, and makes images. Use it as a guest or sign in to keep your conversations.">
     <!-- Served at https://eleenai.xyz/ (src/lib/hosts.ts). /landing is only its internal path. -->
     <link rel="canonical" href="https://eleenai.xyz/">
     <link rel="alternate" type="text/markdown" href="https://eleenai.xyz/index.md">
-    <link rel="preload" href="/scene-poster.webp" as="image" fetchpriority="high">
-    <!-- A plain page like privacy.html: the site's fonts and tokens, no script,
-         so it works under the site CSP and with JavaScript off. The chat itself
-         lives on app.eleenai.xyz. -->
+    <!-- The page is complete without script: the orb, the demo's text and the
+         model band are all in the markup and CSS. web/src/landing.ts only adds
+         the cursor tilt, the typing and the scroll reveal. -->
     <link rel="stylesheet" href="/src/styles/landing.css">
+    <script type="module" src="/src/landing.ts"></script>
 </head>
 <body>
     <header class="hero">
-        <!-- The robot from the live scene, as a still. Never filtered (DESIGN.md 2.1). -->
-        <img class="hero-scene" src="/scene-poster.webp" alt="" width="1920" height="1080" decoding="async" fetchpriority="high">
-        <div class="hero-scrim" aria-hidden="true"></div>
-
-        <div class="hero-body">
+        <nav class="bar" aria-label="EleenAI">
             <a class="brand" href="/"><img src="/logo.webp" alt="EleenAI" width="160" height="40"></a>
+            <a class="bar-link" href="https://app.eleenai.xyz/">Open the chat</a>
+        </nav>
 
-            <h1>Chat, make images and search the web in one place</h1>
-            <p class="lead">EleenAI is an AI assistant you can use straight away as a guest, in English or Arabic. Sign in from the chat to keep your conversations and pick up where you left off.</p>
+        <div class="hero-grid">
+            <div class="hero-copy">
+                <h1 class="headline" aria-label="An assistant that talks, searches and draws">
+                    <span class="w" style="--i:0" aria-hidden="true">An</span>
+                    <span class="w" style="--i:1" aria-hidden="true">assistant</span>
+                    <span class="w" style="--i:2" aria-hidden="true">that</span>
+                    <span class="w" style="--i:3" aria-hidden="true">talks,</span>
+                    <span class="w" style="--i:4" aria-hidden="true">searches</span>
+                    <span class="w" style="--i:5" aria-hidden="true">and</span>
+                    <span class="w" style="--i:6" aria-hidden="true">draws</span>
+                </h1>
+                <p class="lead">Ask in English or Arabic, attach a photo or a document, and get answers that show their sources. Start as a guest; sign in when you want to keep your chats.</p>
+                <p class="actions">
+                    <a class="cta" href="https://app.eleenai.xyz/">Start chatting</a>
+                    <a class="quiet-link" href="#demo">See it answer</a>
+                </p>
+            </div>
 
-            <p class="actions">
-                <a class="cta" href="https://app.eleenai.xyz/">Start chatting</a>
-            </p>
+            <!-- The orb: drawn in CSS, never an image. Purely decorative. -->
+            <div class="orb-stage" aria-hidden="true">
+                <div class="orb-halo"></div>
+                <div class="ring ring-a"></div>
+                <div class="ring ring-b"></div>
+                <div class="orb">
+                    <div class="orb-core"></div>
+                    <div class="orb-shine"></div>
+                </div>
+                <span class="spark spark-1"></span>
+                <span class="spark spark-2"></span>
+                <span class="spark spark-3"></span>
+            </div>
         </div>
     </header>
 
-    <main class="page">
-        <section aria-labelledby="can-do">
-            <h2 id="can-do">What EleenAI can do</h2>
-            <dl class="abilities">
-                <div>
-                    <dt>Chat</dt>
-                    <dd>Answers appear as they are written. Choose a balanced, creative or logical reply style.</dd>
+    <main>
+        <!-- Real model names from the catalog (src/ai/models.config.ts). -->
+        <section class="models" aria-labelledby="models-title">
+            <h2 id="models-title" class="models-title">Thirteen models, one place to use them</h2>
+            <div class="band">
+                <ul class="band-track">
+                    <li>Gemma 4</li><li>Claude Sonnet 5.5</li><li>GPT-5.5</li><li>Gemini 4 Carbon</li>
+                    <li>DeepSeek V4.1</li><li>Claude Opus 5.5</li><li>Qwen 3.8</li><li>gpt-oss 120B</li>
+                    <li>GLM 4.7</li><li>Gemini 3.8 Flash</li><li>Claude Haiku 5.5</li><li>GPT-5.4 nano</li><li>Qwen 2.5 Coder</li>
+                </ul>
+                <!-- A copy, so the band can loop without a gap. Hidden from assistive tech. -->
+                <ul class="band-track" aria-hidden="true">
+                    <li>Gemma 4</li><li>Claude Sonnet 5.5</li><li>GPT-5.5</li><li>Gemini 4 Carbon</li>
+                    <li>DeepSeek V4.1</li><li>Claude Opus 5.5</li><li>Qwen 3.8</li><li>gpt-oss 120B</li>
+                    <li>GLM 4.7</li><li>Gemini 3.8 Flash</li><li>Claude Haiku 5.5</li><li>GPT-5.4 nano</li><li>Qwen 2.5 Coder</li>
+                </ul>
+            </div>
+        </section>
+
+        <section id="demo" class="demo" aria-labelledby="demo-title">
+            <div class="demo-copy">
+                <h2 id="demo-title">What a conversation looks like</h2>
+                <p>One chat does the lot. Pick a question to watch it answer.</p>
+                <div class="demo-tabs" role="tablist" aria-label="Examples">
+                    <button type="button" role="tab" class="demo-tab" data-demo="0" aria-selected="true">Explain</button>
+                    <button type="button" role="tab" class="demo-tab" data-demo="1" aria-selected="false">Search</button>
+                    <button type="button" role="tab" class="demo-tab" data-demo="2" aria-selected="false">Arabic</button>
+                    <button type="button" role="tab" class="demo-tab" data-demo="3" aria-selected="false">Draw</button>
                 </div>
-                <div>
-                    <dt>Your files and photos</dt>
-                    <dd>Attach an image or a document and ask questions about it.</dd>
+            </div>
+
+            <!-- Without script this first exchange shows in full. -->
+            <figure class="chat" role="tabpanel" aria-label="Example conversation">
+                <div class="chat-head" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+                <p class="bubble you" data-q>Why does bread go stale faster in the fridge?</p>
+                <div class="bubble eleen" data-a>
+                    <p>Because staling is mostly starch crystallising, not drying out, and it happens fastest just above freezing. A fridge sits right in that range. Keep bread at room temperature for a day or two, or freeze it.</p>
                 </div>
-                <div>
-                    <dt>Web search</dt>
-                    <dd>Looks things up live and lists the sources it used, so you can check them.</dd>
-                </div>
-                <div>
-                    <dt>Images</dt>
-                    <dd>Describe a picture in words and EleenAI draws it.</dd>
-                </div>
-            </dl>
+            </figure>
+        </section>
+
+        <section class="abilities" aria-labelledby="can-do">
+            <h2 id="can-do">What it does</h2>
+            <ul class="ability-list">
+                <li class="ability" data-reveal>
+                    <h3>Chats as it thinks</h3>
+                    <p>Answers appear as they are written. Choose a balanced, creative or logical style, or watch a reasoning model think first.</p>
+                </li>
+                <li class="ability" data-reveal>
+                    <h3>Reads your files</h3>
+                    <p>Attach a photo or a document and ask about it.</p>
+                </li>
+                <li class="ability" data-reveal>
+                    <h3>Searches with sources</h3>
+                    <p>Looks things up live and lists the pages it used, so you can check them.</p>
+                </li>
+                <li class="ability" data-reveal>
+                    <h3>Draws what you describe</h3>
+                    <p>Describe a picture in words and EleenAI makes it.</p>
+                </li>
+                <li class="ability" data-reveal>
+                    <h3>Speaks both your languages</h3>
+                    <p>Use it in English or Arabic, and the whole page turns right to left when you switch.</p>
+                </li>
+            </ul>
         </section>
 
         <section class="devs" aria-labelledby="devs">
             <h2 id="devs">For developers and agents</h2>
-            <p>The same assistant is available over an HTTP API and an MCP server at <code>https://eleenai.xyz/mcp</code>. Guest calls need no key. <a href="/docs">Read the API docs</a> or the <a href="/auth.md">sign-in guide for agents</a>.</p>
+            <p>The same assistant answers over an HTTP API and an MCP server at <code>https://eleenai.xyz/mcp</code>. Guest calls need no key. <a href="/docs">Read the API docs</a> or the <a href="/auth.md">sign-in guide for agents</a>.</p>
+        </section>
+
+        <section class="closer" aria-labelledby="closer">
+            <h2 id="closer">Ask your first question</h2>
+            <p class="actions"><a class="cta" href="https://app.eleenai.xyz/">Start chatting</a></p>
         </section>
     </main>
 
