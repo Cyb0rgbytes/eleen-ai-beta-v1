@@ -54,6 +54,7 @@ import type { IconName } from "../ui/icons.data";
 import { WORKSPACE_CHANGED_EVENT } from "../workspace/shell";
 import { listTasks } from "../workspace/api";
 import { cleanTitle, groupConversations, sortFolders } from "./store";
+import { createAccountFooter, type AccountOptions } from "../account/menu";
 
 /** Fired on window by privacy/panel.ts after "Delete all my conversations". */
 export const HISTORY_DELETED_EVENT = "eleen:history-deleted";
@@ -85,8 +86,12 @@ export interface SidebarChat {
 export interface SidebarOptions {
 	chat: SidebarChat;
 	openPrivacy(): void;
+	/** The account button and menu at the foot (2026-12); absent in tests that don't need it. */
+	account?: AccountOptions;
 	/** Injected for tests; defaults to web/src/history/api.ts. */
 	api?: SidebarApi;
+	/** How many scheduled tasks have an unread answer; defaults to the workspace API. */
+	unreadTasks?(): Promise<number>;
 	panel?: HTMLElement;
 	toggle?: HTMLButtonElement;
 	scrim?: HTMLElement;
@@ -141,6 +146,7 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 	const { chat } = options;
 	const api: SidebarApi = options.api ?? historyApi;
 	const turnRefreshMs = options.turnRefreshMs ?? TURN_REFRESH_MS;
+	const unreadTasks = options.unreadTasks ?? (async () => (await listTasks()).filter((task) => task.unread).length);
 	const exportChat =
 		options.exportConversation ??
 		((id: string, format: "md" | "json" | "json-tree") =>
@@ -209,7 +215,7 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 
 	async function refreshUnread() {
 		try {
-			const unread = (await listTasks()).filter((task) => task.unread).length;
+			const unread = await unreadTasks();
 			scheduledBadge.hidden = unread === 0;
 			scheduledBadge.textContent = unread ? String(unread) : "";
 			scheduledBadge.setAttribute("aria-label", t("taskNewAnswer"));
@@ -269,7 +275,8 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 	off.append(offHint, offOpen);
 
 	body.append(results, sections, off);
-	panel.replaceChildren(head, newChatButton, nav, body);
+	const account = options.account ? createAccountFooter(options.account) : null;
+	panel.replaceChildren(head, newChatButton, nav, body, ...(account ? [account.element] : []));
 
 	const drawer = createDrawer({
 		panel,
@@ -1010,6 +1017,7 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 		activeId = chat.currentConversationId();
 		applyMode();
 		drawer.setAvailable(mode !== "hidden");
+		account?.setVisible(mode !== "hidden");
 		if (mode === "saved") void load();
 		if (mode !== "hidden") void refreshUnread();
 	}
@@ -1023,6 +1031,7 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 		panel,
 		destroy() {
 			setMode("hidden");
+			account?.destroy();
 			listening.abort();
 		},
 	};

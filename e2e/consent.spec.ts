@@ -122,7 +122,7 @@ test("a guest is never asked and never sees the panel link", async ({ page }) =>
 });
 
 async function openPanel(page: Page) {
-	await expect(page.locator("#logout-button")).toBeVisible();
+	await expect(page.locator("html")).toHaveAttribute("data-auth", "signed-in");
 	await page.locator("#model-trigger").click();
 	await page.getByRole("button", { name: "Memory and privacy" }).click();
 	const panel = page.getByRole("dialog", { name: "Memory and privacy" });

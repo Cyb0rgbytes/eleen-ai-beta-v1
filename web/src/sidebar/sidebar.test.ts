@@ -63,7 +63,7 @@ function setup(api: SidebarApi, { open = "c1" as string | null } = {}) {
 		currentConversationId: vi.fn(() => open),
 	};
 	const openPrivacy = vi.fn();
-	const sidebar = createSidebar({ chat, openPrivacy, api });
+	const sidebar = createSidebar({ chat, openPrivacy, api, unreadTasks: async () => 0 });
 	current = sidebar;
 	const root = sidebar.panel;
 	const titles = (selector: string) =>

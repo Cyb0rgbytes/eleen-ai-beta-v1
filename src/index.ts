@@ -91,6 +91,7 @@ import {
 	handleScheduledTasks,
 	scheduledRunHandler,
 } from "./api/workspace";
+import { handleUsage } from "./api/usage";
 import {
 	assessInjection,
 	buildSystemPrompt,
@@ -736,6 +737,12 @@ const ROUTES: Record<string, RouteDefinition> = {
 		methods: ["GET"],
 		bucket: "history",
 		handler: handleMediaLibrary,
+	},
+	"/api/v1/usage": {
+		guest: false,
+		methods: ["GET"],
+		bucket: "history",
+		handler: handleUsage,
 	},
 	"/api/v1/scheduled": {
 		guest: false,

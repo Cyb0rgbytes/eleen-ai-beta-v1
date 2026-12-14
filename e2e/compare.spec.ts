@@ -109,7 +109,7 @@ async function open(page: Page) {
 	const models = page.waitForResponse((r) => r.url().includes("/api/v1/models"));
 	await page.goto("/");
 	await Promise.all([consent, models]);
-	await expect(page.locator("#logout-button")).toBeVisible();
+	await expect(page.locator("html")).toHaveAttribute("data-auth", "signed-in");
 	await page.waitForTimeout(150);
 }
 
