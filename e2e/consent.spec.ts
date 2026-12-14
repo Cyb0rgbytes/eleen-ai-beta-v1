@@ -36,7 +36,6 @@ async function mockApi(page: Page, { signedIn, consent = null }: { signedIn: boo
 	await page.route("https://clerk.eleenai.xyz/**", (route) =>
 		route.fulfill({ contentType: "application/javascript", body: fakeClerk(signedIn) }),
 	);
-	await page.route("**/api/v1/keys", (route) => route.fulfill({ json: { keys: [] } }));
 	const record = (request: Request) => {
 		const raw = request.postData();
 		api.requests.push({ method: request.method(), path: new URL(request.url()).pathname, body: raw ? JSON.parse(raw) : null });

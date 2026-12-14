@@ -85,7 +85,7 @@ export async function handleTranscribe(request: Request, env: Env): Promise<Resp
 			...(lang && LANGUAGE_HINTS.has(lang) ? { language: lang } : {}),
 			// Silence and room noise are where Whisper invents text; skip them.
 			vad_filter: true,
-		}, gatewayOptions(env, { route: "voice" }));
+		}, gatewayOptions(env, { route: "voice", model: WHISPER_MODEL }));
 
 		const text = (result.text || "").trim().slice(0, MAX_TRANSCRIPT_CHARS);
 		return json({ text, language: result.transcription_info?.language ?? null });

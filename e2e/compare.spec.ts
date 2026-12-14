@@ -44,7 +44,7 @@ function compareFrames(body: Body, turn: number): string {
 			{
 				protocol: 2,
 				lane,
-				model: model === "fast" ? "@cf/meta/llama-4-scout-17b-16e-instruct" : "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+				model: model === "fast" ? "@cf/google/gemma-4-26b-a4b-it" : "@cf/openai/gpt-oss-120b",
 				conversationId: "c1",
 				userMessageId: `u${turn}`,
 				assistantMessageId: `a${turn}-${lane}`,
@@ -67,7 +67,6 @@ async function savedChat(page: Page, { signedIn = true }: { signedIn?: boolean }
 	await page.route("https://clerk.eleenai.xyz/**", (route) =>
 		route.fulfill({ contentType: "application/javascript", body: fakeClerk(signedIn) }),
 	);
-	await page.route("**/api/v1/keys", (route) => route.fulfill({ json: { keys: [] } }));
 	await page.route("**/api/v1/consent", (route) =>
 		route.fulfill({ json: { consent: { history: true, memory: false, policyVersion: 1, updatedAt: 1 }, policyVersion: 1 } }),
 	);
@@ -137,7 +136,7 @@ test("chooses two models, streams both lanes side by side, and continues with th
 	const mock = await savedChat(page);
 	await open(page);
 
-	await chooseModels(page, ["Llama 4 Scout", "Llama 3.3 70B"]);
+	await chooseModels(page, ["Gemma 4 26B", "gpt-oss 120B"]);
 	const toggle = page.locator("#compare-btn");
 	await expect(toggle).toHaveAttribute("aria-pressed", "true");
 	await expect(toggle).toHaveText("Compare 2");
@@ -155,8 +154,8 @@ test("chooses two models, streams both lanes side by side, and continues with th
 	await expect(turn.locator(".compare-tabs")).toBeHidden();
 	const [first, second] = await Promise.all([lane(page, 0).boundingBox(), lane(page, 1).boundingBox()]);
 	expect(Math.abs((first?.y ?? 0) - (second?.y ?? 1))).toBeLessThan(2);
-	await expect(lane(page, 0).locator(".compare-lane-model")).toHaveText("Llama 4 Scout");
-	await expect(lane(page, 1).locator(".compare-lane-model")).toHaveText("Llama 3.3 70B");
+	await expect(lane(page, 0).locator(".compare-lane-model")).toHaveText("Gemma 4 26B");
+	await expect(lane(page, 1).locator(".compare-lane-model")).toHaveText("gpt-oss 120B");
 	await expect(lane(page, 0)).toContainText("Lane 0 answer 1");
 	await expect(lane(page, 1)).toContainText("Lane 1 answer 1");
 	await expect(lane(page, 1).locator(".message-usage")).toHaveText("11 tokens");
@@ -184,21 +183,28 @@ test("chooses two models, streams both lanes side by side, and continues with th
 
 test("allows at most three models, and none that are locked", async ({ page }) => {
 	await savedChat(page);
+	// As if Unified Billing were on: third-party models listed, Pro ones locked for Free.
+	await page.route("**/api/v1/models", async (route) => {
+		const response = await route.fetch();
+		const body = (await response.json()) as { models: { access: string; minTier: string }[] };
+		for (const m of body.models) if (m.access === "unavailable") m.access = m.minTier === "free" ? "sign-in" : "upgrade";
+		await route.fulfill({ response, json: body });
+	});
 	await open(page);
 	await page.locator("#compare-btn").click();
 	const dialog = page.getByRole("dialog", { name: "Compare models" });
 	const apply = dialog.getByRole("button", { name: "Compare", exact: true });
 	await expect(apply).toBeDisabled();
-	await dialog.getByRole("checkbox", { name: /Llama 4 Scout/ }).check();
+	await dialog.getByRole("checkbox", { name: /Gemma 4 26B/ }).check();
 	await expect(apply).toBeDisabled();
-	await dialog.getByRole("checkbox", { name: /Llama 3\.3 70B/ }).check();
+	await dialog.getByRole("checkbox", { name: /gpt-oss 120B/ }).check();
 	await dialog.getByRole("checkbox", { name: /DeepSeek/ }).check();
 	await expect(dialog.getByRole("status")).toHaveText("3 of 3 chosen");
 	await expect(apply).toBeEnabled();
-	// A premium model without a key is locked, with its reason.
+	// A model above the caller's plan is locked, with the plan it needs.
 	const premium = dialog.getByRole("checkbox", { name: /GPT-5\.5/ });
 	await expect(premium).toBeDisabled();
-	await expect(dialog.locator(".compare-option.is-locked").first()).toContainText("Add your key");
+	await expect(dialog.locator(".compare-option.is-locked").first()).toContainText("Pro");
 	await page.keyboard.press("Escape");
 	await expect(dialog).toHaveCount(0);
 	await expect(page.locator("#compare-btn")).toHaveAttribute("aria-pressed", "false");
@@ -208,7 +214,7 @@ test("shows one lane at a time as tabs on a phone", async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await savedChat(page);
 	await open(page);
-	await chooseModels(page, ["Llama 4 Scout", "Llama 3.3 70B"]);
+	await chooseModels(page, ["Gemma 4 26B", "gpt-oss 120B"]);
 	await send(page, "Compare on a phone");
 
 	const tabs = page.locator(".compare-turn [role='tab']");
@@ -246,7 +252,7 @@ test("Stop stops every lane", async ({ page }) => {
 		};
 	});
 	await open(page);
-	await chooseModels(page, ["Llama 4 Scout", "Llama 3.3 70B"]);
+	await chooseModels(page, ["Gemma 4 26B", "gpt-oss 120B"]);
 	await page.locator("#user-input").fill("Write two essays");
 	await page.locator("#send-button").click();
 	await expect(lane(page, 1)).toContainText("Partial one");
@@ -290,8 +296,8 @@ test("reopening a saved conversation shows its compare turn again, counted once"
 		messages: [
 			m("q1", 1, "user", null, "Original question"),
 			m("r1", 2, "assistant", "q1", "A single answer"),
-			m("k0", 3, "assistant", "q1", "Fast compared", { model: "@cf/meta/llama-4-scout-17b-16e-instruct", compareGroup: "g" }),
-			m("k1", 4, "assistant", "q1", "Smart compared", { model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", compareGroup: "g" }),
+			m("k0", 3, "assistant", "q1", "Fast compared", { model: "@cf/google/gemma-4-26b-a4b-it", compareGroup: "g" }),
+			m("k1", 4, "assistant", "q1", "Smart compared", { model: "@cf/openai/gpt-oss-120b", compareGroup: "g" }),
 		],
 	};
 	await open(page);
@@ -302,7 +308,7 @@ test("reopening a saved conversation shows its compare turn again, counted once"
 	await expect(turn.locator(".compare-lane")).toHaveCount(2);
 	await expect(turn.locator(".compare-head .branch-count")).toHaveText("2/2");
 	await expect(lane(page, 1).locator(".compare-lane-chosen")).toBeVisible();
-	await expect(lane(page, 0).locator(".compare-lane-model")).toHaveText("Llama 4 Scout");
+	await expect(lane(page, 0).locator(".compare-lane-model")).toHaveText("Gemma 4 26B");
 
 	await turn.getByRole("button", { name: "Previous version" }).click();
 	await expect(page.locator(".compare-turn")).toHaveCount(0);

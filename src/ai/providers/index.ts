@@ -7,7 +7,6 @@ import { runGatewayCompat } from "./gateway-compat";
 import { ChatRun, ProviderRequest } from "./types";
 import { runWorkersAi } from "./workers-ai";
 
-export { KeyRequiredError } from "./types";
 export type { ChatRun, ProviderRequest } from "./types";
 
 export function runChat(env: Env, spec: ModelSpec, req: ProviderRequest): Promise<ChatRun> {

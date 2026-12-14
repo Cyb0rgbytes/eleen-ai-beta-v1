@@ -29,6 +29,49 @@ describe("createChunkParser", () => {
 		]);
 	});
 
+	it("reads Anthropic events, with usage split across message_start and message_delta", () => {
+		const parser = createChunkParser("none");
+		const all: ModelEvent[] = [];
+		for (const chunk of [
+			{ type: "message_start", message: { usage: { input_tokens: 40, output_tokens: 1 } } },
+			{ type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } },
+			{ type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "let me see" } },
+			{ type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "abc" } },
+			{ type: "content_block_delta", index: 1, delta: { type: "text_delta", text: "Hello" } },
+			{ type: "content_block_delta", index: 1, delta: { type: "text_delta", text: " there" } },
+			{ type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 9 } },
+			{ type: "message_stop" },
+		]) {
+			all.push(...parser.parse(chunk));
+		}
+		expect(join(all, "reasoning")).toBe("let me see");
+		expect(join(all, "text")).toBe("Hello there");
+		expect(parser.usage()).toEqual({ promptTokens: 40, completionTokens: 9 });
+	});
+
+	it("reads Gemini candidates, with thought parts as reasoning", () => {
+		const parser = createChunkParser("none");
+		const all: ModelEvent[] = [];
+		all.push(...parser.parse({ candidates: [{ content: { role: "model", parts: [{ text: "thinking", thought: true }] } }] }));
+		all.push(...parser.parse({ candidates: [{ content: { role: "model", parts: [{ text: "Hi" }, { text: "!" }] } }] }));
+		all.push(
+			...parser.parse({
+				candidates: [{ content: { parts: [{ text: "" }] }, finishReason: "STOP" }],
+				usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 5, thoughtsTokenCount: 7 },
+			}),
+		);
+		expect(join(all, "reasoning")).toBe("thinking");
+		expect(join(all, "text")).toBe("Hi!");
+		expect(parser.usage()).toEqual({ promptTokens: 20, completionTokens: 12 });
+	});
+
+	it("keeps earlier usage counts when a later chunk reports only one", () => {
+		const parser = createChunkParser("none");
+		parser.parse({ choices: [], usage: { prompt_tokens: 10, completion_tokens: 4 } });
+		parser.parse({ choices: [], usage: { completion_tokens: 6 } });
+		expect(parser.usage()).toEqual({ promptTokens: 10, completionTokens: 6 });
+	});
+
 	it("records usage from the final chunk", () => {
 		const parser = createChunkParser("none");
 		expect(parser.usage()).toBeNull();

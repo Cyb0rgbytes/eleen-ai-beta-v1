@@ -53,7 +53,7 @@ export async function handleSpeak(request: Request, env: Env): Promise<Response>
 		const upstream = await env.AI.run(
 			AURA_MODEL,
 			{ text, speaker: SPEAKER, encoding: "mp3" },
-			{ ...gatewayOptions(env, { route: "speak" }), returnRawResponse: true },
+			{ ...gatewayOptions(env, { route: "speak", model: AURA_MODEL }), returnRawResponse: true },
 		);
 		if (!(upstream instanceof Response) || !upstream.ok || !upstream.body) {
 			console.error("Speech failed:", upstream instanceof Response ? upstream.status : typeof upstream);

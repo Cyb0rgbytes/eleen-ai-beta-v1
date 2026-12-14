@@ -5,7 +5,7 @@
  * Authentication is handled by Clerk (https://clerk.com).
  *
  * Features:
- *  - Streaming SSE chat via Workers AI (Llama 3.1)
+ *  - Streaming SSE chat through AI Gateway (Workers AI and third-party models)
  *  - Image generation via Gemini 2.0 Flash / Flux-1-Schnell fallback
  *  - Vision analysis via Gemini (image understanding)
  *  - Web search grounding via Gemini Google Search
@@ -104,22 +104,13 @@ import {
 	refusalResponse,
 	wrapUntrusted,
 } from "./ai/guard";
-import { UTILITY_MODEL, canUse, outputCap, resolveModel } from "./ai/registry";
-import { KeyRequiredError, runChat } from "./ai/providers";
+import { UTILITY_MODEL, accessFor, outputCap, resolveModel, thinkingOffInput, type ModelSpec } from "./ai/registry";
+import { runChat } from "./ai/providers";
+import { InsufficientCredits, contextBudget, insufficientCreditsResponse, startMeter, trackMeter, trimContext, type Meter } from "./ai/meter";
+import { planOf, refreshAllowance, type Tier } from "./lib/tiers";
 import { createChunkParser } from "./ai/parse";
 import { SSE_HEADERS, SseEncoder, createEncoder } from "./ai/sse";
-import { filterModelStream, refusalStream } from "./ai/stream";
-import {
-	KeyStoreUnavailable,
-	MAX_KEY_CHARS,
-	checkKey,
-	deleteKey,
-	isKeyProvider,
-	listKeys,
-	loadKey,
-	looksLikeKey,
-	storeKey,
-} from "./lib/keys";
+import { combineObservers, filterModelStream, refusalStream } from "./ai/stream";
 
 // ─── Model Configuration ─────────────────────────────────────────────────────
 
@@ -128,7 +119,7 @@ import {
  * summaries). Chat models come from src/ai/registry.ts. The literal type
  * keeps the binding's typed inputs for these two call sites.
  */
-const MODEL_ID = UTILITY_MODEL.id as "@cf/meta/llama-4-scout-17b-16e-instruct";
+const MODEL_ID = UTILITY_MODEL.id as "@cf/zai-org/glm-4.7-flash";
 
 /** Fallback image generation model */
 const FALLBACK_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
@@ -670,14 +661,6 @@ const ROUTES: Record<string, RouteDefinition> = {
 		bucket: "enhance",
 		handler: (request, env) => handleEnhancePrompt(request, env),
 	},
-	// The caller's own provider keys for premium models. Signed-in only: a
-	// guest has no identity to attach a key to.
-	"/api/v1/keys": {
-		guest: false,
-		methods: ["GET", "PUT", "DELETE"],
-		bucket: "keys",
-		handler: (request, env, _ctx, userId) => handleKeys(request, env, userId),
-	},
 	// Phase 4: the caller's saved conversations, folders, search, consent and
 	// memory (src/api/history.ts). Signed-in only: a guest's chat stays in
 	// the browser.
@@ -884,70 +867,6 @@ function matchRoute(pathname: string): { route: RouteDefinition; params: string[
 	return null;
 }
 
-// ─── Provider keys ───────────────────────────────────────────────────────────
-
-/**
- * GET lists providers with a stored key (provider, last4, dates). PUT stores
- * `{ provider, key }` after one check call to the provider. DELETE removes
- * `{ provider }`. The key itself is never in any response or log.
- */
-async function handleKeys(request: Request, env: Env, userId: string): Promise<Response> {
-	const jsonHeaders = { "content-type": "application/json", "cache-control": "no-store" };
-	const reply = (status: number, body: unknown) =>
-		new Response(JSON.stringify(body), { status, headers: jsonHeaders });
-
-	try {
-		if (request.method === "GET") {
-			return reply(200, { keys: await listKeys(env, userId) });
-		}
-
-		let body: Record<string, unknown>;
-		try {
-			body = ((await request.json()) ?? {}) as Record<string, unknown>;
-		} catch {
-			return reply(400, { error: "Body must be JSON." });
-		}
-
-		const provider = body.provider;
-		if (!isKeyProvider(provider)) {
-			return reply(422, { error: "provider must be one of openai, anthropic, google, deepseek." });
-		}
-
-		if (request.method === "DELETE") {
-			const removed = await deleteKey(env, userId, provider);
-			return reply(removed ? 200 : 404, { provider, removed });
-		}
-
-		// PUT
-		const key = typeof body.key === "string" ? body.key.trim() : "";
-		if (!key || key.length > MAX_KEY_CHARS) {
-			return reply(422, { error: "key is required." });
-		}
-		if (!looksLikeKey(provider, key)) {
-			return reply(422, { error: `That does not look like a ${provider} API key.` });
-		}
-
-		const check = await checkKey(provider, key);
-		if (!check.ok && check.reason === "rejected") {
-			return reply(422, { error: `${provider} rejected this key.`, status: check.status });
-		}
-
-		// An outage at the provider is not the user's fault: store the key
-		// unverified and let the first chat prove it.
-		const verifiedAt = check.ok ? Math.floor(Date.now() / 1000) : null;
-		const stored = await storeKey(env, userId, provider, key, verifiedAt);
-		return reply(200, { ...stored, verified: check.ok });
-	} catch (error) {
-		if (error instanceof KeyStoreUnavailable) {
-			console.error("Key store unavailable:", error.message);
-			return reply(503, { error: "Key storage is not available on this deployment." });
-		}
-		// Deliberately no body or key material in this log line.
-		console.error("Key route failed:", error instanceof Error ? error.message : "unknown");
-		return reply(500, { error: "Failed to process request" });
-	}
-}
-
 /**
  * Collector for Content-Security-Policy violation reports.
  *
@@ -1057,29 +976,13 @@ export async function handleChatRequest(
 			return modelForbidden("Creating documents, apps and other artifacts is available to signed-in users.", spec.id, "sign-in");
 		}
 
-		const userKeys: (string | undefined)[] = [];
+		// The caller's plan decides which models it may run. Guests are on
+		// Free and limited to the guest models. Refused before any work.
+		const userPlan = await planOf(env.DB, userId);
 		for (const lane of specs) {
-			if (!canUse(lane, userId)) {
-				return modelForbidden(`${lane.label} is available to signed-in users.`, lane.id, "sign-in");
-			}
-
-			// A premium model runs only on the caller's own key. Looked up before
-			// any work is done on the request so a missing key costs nothing.
-			let userKey: string | undefined;
-			if (lane.billing === "user-key" && lane.provider !== "workers-ai") {
-				const stored = env.KEY_ENCRYPTION_KEY ? await loadKey(env, userId, lane.provider) : null;
-				if (!stored) {
-					return modelForbidden(
-						`${lane.label} runs only with your own ${lane.provider} API key. Add one at /api/v1/keys.`,
-						lane.id,
-						"key-required",
-					);
-				}
-				userKey = stored;
-			}
-			userKeys.push(userKey);
+			const blocked = accessFor(lane, userId, userPlan.tier, env);
+			if (blocked) return modelForbidden(forbiddenMessage(lane, blocked), lane.id, blocked, lane.minTier);
 		}
-		const userKey = userKeys[0];
 
 		// One unit per model, charged once, before any model runs. The route
 		// has already charged this request to `chat` like any other.
@@ -1251,6 +1154,28 @@ export async function handleChatRequest(
 			}),
 		});
 
+		// 5b. Metering (src/ai/meter.ts). The oldest turns are left out until
+		//     the conversation fits the plan's context cap and every lane's
+		//     window, then each lane holds its worst case in credits. A hold
+		//     that can't be covered is a 402 and no model runs.
+		const capFor = (lane: ModelSpec) =>
+			artifactKind && !body.compare ? artifactCap(lane, userId, maxTokens) : outputCap(lane, userId, maxTokens);
+		const budget = Math.min(...specs.map((lane) => contextBudget(lane, userPlan.tier, capFor(lane))));
+		const trimmed = trimContext(messages, budget);
+		messages = trimmed.messages;
+		const meters: Meter[] = [];
+		try {
+			if (userId !== "guest") await refreshAllowance(env.DB, userId);
+			for (const lane of specs) {
+				meters.push(await startMeter({ env, userId, spec: lane, messages, maxOutput: capFor(lane), reference: `chat:${crypto.randomUUID()}` }));
+			}
+		} catch (error) {
+			await Promise.all(meters.map((m) => m.end({ text: "", status: "error" })));
+			if (error instanceof InsufficientCredits) return insufficientCreditsResponse(error, specs[meters.length]?.id ?? spec.id);
+			throw error;
+		}
+		const meter = meters[0]!;
+
 		// 6. Compare (M5.4): every lane runs at once on one multiplexed stream,
 		//    each screened and, for a saved turn, recorded on its own
 		//    (src/chat/compare.ts). Steps 7 to 9 happen inside, per lane.
@@ -1260,11 +1185,13 @@ export async function handleChatRequest(
 				ctx,
 				userId,
 				specs,
-				userKeys,
+				meters,
+				tier: userPlan.tier,
 				messages,
 				canary,
 				maxTokens,
 				plan,
+				...(trimmed.dropped ? { trimmed: trimmed.dropped } : {}),
 				...(turnFiles?.refs.length ? { files: turnFiles.refs } : {}),
 			});
 			if (consent.memory && !plan?.replyTo && !contained) {
@@ -1278,13 +1205,14 @@ export async function handleChatRequest(
 		try {
 			run = await runChat(env, spec, {
 				messages,
-				maxTokens: artifactKind ? artifactCap(spec, userId, maxTokens) : outputCap(spec, userId, maxTokens),
+				maxTokens: capFor(spec),
 				route: "chat",
-				userKey,
+				...(userId !== "guest" ? { userId, plan: userPlan.tier } : {}),
 				...(turnFiles?.images.length ? { images: turnFiles.images } : {}),
 			});
 		} catch (error) {
-			if (error instanceof KeyRequiredError) throw error;
+			// Nothing ran, so nothing is charged: the hold goes back.
+			await meter.end({ text: "", status: "error" });
 			// The provider refused before a token came back: most often a model
 			// retired from the catalog (2026-12). Say which, so the user can switch.
 			console.error("Model call failed:", spec.id, errorMessage(error));
@@ -1303,6 +1231,7 @@ export async function handleChatRequest(
 				saved = await commitSavedTurn(env.DB, userId, plan, spec.id, turnFiles?.refs);
 			} catch (error) {
 				await run.stream.cancel().catch(() => {});
+				await meter.end({ text: "", status: "error" });
 				throw error;
 			}
 		}
@@ -1318,13 +1247,23 @@ export async function handleChatRequest(
 		//    a reasoning model's thinking is screened the same way. A saved
 		//    turn's ids ride in the v2 meta event.
 		const collector = plan ? createReplyCollector() : null;
-		const filtered = filterModelStream(run.stream, {
-			canary,
-			parser: createChunkParser(spec.reasoning),
-			encoder,
-			meta: { model: spec.id, tier: spec.tier, ...(saved ?? {}), ...(contained ? { contained: true } : {}) },
-			observer: collector?.observer,
-		});
+		const tracker = trackMeter(meter, ctx);
+		const filtered = tracker.watch(
+			filterModelStream(run.stream, {
+				canary,
+				parser: createChunkParser(spec.reasoning),
+				encoder,
+				meta: {
+					model: spec.id,
+					tier: spec.tier,
+					...(saved ?? {}),
+					...(contained ? { contained: true } : {}),
+					...(trimmed.dropped ? { trimmed: trimmed.dropped } : {}),
+				},
+				observer: combineObservers(collector?.observer, tracker.observer),
+				finish: tracker.finish,
+			}),
+		);
 
 		if (plan && saved && collector) {
 			const savedPlan = plan;
@@ -1344,12 +1283,6 @@ export async function handleChatRequest(
 				headers: { "content-type": "application/json" },
 			});
 		}
-		if (error instanceof KeyRequiredError) {
-			return new Response(
-				JSON.stringify({ error: error.message, model: error.spec.id, reason: "key-required" }),
-				{ status: 403, headers: { "content-type": "application/json" } },
-			);
-		}
 		console.error("Error processing chat request:", errorMessage(error));
 		return new Response(
 			JSON.stringify({ error: "Failed to process request" }),
@@ -1359,8 +1292,19 @@ export async function handleChatRequest(
 }
 
 /** 403 for a model this caller may not use; the body is a ModelForbiddenBody. */
-function modelForbidden(error: string, model: string, reason: "sign-in" | "key-required"): Response {
-	return new Response(JSON.stringify({ error, model, reason }), {
+function forbiddenMessage(spec: ModelSpec, reason: "sign-in" | "upgrade" | "unavailable"): string {
+	if (reason === "sign-in") return `${spec.label} is available to signed-in users.`;
+	if (reason === "upgrade") return `${spec.label} is on the ${spec.minTier === "max" ? "Max" : "Pro"} plan. Upgrade to use it.`;
+	return `${spec.label} isn't available right now. Pick another model.`;
+}
+
+function modelForbidden(
+	error: string,
+	model: string,
+	reason: "sign-in" | "upgrade" | "unavailable",
+	minTier?: Tier,
+): Response {
+	return new Response(JSON.stringify({ error, model, reason, ...(reason === "upgrade" && minTier ? { minTier } : {}) }), {
 		status: 403,
 		headers: { "content-type": "application/json" },
 	});
@@ -1390,7 +1334,8 @@ async function handleEnhancePrompt(
 				{ role: "user", content: clipped },
 			],
 			max_tokens: 300,
-		}, gatewayOptions(env, { route: "enhance" })));
+			...thinkingOffInput(UTILITY_MODEL),
+		}, gatewayOptions(env, { route: "enhance", model: MODEL_ID })));
 
 		const enhanced = replyText(result).trim();
 
@@ -1469,7 +1414,7 @@ export async function handleImageGenerate(
 		const result = await env.AI.run(FALLBACK_IMAGE_MODEL, {
 			prompt: prompt.trim(),
 			steps: 4,
-		}, gatewayOptions(env, { route: "image" }));
+		}, gatewayOptions(env, { route: "image", model: FALLBACK_IMAGE_MODEL }));
 
 		const fluxImage = (result as { image?: string }).image;
 		if (!fluxImage) {

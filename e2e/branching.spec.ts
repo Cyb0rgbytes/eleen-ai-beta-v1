@@ -48,7 +48,6 @@ async function savedChat(page: Page, { signedIn = true }: { signedIn?: boolean }
 	await page.route("https://clerk.eleenai.xyz/**", (route) =>
 		route.fulfill({ contentType: "application/javascript", body: fakeClerk(signedIn) }),
 	);
-	await page.route("**/api/v1/keys", (route) => route.fulfill({ json: { keys: [] } }));
 	await page.route("**/api/v1/consent", (route) =>
 		route.fulfill({ json: { consent: { history: true, memory: false, policyVersion: 1, updatedAt: 1 }, policyVersion: 1 } }),
 	);

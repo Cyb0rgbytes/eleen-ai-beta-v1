@@ -37,7 +37,7 @@ async function mockChat(page: Page) {
 		route.fulfill({
 			headers: { "content-type": "text/event-stream" },
 			body: v2([
-				["meta", { model: "@cf/meta/llama-4-scout-17b-16e-instruct", tier: "fast", protocol: 2 }],
+				["meta", { model: "@cf/google/gemma-4-26b-a4b-it", tier: "fast", protocol: 2 }],
 				["token", { text: REPLY }],
 				["usage", { promptTokens: 12, completionTokens: 96 }],
 				["done", {}],

@@ -2,27 +2,53 @@ import { describe, expect, it } from "vitest";
 import {
 	DEFAULT_MODEL,
 	MODELS,
-	canUse,
+	UTILITY_MODEL,
+	accessFor,
 	defaultForTier,
+	isAvailable,
 	modelIdentifiers,
 	outputCap,
 	resolveModel,
 } from "../src/ai/registry";
 
 describe("registry", () => {
-	it("pins the Fast default to the model v1 clients have always had", () => {
-		expect(DEFAULT_MODEL.id).toBe("@cf/meta/llama-4-scout-17b-16e-instruct");
+	it("pins the Fast default to Gemma 4 26B, with the published guest cap", () => {
+		expect(DEFAULT_MODEL.id).toBe("@cf/google/gemma-4-26b-a4b-it");
 		expect(DEFAULT_MODEL.maxTokens.guest).toBe(512);
 		expect(DEFAULT_MODEL.maxTokens.user).toBe(1024);
 	});
 
-	it("has an owner-billed model for every tier", () => {
+	it("has one Workers AI default per tier, on the Free plan", () => {
 		for (const tier of ["fast", "smart", "reasoning"] as const) {
 			const spec = defaultForTier(tier);
 			expect(spec.tier).toBe(tier);
-			expect(spec.billing).toBe("owner");
 			expect(spec.provider).toBe("workers-ai");
+			expect(spec.minTier).toBe("free");
+			expect(MODELS.filter((m) => m.defaultFor === tier)).toHaveLength(1);
 		}
+	});
+
+	it("runs utility calls on a free model with thinking off", () => {
+		expect(UTILITY_MODEL.free).toBe(true);
+		expect(UTILITY_MODEL.thinkingOff).toBe(true);
+	});
+
+	it("keeps the catalog consistent", () => {
+		for (const m of MODELS) {
+			// Guests only on free models, and a free model costs no credits.
+			if (m.guest) expect(m.free, m.id).toBe(true);
+			if (m.guest) expect(m.maxTokens.guest, m.id).toBe(512);
+			if (!m.guest) expect(m.maxTokens.guest, m.id).toBe(0);
+			if (m.free) expect(m.minCredits, m.id).toBe(0);
+			else expect(m.minCredits, m.id).toBeGreaterThan(0);
+			expect(m.priceIn, m.id).toBeGreaterThan(0);
+			expect(m.priceOut, m.id).toBeGreaterThan(0);
+			// Third parties stream their own wire format; Workers AI the OpenAI one.
+			if (m.provider === "workers-ai") expect(m.wire, m.id).toBe("openai");
+			if (m.provider === "anthropic") expect(m.wire, m.id).toBe("anthropic");
+			if (m.provider === "google") expect(m.wire, m.id).toBe("google");
+		}
+		expect(MODELS.some((m) => m.id.includes("llama"))).toBe(false);
 	});
 
 	it("has unique ids", () => {
@@ -43,7 +69,7 @@ describe("registry", () => {
 		});
 
 		it("accepts a full id", () => {
-			expect(resolveModel("@cf/meta/llama-3.3-70b-instruct-fp8-fast")?.label).toBe("Llama 3.3 70B");
+			expect(resolveModel("@cf/openai/gpt-oss-120b")?.label).toBe("gpt-oss 120B");
 		});
 
 		it("rejects anything the registry does not know", () => {
@@ -54,21 +80,34 @@ describe("registry", () => {
 		});
 	});
 
-	describe("canUse", () => {
-		it("lets guests and users run owner-billed models", () => {
-			expect(canUse(defaultForTier("fast"), "guest")).toBe(true);
-			expect(canUse(defaultForTier("smart"), "guest")).toBe(true);
-			expect(canUse(defaultForTier("reasoning"), "user_1")).toBe(true);
+	describe("accessFor", () => {
+		const on = { UNIFIED_BILLING: "on" };
+		const off = {};
+		const byId = (id: string) => MODELS.find((m) => m.id === id)!;
+
+		it("lets guests run the guest models only", () => {
+			expect(accessFor(defaultForTier("fast"), "guest", "free", on)).toBeNull();
+			expect(accessFor(defaultForTier("smart"), "guest", "free", on)).toBe("sign-in");
+			expect(accessFor(defaultForTier("reasoning"), "guest", "free", on)).toBe("sign-in");
 		});
 
-		it("keeps the reasoning tier for signed-in users", () => {
-			expect(canUse(defaultForTier("reasoning"), "guest")).toBe(false);
+		it("lets a Free user run every Free-plan model", () => {
+			for (const m of MODELS.filter((m) => m.minTier === "free")) expect(accessFor(m, "user_1", "free", on), m.id).toBeNull();
 		});
 
-		it("keeps user-key models away from guests; signed-in users still need a key", () => {
-			const premium = MODELS.find((m) => m.billing === "user-key")!;
-			expect(canUse(premium, "guest")).toBe(false);
-			expect(canUse(premium, "user_1")).toBe(true);
+		it("asks a Free user to upgrade for a Pro model, and lets Pro and Max in", () => {
+			const sonnet = byId("anthropic/claude-sonnet-5.5");
+			expect(accessFor(sonnet, "user_1", "free", on)).toBe("upgrade");
+			expect(accessFor(sonnet, "user_1", "pro", on)).toBeNull();
+			expect(accessFor(sonnet, "user_1", "max", on)).toBeNull();
+		});
+
+		it("refuses third-party models until Unified Billing is on, whatever the plan", () => {
+			const haiku = byId("anthropic/claude-haiku-5.5");
+			expect(isAvailable(haiku, off)).toBe(false);
+			expect(accessFor(haiku, "user_1", "max", off)).toBe("unavailable");
+			expect(accessFor(haiku, "guest", "free", off)).toBe("unavailable");
+			expect(isAvailable(defaultForTier("fast"), off)).toBe(true);
 		});
 	});
 
@@ -87,7 +126,7 @@ describe("registry", () => {
 
 	it("exposes every id lowercased for the guard", () => {
 		const ids = modelIdentifiers();
-		expect(ids).toContain("@cf/meta/llama-4-scout-17b-16e-instruct");
+		expect(ids).toContain("@cf/google/gemma-4-26b-a4b-it");
 		expect(ids.every((id) => id === id.toLowerCase())).toBe(true);
 	});
 });

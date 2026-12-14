@@ -32,6 +32,11 @@ export interface MetaPayload {
 	 * only when true.
 	 */
 	contained?: true;
+	/**
+	 * How many of the oldest turns were left out so the conversation fits the
+	 * plan's context cap (src/ai/meter.ts). Sent only when some were.
+	 */
+	trimmed?: number;
 }
 
 /**
@@ -57,6 +62,13 @@ export interface UsagePayload extends Laned {
 	completionTokens?: number;
 }
 
+/** What the reply cost, sent before `done` when credits were charged. */
+export interface CreditsPayload extends Laned {
+	charged: number;
+	/** Credits left afterwards (allowance and purchased together). */
+	balance: number;
+}
+
 export interface ErrorPayload extends Laned {
 	message: string;
 }
@@ -66,6 +78,7 @@ export type StreamEvent =
 	| { type: "reasoning"; data: TextPayload }
 	| { type: "token"; data: TextPayload }
 	| { type: "usage"; data: UsagePayload }
+	| { type: "credits"; data: CreditsPayload }
 	| { type: "error"; data: ErrorPayload }
 	| { type: "done"; data: Laned };
 
@@ -76,6 +89,7 @@ export const STREAM_EVENT_NAMES: readonly StreamEventName[] = [
 	"reasoning",
 	"token",
 	"usage",
+	"credits",
 	"error",
 	"done",
 ];

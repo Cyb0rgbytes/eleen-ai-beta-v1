@@ -3,14 +3,16 @@
  *
  * A trigger at the composer's leading edge shows the current choice. Its
  * popover is a role="listbox" of the three tiers from /api/v1/models, then
- * the premium models with a lock and the reason they are locked, then the
- * response modes as a segmented control.
+ * every other model (2026-12: all paid from credits through AI Gateway),
+ * each with its provider and what a message costs, then the response modes
+ * as a segmented control.
  *
  * - A tier row sends its tier name as `model`, which the server resolves to
- *   that tier's owner-billed model. If the listing cannot load, the tiers
- *   still work, because tier names need no listing.
- * - A locked row does not select: a guest gets the sign-in modal, a
- *   signed-in user gets the keys form for that provider.
+ *   that tier's default model. If the listing cannot load, the tiers still
+ *   work, because tier names need no listing.
+ * - A locked row does not select: a guest gets the sign-in modal, and a
+ *   signed-in user below the model's plan gets the plans dialog. Models the
+ *   server says are unavailable are not listed.
  * - Keyboard: the listbox owns focus and points at the active row with
  *   aria-activedescendant. Arrows and Home/End move, Enter or Space picks,
  *   Escape closes and returns focus to the trigger, Tab moves on to the
@@ -22,7 +24,7 @@ import type { ResponseMode } from "../../../src/shared/chat";
 import type { ModelTier, ModelsDocument, PublicModel } from "../../../src/shared/models";
 import { fetchModels } from "../api/client";
 import { t, type MessageKey } from "../i18n";
-import { PROVIDER_NAMES, isKeyProvider, type KeyProvider } from "../keys/api";
+import { tierRank, type Tier } from "../../../src/shared/tiers";
 import { icon } from "../ui/icons";
 
 const TIERS: readonly ModelTier[] = ["fast", "smart", "reasoning"];
@@ -34,16 +36,23 @@ const TIER_TEXT: Record<ModelTier, { label: MessageKey; note: MessageKey }> = {
 	reasoning: { label: "tierReasoning", note: "tierReasoningNote" },
 };
 
+const PROVIDER_NAMES: Record<PublicModel["provider"], string> = {
+	"workers-ai": "Cloudflare",
+	openai: "OpenAI",
+	anthropic: "Anthropic",
+	google: "Google",
+};
+
 const MODE_TEXT: Record<ResponseMode, MessageKey> = {
 	balanced: "modeBalanced",
 	creative: "modeCreative",
 	logical: "modeLogical",
 };
 
-/** Only a tier choice is remembered; premium access is re-checked each visit. */
+/** Only a tier choice is remembered; access to other models is re-checked each visit. */
 const STORAGE_KEY = "eleen.model";
 
-export type Lock = "sign-in" | "key-required" | null;
+export type Lock = "sign-in" | "upgrade" | null;
 
 interface Row {
 	value: string;
@@ -51,7 +60,21 @@ interface Row {
 	note: string;
 	detail: string;
 	lock: Lock;
-	provider?: KeyProvider;
+	/** The plan a locked "upgrade" row needs. */
+	minTier?: Tier;
+	/** Set on the non-tier rows: a model picked by id. */
+	model?: true;
+}
+
+/** The text a locked row shows in place of its check mark. */
+export function lockText(lock: Exclude<Lock, null>, minTier?: Tier): string {
+	if (lock === "sign-in") return t("lockedSignIn");
+	return t(minTier === "max" ? "lockedMax" : "lockedPro");
+}
+
+/** "Free" or "~N credits" for a message on this model. */
+export function costText(credits: number): string {
+	return credits > 0 ? t("modelCredits", { count: credits }) : t("modelFree");
 }
 
 export interface CompareOption {
@@ -59,23 +82,26 @@ export interface CompareOption {
 	value: string;
 	/** The model's own name, which is what a compare lane is headed with. */
 	name: string;
-	/** The tier or provider, as the picker shows it. */
+	/** The tier, or the provider and cost, as the picker shows it. */
 	detail: string;
 	lock: Lock;
+	minTier?: Tier;
 }
 
 export interface PickerOptions {
 	onModelChange(model: string, label: string): void;
 	onModeChange(mode: ResponseMode): void;
 	openSignIn(): void;
-	openKeys(provider?: KeyProvider): void;
+	/** The plans dialog, for a model above the caller's plan. */
+	openPlans(): void;
 	/** Injected for tests; defaults to the real listing. */
 	loadModels?: () => Promise<ModelsDocument>;
 }
 
 export interface Picker {
 	setSignedIn(signedIn: boolean): void;
-	setKeys(providers: ReadonlySet<KeyProvider>): void;
+	/** The signed-in caller's plan (`plan` in /api/v1/usage). Free until known. */
+	setPlan(plan: Tier): void;
 	open(): void;
 	close(options?: { restoreFocus?: boolean }): void;
 	focusTrigger(): void;
@@ -127,7 +153,6 @@ export function initPicker(root: HTMLElement, options: PickerOptions): Picker {
 	const popover = part<HTMLElement>(".model-popover");
 	const listbox = part<HTMLElement>("[role='listbox']");
 	const modeGroup = part<HTMLElement>(".mode-segment");
-	const keysLink = root.querySelector<HTMLButtonElement>(".model-keys-link");
 
 	const triggerLabel = el("span", "model-trigger-label");
 	trigger.replaceChildren(triggerLabel, icon("caret-down"));
@@ -138,37 +163,48 @@ export function initPicker(root: HTMLElement, options: PickerOptions): Picker {
 	let doc: ModelsDocument | null = null;
 	let failed = false;
 	let signedIn = false;
-	let keys: ReadonlySet<KeyProvider> = new Set();
+	let plan: Tier = "free";
 	const stored = readStored();
 	let selected = stored && (TIERS as readonly string[]).includes(stored) ? stored : "fast";
 	let rows: Row[] = [];
 	let active = 0;
 
+	function lockFor(m: PublicModel): Lock {
+		if (m.access === "guest") return null;
+		if (!signedIn) return "sign-in";
+		return m.minTier && tierRank(m.minTier) > tierRank(plan) ? "upgrade" : null;
+	}
+
 	function tierRows(): Row[] {
 		return TIERS.map((tier) => {
-			const owner = doc?.models.find((m) => m.tier === tier && m.billing === "owner");
-			// Without the listing, fall back to what the docs promise: the
-			// reasoning tier is for signed-in users.
-			const needsSignIn = owner ? owner.access === "sign-in" : tier === "reasoning";
+			const model = doc?.models.find((m) => m.defaultFor === tier);
+			// Without the listing, fall back to what the docs promise: only
+			// Fast is open to guests.
+			const lock: Lock = model ? lockFor(model) : tier !== "fast" && !signedIn ? "sign-in" : null;
 			return {
 				value: tier,
 				label: t(TIER_TEXT[tier].label),
 				note: t(TIER_TEXT[tier].note),
-				detail: owner?.label ?? "",
-				lock: needsSignIn && !signedIn ? "sign-in" : null,
+				detail: model?.label ?? "",
+				lock,
+				...(model?.minTier ? { minTier: model.minTier } : {}),
 			};
 		});
 	}
 
-	function premiumRows(): Row[] {
+	function modelRows(): Row[] {
 		if (!doc) return [];
 		return doc.models
-			.filter((m) => m.billing === "user-key" && isKeyProvider(m.provider))
-			.map((m) => {
-				const provider = m.provider as KeyProvider;
-				const lock: Lock = !signedIn ? "sign-in" : keys.has(provider) ? null : "key-required";
-				return { value: m.id, label: m.label, note: "", detail: PROVIDER_NAMES[provider], lock, provider };
-			});
+			.filter((m) => !m.defaultFor && m.access !== "unavailable")
+			.map((m) => ({
+				value: m.id,
+				label: m.label,
+				note: `${PROVIDER_NAMES[m.provider] ?? m.provider} · ${costText(typeof m.credits === "number" ? m.credits : 0)}`,
+				detail: "",
+				lock: lockFor(m),
+				...(m.minTier ? { minTier: m.minTier } : {}),
+				model: true as const,
+			}));
 	}
 
 	function labelFor(value: string): string {
@@ -203,7 +239,7 @@ export function initPicker(root: HTMLElement, options: PickerOptions): Picker {
 		if (row.lock) {
 			side.append(icon("lock-simple"));
 			const reason = el("span", "model-option-lock");
-			reason.textContent = row.lock === "sign-in" ? t("lockedSignIn") : t("lockedAddKey");
+			reason.textContent = lockText(row.lock, row.minTier);
 			side.append(reason);
 		} else if (row.value === current) {
 			side.append(icon("check"));
@@ -219,7 +255,7 @@ export function initPicker(root: HTMLElement, options: PickerOptions): Picker {
 
 	/**
 	 * What is actually sent. `selected` is the person's choice; while that is
-	 * locked (auth still loading, signed out, key removed) Fast stands in,
+	 * locked (auth still loading, signed out, plan ended) Fast stands in,
 	 * and the choice comes back by itself once it unlocks.
 	 */
 	function effective(): string {
@@ -236,7 +272,7 @@ export function initPicker(root: HTMLElement, options: PickerOptions): Picker {
 	}
 
 	function render() {
-		rows = [...tierRows(), ...premiumRows()];
+		rows = [...tierRows(), ...modelRows()];
 		const current = effective();
 
 		const tiers = el("div", "model-group");
@@ -251,7 +287,7 @@ export function initPicker(root: HTMLElement, options: PickerOptions): Picker {
 		premium.append(head);
 
 		rows.forEach((row, index) => {
-			(row.provider ? premium : tiers).append(renderOption(row, index, current));
+			(row.model ? premium : tiers).append(renderOption(row, index, current));
 		});
 		const parts: HTMLElement[] = [tiers];
 		if (premium.childElementCount > 1) parts.push(premium);
@@ -261,7 +297,6 @@ export function initPicker(root: HTMLElement, options: PickerOptions): Picker {
 			parts.push(note);
 		}
 		listbox.replaceChildren(...parts);
-		if (keysLink) keysLink.hidden = !signedIn;
 
 		triggerLabel.textContent = labelFor(current);
 		trigger.setAttribute("aria-label", t("modelTriggerLabel", { model: labelFor(current) }));
@@ -290,9 +325,9 @@ export function initPicker(root: HTMLElement, options: PickerOptions): Picker {
 		if (row.lock === "sign-in") {
 			close({ restoreFocus: true });
 			options.openSignIn();
-		} else if (row.lock === "key-required") {
+		} else if (row.lock === "upgrade") {
 			close({ restoreFocus: false });
-			options.openKeys(row.provider);
+			options.openPlans();
 		} else {
 			select(row.value);
 			close({ restoreFocus: true });
@@ -368,18 +403,6 @@ export function initPicker(root: HTMLElement, options: PickerOptions): Picker {
 		if (isOpen() && next instanceof Node && !root.contains(next)) close({ restoreFocus: false });
 	});
 
-	keysLink?.addEventListener("click", () => {
-		close({ restoreFocus: false });
-		options.openKeys();
-	});
-	if (keysLink) {
-		keysLink.replaceChildren(icon("key"));
-		const label = el("span");
-		label.textContent = t("manageKeys");
-		keysLink.append(label);
-		keysLink.hidden = true;
-	}
-
 	// The segmented control: a radio group with a roving tab stop. The
 	// buttons keep .mode-btn and data-mode, which WebMCP's set_model clicks.
 	const modeButtons = [...modeGroup.querySelectorAll<HTMLButtonElement>(".mode-btn")];
@@ -433,11 +456,12 @@ export function initPicker(root: HTMLElement, options: PickerOptions): Picker {
 		setSignedIn(next) {
 			if (next === signedIn) return;
 			signedIn = next;
-			if (!next) keys = new Set();
+			if (!next) plan = "free";
 			render();
 		},
-		setKeys(next) {
-			keys = next;
+		setPlan(next) {
+			if (next === plan) return;
+			plan = next;
 			render();
 		},
 		open,
@@ -448,9 +472,10 @@ export function initPicker(root: HTMLElement, options: PickerOptions): Picker {
 			rows.map((row) => ({
 				value: row.value,
 				// A tier row is named by its model when the listing has loaded.
-				name: row.provider ? row.label : row.detail || row.label,
-				detail: row.provider ? row.detail : row.label,
+				name: row.model ? row.label : row.detail || row.label,
+				detail: row.model ? row.note : row.label,
 				lock: row.lock,
+				...(row.minTier ? { minTier: row.minTier } : {}),
 			})),
 		labelFor: (modelId) => doc?.models.find((m) => m.id === modelId)?.label ?? null,
 		ready,

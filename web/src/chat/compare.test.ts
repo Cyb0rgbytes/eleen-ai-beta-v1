@@ -43,12 +43,12 @@ function message(partial: Partial<StoredMessage> & Pick<StoredMessage, "id" | "s
 
 describe("compare turn view", () => {
 	it("has a tab and a panel per model, one tab stop, and only the selected lane current", () => {
-		const turn = createCompareTurn(["Llama 3.1 8B", "Llama 3.3 70B", "DeepSeek R1 32B"]);
+		const turn = createCompareTurn(["Llama 3.1 8B", "gpt-oss 120B", "DeepSeek R1 32B"]);
 		const tabs = [...turn.root.querySelectorAll<HTMLButtonElement>("[role='tab']")];
 		const panels = [...turn.root.querySelectorAll<HTMLElement>("[role='tabpanel']")];
 		expect(turn.root.getAttribute("aria-label")).toBe("Answers from 3 models");
 		expect(turn.root.style.getPropertyValue("--lanes")).toBe("3");
-		expect(tabs.map((t) => t.textContent)).toEqual(["Llama 3.1 8B", "Llama 3.3 70B", "DeepSeek R1 32B"]);
+		expect(tabs.map((t) => t.textContent)).toEqual(["Llama 3.1 8B", "gpt-oss 120B", "DeepSeek R1 32B"]);
 		expect(panels.map((p) => p.getAttribute("aria-labelledby"))).toEqual(tabs.map((t) => t.id));
 		expect(tabs.map((t) => t.tabIndex)).toEqual([0, -1, -1]);
 		expect(panels.map((p) => p.classList.contains("is-current"))).toEqual([true, false, false]);
@@ -116,7 +116,7 @@ describe("compare in the chat", () => {
 			messages: container,
 			onBusyChange: () => {},
 			emptyState: () => document.createElement("div"),
-			labelFor: (id) => ({ fast: "Llama 3.1 8B", smart: "Llama 3.3 70B" })[id] ?? null,
+			labelFor: (id) => ({ fast: "Llama 3.1 8B", smart: "gpt-oss 120B" })[id] ?? null,
 		});
 	}
 
@@ -144,7 +144,7 @@ describe("compare in the chat", () => {
 		expect(turns).toHaveLength(1);
 		const turn = turns[0] as HTMLElement;
 		expect(turn.dataset.messageId).toBe("c0");
-		expect([...turn.querySelectorAll(".compare-lane-model")].map((n) => n.textContent)).toEqual(["Llama 3.1 8B", "Llama 3.3 70B"]);
+		expect([...turn.querySelectorAll(".compare-lane-model")].map((n) => n.textContent)).toEqual(["Llama 3.1 8B", "gpt-oss 120B"]);
 		expect(turn.querySelector(".compare-head .branch-count")?.textContent).toBe("2/2");
 		expect(turn.querySelectorAll(".branch-nav")).toHaveLength(1);
 		expect(turn.querySelector('[data-lane-message-id="c1"] .message-note')?.textContent).toBe("Stopped. What was written so far is saved.");
@@ -174,7 +174,7 @@ describe("compare in the chat", () => {
 		const c = chat();
 		c.setCompare([
 			{ value: "fast", label: "Llama 3.1 8B" },
-			{ value: "smart", label: "Llama 3.3 70B" },
+			{ value: "smart", label: "gpt-oss 120B" },
 		]);
 		const ids = { conversationId: "c1", userMessageId: "u1", compareGroup: "g1" };
 		stream.events = [

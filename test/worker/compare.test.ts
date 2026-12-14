@@ -14,8 +14,8 @@ import { TEST_USER_HEADER, api, chat, chatThenStop, fakeAi, send } from "./helpe
 
 const ALICE = "user_alice";
 const BOB = "user_bob";
-const FAST = "@cf/meta/llama-4-scout-17b-16e-instruct";
-const SMART = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const FAST = "@cf/google/gemma-4-26b-a4b-it";
+const SMART = "@cf/openai/gpt-oss-120b";
 const REASONING = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
 
 beforeAll(() => setTestAuthenticator((request) => request.headers.get(TEST_USER_HEADER)));
@@ -90,11 +90,11 @@ describe("compare validation and access", () => {
 		expect(fake.chatCalls()).toHaveLength(0);
 	});
 
-	it("refuses a premium lane without the caller's key before charging or running anything", async () => {
+	it("refuses a lane above the caller's plan before charging or running anything", async () => {
 		const fake = fakeAi();
-		const result = await chat(ALICE, turn("Hi", { compare: [FAST, "openai/gpt-5.5"] }), fake.ai);
+		const result = await chat(ALICE, turn("Hi", { compare: [FAST, "openai/gpt-5.5"] }), fake.ai, "/api/chat", { UNIFIED_BILLING: "on" });
 		expect(result.status).toBe(403);
-		expect(JSON.parse(result.raw)).toMatchObject({ reason: "key-required", model: "openai/gpt-5.5" });
+		expect(JSON.parse(result.raw)).toMatchObject({ reason: "upgrade", minTier: "pro", model: "openai/gpt-5.5" });
 		expect(fake.chatCalls()).toHaveLength(0);
 		expect(await compareUnits(ALICE)).toBeNull();
 	});
@@ -286,8 +286,9 @@ describe("saved compare turns", () => {
 		expect(result.status).toBe(200);
 		expect(lanesOf(result.events, 1).map((e) => e.event)).toEqual(["meta", "error", "done"]);
 		expect(textOf(result.events, 0)).toBe("Here.");
-		const ids = result.events.filter((e) => e.event === "meta").map((e) => e.data.assistantMessageId as string);
-		expect((await rows("SELECT status FROM messages WHERE id = ?", ids[1]))[0]!.status).toBe("error");
+		// By lane, not by order: lanes interleave on the stream.
+		const failedId = lanesOf(result.events, 1).find((e) => e.event === "meta")!.data.assistantMessageId as string;
+		expect((await rows("SELECT status FROM messages WHERE id = ?", failedId))[0]!.status).toBe("error");
 
 		// Every lane failing to start is a failed request, and saves nothing.
 		const none = fakeAi({ byModel: { [SMART]: { reject: true }, [FAST]: { reject: true } } });

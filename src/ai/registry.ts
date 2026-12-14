@@ -1,142 +1,58 @@
 /**
- * The model registry: the one list of models EleenAI can run, with everything
- * the rest of the Worker needs to know about each.
+ * The model registry: lookups over the catalog (src/ai/models.config.ts).
  *
- * Replaces the hardcoded model IDs that used to be spread across index.ts.
  * Every public surface that names a model — /api/v1/models, the chat body's
  * `model` field, the MCP chat tool's `tier` argument, the guard's
- * infrastructure terms — reads from here, so adding a model is one entry.
+ * infrastructure terms — reads from here, so adding a model is one entry in
+ * the catalog.
  *
- * Billing follows the decision recorded for M3.4:
- *   - `owner`    Workers AI models paid for by the owner, metered by the
- *                gateway and the rate limiter. Guests may use them.
- *   - `user-key` Third-party models that run only with the caller's own
- *                provider key. Until the key store ships they are listed as
- *                locked and refused before any provider call.
+ * Billing (2026-12): every model is paid from the owner's Cloudflare credit
+ * balance through AI Gateway's Unified Billing, and the caller pays in
+ * EleenAI credits (src/ai/meter.ts). Third-party providers only run once
+ * Unified Billing is switched on for the gateway (`UNIFIED_BILLING`).
  */
-
-import type { Billing, ModelTier, Provider, ReasoningFormat } from "../shared/models";
+import type { ModelAccess, ModelTier } from "../shared/models";
+import { tierRank, type Tier } from "../shared/tiers";
+import type { Env } from "../types";
+import { MODELS, UTILITY_MODEL_ID, CODE_MODEL_ID, type ModelSpec } from "./models.config";
 
 // Defined in src/shared/ so the browser can use them; re-exported so Worker
 // code keeps importing from the registry.
-export type { Billing, ModelTier, Provider, ReasoningFormat } from "../shared/models";
-
-export interface ModelSpec {
-	/** Public identifier. Clients send this as `model`. Also the gateway's name. */
-	id: string;
-	/** Short display name. */
-	label: string;
-	provider: Provider;
-	tier: ModelTier;
-	billing: Billing;
-	/** Accepts image parts in a user turn. */
-	vision: boolean;
-	reasoning: ReasoningFormat;
-	/** Output caps by caller tier. The guest cap is the published 512. */
-	maxTokens: { guest: number; user: number };
-	/** Reserved for the picker's sorting; not enforced server-side. */
-	contextWindow: number;
-}
-
-/**
- * Workers AI entries were checked against `wrangler ai models list` on
- * 2026-12-14, after Llama 3.1 8B and the DeepSeek R1 distill were retired
- * from the catalog and every chat on them failed. `npm run deploy` now
- * refuses to ship an id the catalog no longer lists (scripts/check-models.mjs).
- */
-export const MODELS: readonly ModelSpec[] = [
-	{
-		id: "@cf/meta/llama-4-scout-17b-16e-instruct",
-		label: "Llama 4 Scout",
-		provider: "workers-ai",
-		tier: "fast",
-		billing: "owner",
-		vision: false,
-		reasoning: "none",
-		maxTokens: { guest: 512, user: 1024 },
-		contextWindow: 131_000,
-	},
-	{
-		id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-		label: "Llama 3.3 70B",
-		provider: "workers-ai",
-		tier: "smart",
-		billing: "owner",
-		vision: false,
-		reasoning: "none",
-		maxTokens: { guest: 512, user: 1536 },
-		contextWindow: 24_000,
-	},
-	{
-		id: "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
-		label: "DeepSeek V4.1 Flash",
-		provider: "workers-ai",
-		tier: "reasoning",
-		billing: "owner",
-		vision: false,
-		// Streams its thinking as delta.reasoning (checked 2026-12-14).
-		reasoning: "field",
-		// Thinking eats the budget, and guests are capped at 512 by the
-		// published contract, so the tier is for signed-in users only.
-		maxTokens: { guest: 0, user: 4096 },
-		contextWindow: 80_000,
-	},
-	// Third-party models run only with the caller's own key (M3.4 part two).
-	// Listed so the picker can show them locked; refused before any call.
-	// IDs use the gateway's `provider/model` form; each is confirmed against
-	// a real call when the key store lands.
-	{
-		id: "openai/gpt-5.5",
-		label: "GPT-5.5",
-		provider: "openai",
-		tier: "smart",
-		billing: "user-key",
-		vision: true,
-		reasoning: "field",
-		maxTokens: { guest: 0, user: 4096 },
-		contextWindow: 400_000,
-	},
-	{
-		id: "anthropic/claude-sonnet-5-5",
-		label: "Claude Sonnet 5.5",
-		provider: "anthropic",
-		tier: "smart",
-		billing: "user-key",
-		vision: true,
-		reasoning: "field",
-		maxTokens: { guest: 0, user: 4096 },
-		contextWindow: 200_000,
-	},
-	{
-		id: "anthropic/claude-opus-5-5",
-		label: "Claude Opus 5.5",
-		provider: "anthropic",
-		tier: "reasoning",
-		billing: "user-key",
-		vision: true,
-		reasoning: "field",
-		maxTokens: { guest: 0, user: 8192 },
-		contextWindow: 200_000,
-	},
-];
+export type { ModelTier, Provider, ReasoningFormat } from "../shared/models";
+export { MODELS, type ModelSpec, type WireFormat } from "./models.config";
 
 const BY_ID: ReadonlyMap<string, ModelSpec> = new Map(MODELS.map((m) => [m.id, m]));
 
-/** The model a tier name resolves to: the first owner-billed entry for it. */
-export function defaultForTier(tier: ModelTier): ModelSpec {
-	const spec = MODELS.find((m) => m.tier === tier && m.billing === "owner");
-	if (!spec) throw new Error(`No owner-billed model for tier ${tier}`);
+function byId(id: string): ModelSpec {
+	const spec = BY_ID.get(id);
+	if (!spec) throw new Error(`Model not in the catalog: ${id}`);
 	return spec;
 }
 
-/** The model used when a request names none: the pinned Fast model. */
+/** The model a tier name resolves to. */
+export function defaultForTier(tier: ModelTier): ModelSpec {
+	const spec = MODELS.find((m) => m.defaultFor === tier);
+	if (!spec) throw new Error(`No default model for tier ${tier}`);
+	return spec;
+}
+
+/** The model used when a request names none: the Fast default. */
 export const DEFAULT_MODEL: ModelSpec = defaultForTier("fast");
 
+/** Internal utility calls (titles, memory, prompt enhancement): cheap, thinking off. */
+export const UTILITY_MODEL: ModelSpec = byId(UTILITY_MODEL_ID);
+
 /**
- * The model for internal utility calls (prompt enhancement, memory summaries).
- * Always the cheap owner-billed Fast model, whatever the user picked for chat.
+ * Extra input fields that switch off a model's thinking, for Workers AI
+ * models that think unless told not to (`thinkingOff`). Spread into any
+ * `env.AI.run` input for that model; empty for every other model.
  */
-export const UTILITY_MODEL: ModelSpec = DEFAULT_MODEL;
+export function thinkingOffInput(spec: ModelSpec): { chat_template_kwargs?: { enable_thinking: false } } {
+	return spec.thinkingOff ? { chat_template_kwargs: { enable_thinking: false } } : {};
+}
+
+/** What Code mode starts on. */
+export const CODE_MODEL: ModelSpec = byId(CODE_MODEL_ID);
 
 export const TIERS: readonly ModelTier[] = ["fast", "smart", "reasoning"];
 
@@ -156,14 +72,25 @@ export function resolveModel(requested: unknown): ModelSpec | null {
 	return BY_ID.get(requested) ?? null;
 }
 
+/** Whether the gateway can run this model now: third parties need Unified Billing on. */
+export function isAvailable(spec: ModelSpec, env: Pick<Env, "UNIFIED_BILLING">): boolean {
+	return spec.provider === "workers-ai" || env.UNIFIED_BILLING === "on";
+}
+
 /**
- * Whether this caller may run this model at all, before any key lookup. A
- * user-key model additionally needs a stored key, which the chat handler
- * checks against the key store (src/lib/keys.ts).
+ * What stands between this caller and the model, or null when nothing does.
+ * `tier` is the caller's plan; guests are on Free and limited to guest models.
  */
-export function canUse(spec: ModelSpec, userId: string): boolean {
-	if (userId === "guest") return spec.billing === "owner" && spec.maxTokens.guest > 0;
-	return true;
+export function accessFor(
+	spec: ModelSpec,
+	userId: string,
+	tier: Tier,
+	env: Pick<Env, "UNIFIED_BILLING">,
+): Exclude<ModelAccess, "guest"> | null {
+	if (!isAvailable(spec, env)) return "unavailable";
+	if (userId === "guest") return spec.guest ? null : "sign-in";
+	if (tierRank(tier) < tierRank(spec.minTier)) return "upgrade";
+	return null;
 }
 
 /**

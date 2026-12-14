@@ -19,7 +19,7 @@ import {
 	wrapUntrusted,
 } from "../ai/guard";
 import { replyText } from "../ai/output";
-import { outputCap, resolveModel, type ModelSpec } from "../ai/registry";
+import { outputCap, resolveModel, thinkingOffInput, type ModelSpec } from "../ai/registry";
 import { getConsent } from "../db/consent";
 import { createConversation, getConversation } from "../db/conversations";
 import { finishReply } from "../db/messages";
@@ -35,10 +35,10 @@ const SCHEDULED_PREFIX =
 	"This message is a scheduled task the user set up to run on its own. They are not here to answer " +
 	"questions, so give a complete answer without asking follow-ups, and skip any [SUGGEST] chips.\n\n";
 
-/** The model a task may run on: an owner-billed Workers AI model, else the Fast one. */
+/** The model a task may run on: a free Workers AI model, else the Fast one. */
 export function taskModel(requested: string): ModelSpec {
 	const spec = resolveModel(requested);
-	if (spec && spec.billing === "owner" && spec.provider === "workers-ai") return spec;
+	if (spec && spec.free && spec.provider === "workers-ai") return spec;
 	return resolveModel("fast") as ModelSpec;
 }
 
@@ -71,9 +71,9 @@ export async function runTask(env: Env, row: TaskRow, systemPrompt: string, now 
 		});
 
 		const result = await env.AI.run(
-			spec.id as "@cf/meta/llama-4-scout-17b-16e-instruct",
-			{ messages, max_tokens: outputCap(spec, userId) },
-			gatewayOptions(env, { route: "scheduled" }),
+			spec.id as "@cf/zai-org/glm-4.7-flash",
+			{ messages, max_tokens: outputCap(spec, userId), ...thinkingOffInput(spec) },
+			gatewayOptions(env, { route: "scheduled", model: spec.id, userId }),
 		);
 		let content = replyText(result)
 			.replace(/\[SUGGEST\][\s\S]*?\[\/SUGGEST\]/g, "")

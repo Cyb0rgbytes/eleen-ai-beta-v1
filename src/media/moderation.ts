@@ -19,7 +19,7 @@ import { Env } from "../types";
 import { replyText } from "../ai/output";
 import { gatewayOptions } from "../ai/gateway";
 import { assessInjection, newNonce, normalizeForScreening, wrapUntrusted } from "../ai/guard";
-import { defaultForTier } from "../ai/registry";
+import { UTILITY_MODEL, thinkingOffInput } from "../ai/registry";
 
 export type ModerationReason = "minors" | "sexual" | "real-person" | "copyright" | "violence" | "deception" | "injection" | "unclear";
 
@@ -75,7 +75,7 @@ export function parseVerdict(reply: string): ModerationReason | "allow" | null {
 }
 
 async function classify(env: Env, prompt: string): Promise<Moderation> {
-	const model = defaultForTier("smart").id as "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+	const model = UTILITY_MODEL.id as "@cf/zai-org/glm-4.7-flash";
 	try {
 		const result = (await env.AI.run(
 			model,
@@ -86,8 +86,9 @@ async function classify(env: Env, prompt: string): Promise<Moderation> {
 				],
 				max_tokens: 8,
 				temperature: 0,
+				...thinkingOffInput(UTILITY_MODEL),
 			},
-			gatewayOptions(env, { route: "moderation" }),
+			gatewayOptions(env, { route: "moderation", model }),
 		));
 
 		const verdict = parseVerdict(replyText(result));

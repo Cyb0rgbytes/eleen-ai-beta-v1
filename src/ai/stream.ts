@@ -34,6 +34,12 @@ export interface StreamOptions {
 	 * records the reply (src/chat/saved.ts). It never changes the bytes.
 	 */
 	observer?: StreamObserver;
+	/**
+	 * Runs at the clean end of the stream, before `done`: the meter charges
+	 * the reply here (src/ai/meter.ts) and its result goes out as a `credits`
+	 * event. Not called when the stream is cut, cancelled or fails.
+	 */
+	finish?: () => Promise<{ charged: number; balance: number } | null>;
 }
 
 export interface StreamObserver {
@@ -42,6 +48,17 @@ export interface StreamObserver {
 	usage(fields: { promptTokens?: number; completionTokens?: number }): void;
 	/** The output was cut and replaced with a refusal. */
 	blocked(): void;
+}
+
+/** One observer that forwards every call to each of `observers`. */
+export function combineObservers(...observers: (StreamObserver | null | undefined)[]): StreamObserver {
+	const all = observers.filter((o): o is StreamObserver => !!o);
+	return {
+		text: (safe) => all.forEach((o) => o.text(safe)),
+		reasoning: (safe) => all.forEach((o) => o.reasoning(safe)),
+		usage: (fields) => all.forEach((o) => o.usage(fields)),
+		blocked: () => all.forEach((o) => o.blocked()),
+	};
 }
 
 export function filterModelStream(
@@ -132,7 +149,7 @@ export function filterModelStream(
 			}
 		},
 
-		flush(controller) {
+		async flush(controller) {
 			if (blocked) return;
 
 			for (const event of parser.flush()) {
@@ -155,6 +172,15 @@ export function filterModelStream(
 			if (usage) {
 				observer?.usage(usage);
 				send(controller, encoder.usage({ ...usage }));
+			}
+
+			if (options.finish) {
+				try {
+					const credits = await options.finish();
+					if (credits) send(controller, encoder.credits(credits));
+				} catch (error) {
+					console.error("Charging the reply failed:", error instanceof Error ? error.message : "unknown");
+				}
 			}
 
 			send(controller, encoder.done());

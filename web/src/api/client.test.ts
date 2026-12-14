@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+﻿import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEncoder } from "../../../src/ai/sse";
 import { ApiError, errorFromResponse, request, setTokenProvider, streamChat } from "./client";
 
@@ -20,9 +20,17 @@ describe("errorFromResponse", () => {
 	});
 
 	it("carries the reason a model is forbidden", async () => {
-		const e = await errorFromResponse(json(403, { error: "no", model: "m", reason: "key-required" }));
+		const e = await errorFromResponse(json(403, { error: "no", model: "m", reason: "upgrade", minTier: "pro" }));
 		expect(e.kind).toBe("forbidden");
-		expect(e.reason).toBe("key-required");
+		expect(e.reason).toBe("upgrade");
+		const unknown = await errorFromResponse(json(403, { error: "no", model: "m", reason: "key-required" }));
+		expect(unknown.reason).toBeNull();
+	});
+
+	it("reads a 402 as out of credits", async () => {
+		const e = await errorFromResponse(json(402, { error: "no", model: "m", reason: "insufficient-credits", needed: 5, balance: 1 }));
+		expect(e.kind).toBe("forbidden");
+		expect(e.reason).toBe("insufficient-credits");
 	});
 
 	it("classifies validation and server failures", async () => {
@@ -48,7 +56,7 @@ describe("request", () => {
 	it("never puts the request body into an error", async () => {
 		const secret = "sk-ant-" + "s".repeat(40);
 		vi.stubGlobal("fetch", async () => json(422, { error: "anthropic rejected this key." }));
-		const error = (await request("/api/v1/keys", {
+		const error = (await request("/api/v1/consent", {
 			method: "PUT",
 			body: { provider: "anthropic", key: secret },
 		}).catch((e: unknown) => e)) as ApiError;

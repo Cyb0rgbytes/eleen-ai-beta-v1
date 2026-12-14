@@ -5,11 +5,12 @@ import { initPicker, type PickerOptions } from "./picker";
 function model(partial: Partial<PublicModel> & Pick<PublicModel, "id" | "label" | "tier">): PublicModel {
 	return {
 		provider: "workers-ai",
-		billing: "owner",
+		minTier: "free",
 		vision: false,
 		reasoning: false,
 		maxTokens: { guest: 512, user: 1024 },
 		contextWindow: 32_000,
+		credits: 0,
 		access: "guest",
 		...partial,
 	};
@@ -19,18 +20,19 @@ const DOC: ModelsDocument = {
 	default: "@cf/fast",
 	tiers: ["fast", "smart", "reasoning"],
 	models: [
-		model({ id: "@cf/fast", label: "Llama 3.1 8B", tier: "fast" }),
-		model({ id: "@cf/smart", label: "Llama 3.3 70B", tier: "smart" }),
-		model({ id: "@cf/r1", label: "DeepSeek R1 32B", tier: "reasoning", reasoning: true, access: "sign-in" }),
-		model({ id: "openai/gpt-5.5", label: "GPT-5.5", tier: "smart", provider: "openai", billing: "user-key", access: "key-required" }),
+		model({ id: "@cf/fast", label: "Gemma 4 26B", tier: "fast", defaultFor: "fast" }),
+		model({ id: "@cf/smart", label: "gpt-oss 120B", tier: "smart", defaultFor: "smart", access: "sign-in" }),
+		model({ id: "@cf/r1", label: "DeepSeek V4.1 Flash", tier: "reasoning", defaultFor: "reasoning", reasoning: true, access: "sign-in", credits: 1 }),
+		model({ id: "openai/gpt-5.5", label: "GPT-5.5", tier: "reasoning", provider: "openai", minTier: "pro", access: "upgrade", credits: 20 }),
 		model({
 			id: "anthropic/claude",
 			label: '<img src=x onerror="window.__xss=1">',
 			tier: "smart",
 			provider: "anthropic",
-			billing: "user-key",
-			access: "key-required",
+			access: "sign-in",
+			credits: 2,
 		}),
+		model({ id: "google/off", label: "Not offered", tier: "smart", provider: "google", access: "unavailable" }),
 	],
 };
 
@@ -53,8 +55,7 @@ function mount(): HTMLElement {
 		b.textContent = mode;
 		modes.append(b);
 	}
-	const link = make("button", "model-keys-link", { type: "button", hidden: "" });
-	popover.append(list, modes, link);
+	popover.append(list, modes);
 	root.append(trigger, popover);
 	document.body.replaceChildren(root);
 	return root;
@@ -66,13 +67,13 @@ function setup(overrides: Partial<PickerOptions> = {}) {
 		model: [] as [string, string][],
 		mode: [] as string[],
 		signIn: 0,
-		keys: [] as (string | undefined)[],
+		plans: 0,
 	};
 	const picker = initPicker(root, {
 		onModelChange: (m, label) => calls.model.push([m, label]),
 		onModeChange: (m) => calls.mode.push(m),
 		openSignIn: () => calls.signIn++,
-		openKeys: (p) => calls.keys.push(p),
+		openPlans: () => calls.plans++,
 		loadModels: async () => structuredClone(DOC),
 		...overrides,
 	});
@@ -95,11 +96,13 @@ afterEach(() => {
 });
 
 describe("model picker", () => {
-	it("lists the three tiers, then the premium models locked for a guest", async () => {
+	it("lists the three tiers, then the other models locked for a guest, leaving out unavailable ones", async () => {
 		const { picker, options, option } = setup();
 		await picker.ready;
 		expect(options()).toHaveLength(5);
-		expect(option("Fast")?.querySelector(".model-option-detail")?.textContent).toBe("Llama 3.1 8B");
+		expect(option("Not offered")).toBeUndefined();
+		expect(option("Fast")?.querySelector(".model-option-detail")?.textContent).toBe("Gemma 4 26B");
+		expect(option("Smart")?.dataset.lock).toBe("sign-in");
 		expect(option("Reasoning")?.dataset.lock).toBe("sign-in");
 		expect(option("GPT-5.5")?.dataset.lock).toBe("sign-in");
 		expect(option("GPT-5.5")?.querySelector(".model-option-lock")?.textContent).toBe("Sign in");
@@ -122,6 +125,7 @@ describe("model picker", () => {
 	it("opens on the trigger, moves with the arrows, picks with Enter, and returns focus", async () => {
 		const { picker, calls, trigger, listbox, popover, key } = setup();
 		await picker.ready;
+		picker.setSignedIn(true);
 		trigger.click();
 		expect(popover.hidden).toBe(false);
 		expect(trigger.getAttribute("aria-expanded")).toBe("true");
@@ -160,30 +164,37 @@ describe("model picker", () => {
 		expect(picker.selected()).toBe("fast");
 	});
 
-	it("sends a signed-in user without a key to the keys form for that provider", async () => {
+	it("shows each model's provider and cost", async () => {
+		const { picker, option } = setup();
+		await picker.ready;
+		expect(option("GPT-5.5")?.querySelector(".model-option-note")?.textContent).toBe("OpenAI · ~20 credits");
+	});
+
+	it("sends a signed-in Free user on a Pro model to the plans dialog, without selecting it", async () => {
 		const { picker, calls, option } = setup();
 		await picker.ready;
 		picker.setSignedIn(true);
 		expect(option("Reasoning")?.dataset.lock).toBeUndefined();
-		expect(option("GPT-5.5")?.querySelector(".model-option-lock")?.textContent).toBe("Add your key");
+		expect(option("GPT-5.5")?.dataset.lock).toBe("upgrade");
+		expect(option("GPT-5.5")?.querySelector(".model-option-lock")?.textContent).toBe("Pro");
 		picker.open();
 		option("GPT-5.5")?.click();
-		expect(calls.keys).toEqual(["openai"]);
+		expect(calls.plans).toBe(1);
 		expect(picker.selected()).toBe("fast");
 	});
 
-	it("unlocks a premium model once its key is stored, and falls back when it is removed", async () => {
+	it("unlocks a Pro model on the Pro plan, and falls back when the plan ends", async () => {
 		const { picker, calls, option } = setup();
 		await picker.ready;
 		picker.setSignedIn(true);
-		picker.setKeys(new Set(["openai"]));
+		picker.setPlan("pro");
 		picker.open();
 		option("GPT-5.5")?.click();
 		expect(calls.model.at(-1)).toEqual(["openai/gpt-5.5", "GPT-5.5"]);
 
-		picker.setKeys(new Set());
+		picker.setPlan("free");
 		expect(calls.model.at(-1)).toEqual(["fast", "Fast"]);
-		picker.setKeys(new Set(["openai"]));
+		picker.setPlan("max");
 		expect(calls.model.at(-1)).toEqual(["openai/gpt-5.5", "GPT-5.5"]);
 	});
 
@@ -196,11 +207,11 @@ describe("model picker", () => {
 		expect(calls.model.at(-1)).toEqual(["reasoning", "Reasoning"]);
 	});
 
-	it("never remembers a premium model", async () => {
+	it("never remembers a model picked by id", async () => {
 		const { picker, option } = setup();
 		await picker.ready;
 		picker.setSignedIn(true);
-		picker.setKeys(new Set(["openai"]));
+		picker.setPlan("pro");
 		picker.open();
 		option("GPT-5.5")?.click();
 		expect(window.localStorage.getItem("eleen.model")).toBeNull();
@@ -211,17 +222,6 @@ describe("model picker", () => {
 		await picker.ready;
 		expect(options().map((o) => o.dataset.value)).toEqual(["fast", "smart", "reasoning"]);
 		expect(root.querySelector(".model-list-note")?.textContent).toBe("The full model list could not load.");
-	});
-
-	it("shows Manage API keys only when signed in", async () => {
-		const { picker, root, calls } = setup();
-		await picker.ready;
-		const link = root.querySelector(".model-keys-link") as HTMLButtonElement;
-		expect(link.hidden).toBe(true);
-		picker.setSignedIn(true);
-		expect(link.hidden).toBe(false);
-		link.click();
-		expect(calls.keys).toEqual([undefined]);
 	});
 });
 

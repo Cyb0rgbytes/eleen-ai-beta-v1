@@ -32,7 +32,10 @@ export class ApiError extends Error {
 	readonly status: number;
 	/** Seconds until a rate limit resets, when the server said. */
 	readonly retryAfter: number | null;
-	/** For a forbidden model: why ("sign-in" or "key-required"). */
+	/**
+	 * For a forbidden model (403): "sign-in", "upgrade" or "unavailable".
+	 * For a message the credits can't cover (402): "insufficient-credits".
+	 */
 	readonly reason: ModelForbiddenBody["reason"] | null;
 
 	constructor(
@@ -116,8 +119,9 @@ export async function errorFromResponse(response: Response): Promise<ApiError> {
 		});
 	}
 	if (status === 401) return new ApiError("unauthorized", message, { status });
-	if (status === 403) {
-		const reason = body.reason === "sign-in" || body.reason === "key-required" ? body.reason : null;
+	if (status === 403 || status === 402) {
+		const reasons: readonly unknown[] = ["sign-in", "upgrade", "unavailable", "insufficient-credits"];
+		const reason = reasons.includes(body.reason) ? (body.reason as ModelForbiddenBody["reason"]) : null;
 		return new ApiError("forbidden", message, { status, reason });
 	}
 	if (status === 400 || status === 413 || status === 415 || status === 422) {

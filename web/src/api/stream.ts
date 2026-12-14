@@ -63,6 +63,10 @@ export function parseFrame(eventName: string | null, data: string): StreamEvent 
 					...(typeof parsed.completionTokens === "number" ? { completionTokens: parsed.completionTokens } : {}),
 				},
 			};
+		case "credits":
+			return typeof parsed.charged === "number" && typeof parsed.balance === "number"
+				? { type: "credits", data: { charged: parsed.charged, balance: parsed.balance, ...lane } }
+				: null;
 		case "meta": {
 			// Saved-chat ids are only taken as non-empty strings: they go back
 			// into later requests and URL paths.
@@ -80,6 +84,7 @@ export function parseFrame(eventName: string | null, data: string): StreamEvent 
 					...(id(parsed.assistantMessageId) ? { assistantMessageId: parsed.assistantMessageId as string } : {}),
 					...(id(parsed.compareGroup) ? { compareGroup: parsed.compareGroup as string } : {}),
 					...(parsed.contained === true ? { contained: true as const } : {}),
+					...(typeof parsed.trimmed === "number" && parsed.trimmed > 0 ? { trimmed: parsed.trimmed } : {}),
 					...lane,
 				},
 			};

@@ -53,11 +53,10 @@ const UNAUTHORIZED = {
 };
 
 const MODEL_FORBIDDEN = {
-	"403": {
+	"402": {
 		description:
-			"The requested model is not available to this caller: `reason` is " +
-			"`sign-in` for a model reserved for authenticated users, or `key-required` " +
-			"for a third-party model that runs only with the caller's own provider key.",
+			"The caller's credits can't cover the message at its worst case (the full output cap): " +
+			"`reason` is `insufficient-credits`, with `needed` and `balance` in credits. Nothing was run or charged.",
 		content: {
 			"application/json": {
 				schema: {
@@ -65,7 +64,29 @@ const MODEL_FORBIDDEN = {
 					properties: {
 						error: { type: "string" },
 						model: { type: "string" },
-						reason: { type: "string", enum: ["sign-in", "key-required"] },
+						reason: { type: "string", enum: ["insufficient-credits"] },
+						needed: { type: "integer" },
+						balance: { type: "integer" },
+					},
+					required: ["error", "model", "reason"],
+				},
+			},
+		},
+	},
+	"403": {
+		description:
+			"The requested model is not available to this caller: `reason` is " +
+			"`sign-in` for a model reserved for authenticated users, `upgrade` for a model " +
+			"on a paid plan (`minTier`), or `unavailable` for a model not offered right now.",
+		content: {
+			"application/json": {
+				schema: {
+					type: "object",
+					properties: {
+						error: { type: "string" },
+						model: { type: "string" },
+						reason: { type: "string", enum: ["sign-in", "upgrade", "unavailable"] },
+						minTier: { type: "string", enum: ["free", "pro", "max"] },
 					},
 					required: ["error", "model", "reason"],
 				},
@@ -541,24 +562,6 @@ export const OPENAPI_DOCUMENT = {
 				},
 				required: ["results"],
 			},
-			StoredKey: {
-				type: "object",
-				properties: {
-					provider: { type: "string", enum: ["openai", "anthropic", "google", "deepseek"] },
-					last4: { type: "string" },
-					createdAt: { type: "integer", description: "Unix seconds." },
-					verifiedAt: { type: ["integer", "null"], description: "Unix seconds, or null if unverified." },
-					verified: { type: "boolean" },
-				},
-				required: ["provider", "last4", "createdAt"],
-			},
-			KeysResponse: {
-				type: "object",
-				properties: {
-					keys: { type: "array", items: { $ref: "#/components/schemas/StoredKey" } },
-				},
-				required: ["keys"],
-			},
 			ModelsResponse: {
 				type: "object",
 				properties: {
@@ -573,7 +576,8 @@ export const OPENAPI_DOCUMENT = {
 								label: { type: "string" },
 								provider: { type: "string" },
 								tier: { type: "string", enum: ["fast", "smart", "reasoning"] },
-								billing: { type: "string", enum: ["owner", "user-key"] },
+								defaultFor: { type: "string", enum: ["fast", "smart", "reasoning"], description: "Present on the model that tier name resolves to." },
+								minTier: { type: "string", enum: ["free", "pro", "max"], description: "The lowest plan that may use the model." },
 								vision: { type: "boolean" },
 								reasoning: { type: "boolean" },
 								maxTokens: {
@@ -581,9 +585,10 @@ export const OPENAPI_DOCUMENT = {
 									properties: { guest: { type: "integer" }, user: { type: "integer" } },
 								},
 								contextWindow: { type: "integer" },
-								access: { type: "string", enum: ["guest", "sign-in", "key-required"] },
+								credits: { type: "integer", description: "Credits a typical message costs; 0 for the free economy models." },
+								access: { type: "string", enum: ["guest", "sign-in", "upgrade", "unavailable"] },
 							},
-							required: ["id", "label", "provider", "tier", "billing", "access"],
+							required: ["id", "label", "provider", "tier", "minTier", "credits", "access"],
 						},
 					},
 				},
@@ -858,94 +863,6 @@ export const OPENAPI_DOCUMENT = {
 						},
 					},
 					...JSON_ERRORS,
-				},
-			},
-		},
-		"/api/v1/keys": {
-			get: {
-				tags: ["keys"],
-				operationId: "listKeys",
-				summary: "Providers the caller has stored a key for",
-				description:
-					"Returns provider, the key's last four characters and dates. The key " +
-					"itself is never returned.",
-				security: [{ clerkBearer: [] }],
-				responses: {
-					"200": {
-						description: "The caller's stored keys.",
-						content: {
-							"application/json": { schema: { $ref: "#/components/schemas/KeysResponse" } },
-						},
-					},
-					...UNAUTHORIZED,
-				},
-			},
-			put: {
-				tags: ["keys"],
-				operationId: "storeKey",
-				summary: "Store the caller's own API key for a provider",
-				description:
-					"The key is checked with one inference-free call to the provider, then " +
-					"stored encrypted. A key the provider rejects is a 422. If the provider " +
-					"cannot be reached the key is stored unverified. Replaces any existing key " +
-					"for that provider.",
-				security: [{ clerkBearer: [] }],
-				requestBody: {
-					required: true,
-					content: {
-						"application/json": {
-							schema: {
-								type: "object",
-								properties: {
-									provider: { type: "string", enum: ["openai", "anthropic", "google", "deepseek"] },
-									key: { type: "string", maxLength: 512 },
-								},
-								required: ["provider", "key"],
-							},
-						},
-					},
-				},
-				responses: {
-					"200": {
-						description: "Stored.",
-						content: {
-							"application/json": { schema: { $ref: "#/components/schemas/StoredKey" } },
-						},
-					},
-					"422": {
-						description: "Unknown provider, malformed key, or a key the provider rejected.",
-						content: { "application/json": { schema: ERROR_SCHEMA } },
-					},
-					"503": {
-						description: "Key storage is not configured on this deployment.",
-						content: { "application/json": { schema: ERROR_SCHEMA } },
-					},
-					...UNAUTHORIZED,
-				},
-			},
-			delete: {
-				tags: ["keys"],
-				operationId: "deleteKey",
-				summary: "Remove the caller's stored key for a provider",
-				security: [{ clerkBearer: [] }],
-				requestBody: {
-					required: true,
-					content: {
-						"application/json": {
-							schema: {
-								type: "object",
-								properties: {
-									provider: { type: "string", enum: ["openai", "anthropic", "google", "deepseek"] },
-								},
-								required: ["provider"],
-							},
-						},
-					},
-				},
-				responses: {
-					"200": { description: "Removed." },
-					"404": { description: "No key was stored for that provider." },
-					...UNAUTHORIZED,
 				},
 			},
 		},
@@ -1253,8 +1170,9 @@ export const OPENAPI_DOCUMENT = {
 				summary: "Models the chat endpoint can run",
 				description:
 					"Static and inference-free. Each entry's `access` says what a caller " +
-					"needs: `guest` for anyone, `sign-in` for a bearer token, `key-required` " +
-					"for the caller's own provider key. Filter with `?tier=fast|smart|reasoning`.",
+					"needs: `guest` for anyone, `sign-in` for a bearer token, `upgrade` for a paid " +
+					"plan (`minTier`), `unavailable` when not offered right now. `credits` is what a " +
+					"typical message costs. Filter with `?tier=fast|smart|reasoning`.",
 				security: [],
 				parameters: [
 					{

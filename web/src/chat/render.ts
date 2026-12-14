@@ -359,7 +359,7 @@ export interface AssistantView {
 	/** Re-render from the full text so far. Batched to one paint per frame. */
 	update(raw: string): void;
 	/** Final render with chips, actions and usage. Returns what was extracted. */
-	finish(raw: string, options?: { completionTokens?: number; stopped?: boolean; stoppedNote?: string }): Extracted;
+	finish(raw: string, options?: { completionTokens?: number; credits?: number; stopped?: boolean; stoppedNote?: string }): Extracted;
 	/** Replace the reply with a designed error state. */
 	fail(message: string): void;
 }
@@ -485,6 +485,11 @@ export function createAssistantMessage(): AssistantView {
 				const usage = el("span", "message-usage");
 				usage.textContent = t("tokens", { count: options.completionTokens });
 				actions.append(usage);
+			}
+			if (typeof options.credits === "number" && options.credits > 0) {
+				const cost = el("span", "message-usage message-credits");
+				cost.textContent = t("creditsCharged", { count: options.credits });
+				actions.append(cost);
 			}
 			body.append(actions);
 			return extracted;

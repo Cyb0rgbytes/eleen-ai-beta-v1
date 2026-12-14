@@ -70,5 +70,13 @@ export interface ChatRequestBody {
 export interface ModelForbiddenBody {
 	error: string;
 	model: string;
-	reason: "sign-in" | "key-required";
+	/**
+	 * sign-in: an account is needed. upgrade: a paid plan (`minTier`).
+	 * unavailable: not offered right now. insufficient-credits (402): the
+	 * balance can't cover the message (`needed`, `balance`).
+	 */
+	reason: "sign-in" | "upgrade" | "unavailable" | "insufficient-credits";
+	minTier?: "free" | "pro" | "max";
+	needed?: number;
+	balance?: number;
 }

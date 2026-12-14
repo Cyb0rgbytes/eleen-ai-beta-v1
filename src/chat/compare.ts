@@ -27,7 +27,9 @@ import { createChunkParser } from "../ai/parse";
 import { runChat } from "../ai/providers";
 import { ModelSpec, outputCap } from "../ai/registry";
 import { SseEncoder, createEncoder } from "../ai/sse";
-import { filterModelStream } from "../ai/stream";
+import { combineObservers, filterModelStream } from "../ai/stream";
+import { trackMeter, type Meter } from "../ai/meter";
+import type { Tier } from "../lib/tiers";
 import { CompareTurnMeta, SavedTurnPlan, commitCompareTurn, createReplyCollector, finishSavedTurn, recordReply } from "./saved";
 import type { FileRef } from "../shared/files";
 
@@ -107,8 +109,10 @@ export interface CompareRun {
 	ctx: ExecutionContext;
 	userId: string;
 	specs: readonly ModelSpec[];
-	/** The caller's provider key per lane, for user-key models. */
-	userKeys: readonly (string | undefined)[];
+	/** Each lane's credit hold, already taken (src/ai/meter.ts). */
+	meters: readonly Meter[];
+	/** The caller's plan, for the gateway log. */
+	tier: Tier;
 	/** The assembled context, system prompt first. Shared, never changed. */
 	messages: ChatMessage[];
 	canary: string;
@@ -116,6 +120,8 @@ export interface CompareRun {
 	plan: SavedTurnPlan | null;
 	/** The new user turn's attachments, recorded on a saved turn (M5.2). */
 	files?: FileRef[];
+	/** Oldest turns left out to fit the context cap, for each lane's meta. */
+	trimmed?: number;
 }
 
 /**
@@ -132,10 +138,12 @@ export async function runCompare(run: CompareRun): Promise<{ body: ReadableStrea
 				messages: run.messages,
 				maxTokens: outputCap(spec, userId, run.maxTokens),
 				route: "compare",
-				userKey: run.userKeys[lane],
+				...(userId !== "guest" ? { userId, plan: run.tier } : {}),
 			}),
 		),
 	);
+	// A lane that never started is charged nothing.
+	await Promise.all(started.map((s, lane) => (s.status === "rejected" ? run.meters[lane]!.end({ text: "", status: "error" }) : undefined)));
 	const firstFailure = started.find((s): s is PromiseRejectedResult => s.status === "rejected");
 	if (firstFailure && started.every((s) => s.status === "rejected")) throw firstFailure.reason;
 
@@ -145,6 +153,7 @@ export async function runCompare(run: CompareRun): Promise<{ body: ReadableStrea
 			saved = await commitCompareTurn(env.DB, userId, plan, specs.map((spec) => spec.id), run.files);
 		} catch (error) {
 			await Promise.all(started.map((s) => (s.status === "fulfilled" ? s.value.stream.cancel().catch(() => {}) : undefined)));
+			await Promise.all(run.meters.map((m) => m.end({ text: "", status: "error" })));
 			throw error;
 		}
 	}
@@ -155,6 +164,7 @@ export async function runCompare(run: CompareRun): Promise<{ body: ReadableStrea
 		const meta = {
 			model: spec.id,
 			tier: spec.tier,
+			...(run.trimmed ? { trimmed: run.trimmed } : {}),
 			...(saved
 				? {
 						conversationId: saved.conversationId,
@@ -169,13 +179,17 @@ export async function runCompare(run: CompareRun): Promise<{ body: ReadableStrea
 
 		let stream: ReadableStream<Uint8Array>;
 		if (outcome.status === "fulfilled") {
-			stream = filterModelStream(outcome.value.stream, {
-				canary: run.canary,
-				parser: createChunkParser(spec.reasoning),
-				encoder,
-				meta,
-				observer: collector?.observer,
-			});
+			const tracker = trackMeter(run.meters[lane]!, ctx);
+			stream = tracker.watch(
+				filterModelStream(outcome.value.stream, {
+					canary: run.canary,
+					parser: createChunkParser(spec.reasoning),
+					encoder,
+					meta,
+					observer: combineObservers(collector?.observer, tracker.observer),
+					finish: tracker.finish,
+				}),
+			);
 		} else {
 			console.error("Compare lane could not start:", spec.id, outcome.reason instanceof Error ? outcome.reason.message : "unknown");
 			// Saved as error, like a reply the filter cut.
