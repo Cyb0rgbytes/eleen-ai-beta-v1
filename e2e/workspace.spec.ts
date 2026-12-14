@@ -182,6 +182,71 @@ test("Scheduled lists tasks, and an unread answer is badged in the sidebar", asy
 	await page.screenshot({ path: "test-results/workspace-scheduled.png", fullPage: true });
 });
 
+test("the Library gathers everything, and its tabs, search, sort and layout narrow it", async ({ page }) => {
+	await mockApi(page);
+	await page.goto("/library");
+	await expect(page.getByRole("heading", { level: 1, name: "Your library" })).toBeVisible();
+	const panel = page.getByRole("tabpanel");
+	const cards = panel.locator(".lib-card");
+	await expect(page.getByRole("tab", { name: "Recents" })).toHaveAttribute("aria-selected", "true");
+	await expect(cards).toHaveCount(4);
+	await expect(panel.locator(".lib-card", { hasText: "Morning brief" })).toContainText("New answer");
+	await expect(panel.locator(".lib-card img")).toHaveCount(1);
+	await page.screenshot({ path: "test-results/library-grid.png", fullPage: true });
+
+	// Arrow keys move between tabs; the tab is kept in the URL.
+	await page.getByRole("tab", { name: "Recents" }).focus();
+	await page.keyboard.press("ArrowRight");
+	await expect(page.getByRole("tab", { name: "Projects" })).toHaveAttribute("aria-selected", "true");
+	await expect(page).toHaveURL(/\/library\?tab=projects$/);
+	await expect(cards).toHaveCount(1);
+	await page.reload();
+	await expect(page.getByRole("tab", { name: "Projects" })).toHaveAttribute("aria-selected", "true");
+
+	// Ctrl+F searches the library rather than the page.
+	await page.getByRole("tab", { name: "Recents" }).click();
+	await page.keyboard.press("Control+f");
+	await expect(page.getByRole("searchbox", { name: "Search your library" })).toBeFocused();
+	await page.keyboard.type("tea");
+	await expect(cards).toHaveCount(1);
+	await expect(cards.first()).toContainText("Tea brewing guide");
+	await page.keyboard.press("Escape");
+	await expect(cards).toHaveCount(4);
+
+	// The type filter, the sort and the list layout.
+	await page.getByRole("button", { name: "Type", exact: true }).click();
+	await page.getByRole("menuitemradio", { name: "Scheduled task" }).click();
+	await expect(cards).toHaveCount(1);
+	await page.getByRole("button", { name: "Scheduled task", exact: true }).click();
+	await page.getByRole("menuitemradio", { name: "All types" }).click();
+	await page.getByRole("button", { name: "Recent activity", exact: true }).click();
+	await page.getByRole("menuitemradio", { name: "Name" }).click();
+	await expect(cards.first()).toContainText("a red fox at dawn");
+	await page.getByRole("button", { name: "List view" }).click();
+	await expect(page.getByRole("button", { name: "List view" })).toHaveAttribute("aria-pressed", "true");
+	await expect(panel.locator(".lib-row")).toHaveCount(4);
+	await page.reload();
+	await expect(panel.locator(".lib-row")).toHaveCount(4);
+	await page.screenshot({ path: "test-results/library-list.png", fullPage: true });
+
+	// Opening a project card goes to its page.
+	await panel.locator(".lib-row", { hasText: "Launch plan" }).click();
+	await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_ID}$`));
+});
+
+test("the Library's New menu opens the project form", async ({ page }) => {
+	await mockApi(page);
+	await page.goto("/library");
+	await page.getByRole("button", { name: "New", exact: true }).click();
+	await expect(page.getByRole("menuitem")).toHaveText(["Chat", "Project", "Scheduled task"]);
+	await page.getByRole("menuitem", { name: "Project" }).click();
+	await expect(page.getByRole("dialog", { name: "New project" })).toBeVisible();
+	await page.keyboard.press("Escape");
+	await page.getByRole("button", { name: "New", exact: true }).click();
+	await page.getByRole("menuitem", { name: "Scheduled task" }).click();
+	await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+});
+
 test("a guest on a workspace URL is asked to sign in", async ({ page }) => {
 	await mockApi(page, { signedIn: false });
 	await page.goto("/images");
