@@ -34,6 +34,7 @@ export const ar: Partial<Record<MessageKey, string>> = {
 	errorImage: "تعذّر إنشاء تلك الصورة.",
 	signIn: "تسجيل الدخول",
 	signInShort: "دخول",
+	sceneLoading: "جارٍ تحميل المشهد ثلاثي الأبعاد",
 	signUp: "أنشئ حسابًا مجانًا",
 	logout: "خروج",
 	signInPrompt: "سجّل الدخول للحصول على حدود أعلى وسجلّ خاص بك.",

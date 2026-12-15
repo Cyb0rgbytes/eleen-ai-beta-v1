@@ -28,24 +28,6 @@ export function createEmptyState(name: string | null): HTMLElement {
 	root.className = "empty-state";
 	root.setAttribute("aria-labelledby", "empty-greeting");
 
-	// The orb from the landing page (styles/orb.css), small, as the face of
-	// the assistant above its greeting. Decoration only.
-	const orb = document.createElement("div");
-	orb.className = "orb-stage empty-orb";
-	orb.setAttribute("aria-hidden", "true");
-	const part = (name: string, ...children: HTMLElement[]) => {
-		const node = document.createElement("div");
-		node.className = name;
-		node.append(...children);
-		return node;
-	};
-	orb.append(
-		part("orb-halo"),
-		part("ring ring-a"),
-		part("ring ring-b"),
-		part("orb", part("orb-core"), part("orb-shine")),
-	);
-
 	const heading = document.createElement("h1");
 	heading.id = "empty-greeting";
 	heading.className = "empty-greeting";
@@ -86,7 +68,7 @@ export function createEmptyState(name: string | null): HTMLElement {
 		cards.append(button);
 	});
 
-	root.append(orb, heading, cards);
+	root.append(heading, cards);
 	return root;
 }
 

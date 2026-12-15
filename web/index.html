@@ -17,9 +17,15 @@
     <meta name="description" content="EleenAI, your gateway to the realm of artificial intelligence. Chat with an AI assistant powered by CSECNIX Technologies.">
     <!-- The brand mark is fetched first; the wordmark beside it is live text, so it is a right-sized WebP fetched first (M5.5, scripts/gen-favicons.mjs). -->
     <link rel="preload" href="/favicon-192.png" as="image" fetchpriority="high">
+    <link rel="preload" href="/scene-poster.webp" as="image" fetchpriority="high">
+
+    <!-- The scene: the R2 asset host and the viewer's CDN. -->
+    <link rel="preconnect" href="https://assets.eleenai.xyz" crossorigin>
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
 
     <!-- Clerk is the one script we do not build that loads on every page. It stays
-         on clerk-js v5 (the v6 browser bundle has no sign-in UI). -->
+         on clerk-js v5 (the v6 browser bundle has no sign-in UI). The Spline viewer
+         is loaded by web/src/scene/spline.ts, and only when the live scene is shown. -->
     <script
         async
         crossorigin="anonymous"
@@ -37,13 +43,20 @@
     <svg class="sr-only" width="0" height="0" aria-hidden="true" focusable="false">
         <filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur"/><feColorMatrix in="blur" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="goo"/><feComposite in="SourceGraphic" in2="goo" operator="atop"/></filter>
     </svg>
-    <!-- The orb: drawn in CSS (web/src/styles/orb.css), never an image. -->
-    <div class="app-orb orb-stage" aria-hidden="true">
-        <div class="orb-halo"></div>
-        <div class="ring ring-a"></div>
-        <div class="ring ring-b"></div>
-        <div class="orb"><div class="orb-core"></div><div class="orb-shine"></div></div>
+    <!-- The scene: a still poster at once, the live viewer when the device can afford it.
+         Never filtered or tinted. aria-hidden: it is decoration. -->
+    <div id="spline-bg" aria-hidden="true">
+        <img id="scene-poster" src="/scene-poster.webp" alt="" width="1920" height="1080" decoding="async">
+        <spline-viewer loading="eager" url="https://assets.eleenai.xyz/r_4_x_bot.splinecode"></spline-viewer>
     </div>
+
+    <div id="spline-loader" aria-hidden="true">
+        <span class="dot"></span>
+        Loading 3D scene
+    </div>
+
+    <!-- Darkens only where the conversation sits. See web/src/styles/layers.css. -->
+    <div id="chat-scrim" aria-hidden="true"></div>
 
     <!-- Auth holds the page corners, independent of the reading column. -->
     <div class="auth-container">

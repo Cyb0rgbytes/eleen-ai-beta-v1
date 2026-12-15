@@ -10,8 +10,6 @@ describe("empty state", () => {
 		const node = createEmptyState(null);
 		expect(node.querySelector(".empty-hello")?.textContent).toBe("Hello");
 		expect(node.querySelector(".empty-ask")?.textContent).toBe("How can I help you today?");
-		// The orb above the greeting is decoration only.
-		expect(node.querySelector(".empty-orb")?.getAttribute("aria-hidden")).toBe("true");
 		const cards = node.querySelectorAll<HTMLButtonElement>(".prompt-card");
 		expect(cards).toHaveLength(4);
 		for (const card of cards) {

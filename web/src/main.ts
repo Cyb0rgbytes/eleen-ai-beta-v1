@@ -2,7 +2,8 @@
  * Entry point. Boot order matters:
  *
  *   1. Scene first. A 3D backdrop has nothing to do with auth, and it used
- *      to be stranded whenever Clerk failed.
+ *      to be stranded whenever Clerk failed. Every feature starts inside
+ *      safely(), so one that throws cannot stop the composer.
  *   2. Chat, composer, voice, WebMCP: all usable as a guest.
  *   3. Auth last and best-effort. The composer is enabled after it on every
  *      path, success, absence or failure; that is the one guarantee the page
@@ -27,7 +28,8 @@ import { t } from "./i18n";
 import { openPlans } from "./account/open-plans";
 import { initPrivacy } from "./privacy/init";
 import { initPrefs } from "./prefs/controls";
-import { initServiceWorker } from "./pwa/register";
+import { initServiceWorker, reloadFresh } from "./pwa/register";
+import { initScene } from "./scene/spline";
 import { initSidebar } from "./sidebar";
 import { revealIn } from "./ui/motion";
 import { celebrate } from "./ui/effects";
@@ -42,6 +44,27 @@ declare global {
 	interface Window {
 		/** The page's chat API, used by WebMCP and kept stable for agents. */
 		chat?: ChatApi;
+	}
+}
+
+// The module ran: prefs.js's boot watchdog stands down (web/public/prefs.js).
+document.documentElement.dataset.booted = "";
+// A lazy chunk from a build that has since been replaced: reload once, fresh.
+window.addEventListener("vite:preloadError", (event) => {
+	event.preventDefault();
+	reloadFresh();
+});
+
+/**
+ * One feature failing to start must not take the rest of the page with it:
+ * above all, the composer must always get its icons and its Send.
+ */
+function safely<T>(name: string, start: () => T): T | undefined {
+	try {
+		return start();
+	} catch (error) {
+		console.error(`${name} failed to start:`, error);
+		return undefined;
 	}
 }
 
@@ -96,11 +119,15 @@ function onAuthChange(state: AuthState, previous: AuthState): void {
 	}
 }
 
-/** prefs.js has applied ?lang= from the main domain's toggle; drop it from the URL. */
-function dropLangParam(): void {
+/**
+ * prefs.js has applied ?lang= from the main domain's toggle, and ?fresh= is
+ * a stale-build reload (pwa/register.ts reloadFresh): drop both from the URL.
+ */
+function dropBootParams(): void {
 	const url = new URL(window.location.href);
-	if (!url.searchParams.has("lang")) return;
+	if (!url.searchParams.has("lang") && !url.searchParams.has("fresh")) return;
 	url.searchParams.delete("lang");
+	url.searchParams.delete("fresh");
 	history.replaceState(history.state, "", `${url.pathname}${url.search}${url.hash}`);
 }
 
@@ -126,17 +153,18 @@ function cookieNotice(): void {
 }
 
 async function boot(): Promise<void> {
-	dropLangParam();
-	initPrefs({ hasConversation: () => (window.chat?.history().length ?? 0) > 1 });
-	cookieNotice();
-	initServiceWorker();
+	safely("URL cleanup", dropBootParams);
+	safely("Scene", initScene);
+	safely("Preferences", () => initPrefs({ hasConversation: () => (window.chat?.history().length ?? 0) > 1 }));
+	safely("Cookie notice", cookieNotice);
+	safely("Service worker", initServiceWorker);
 
 	const messages = document.getElementById("chat-messages");
 	if (!messages) throw new Error("#chat-messages is missing");
 	watchReader(messages);
 
 	let composer: Composer | null = null;
-	const jump = initJumpPill(messages, messages.parentElement ?? document.body);
+	const jump = safely("Jump pill", () => initJumpPill(messages, messages.parentElement ?? document.body));
 	const emptyState = () => {
 		const state = authState();
 		return createEmptyState(state.status === "signed-in" ? state.name : null);
@@ -145,7 +173,7 @@ async function boot(): Promise<void> {
 		messages,
 		onBusyChange: (busy) => {
 			composer?.setBusy(busy);
-			jump.setBusy(busy);
+			jump?.setBusy(busy);
 		},
 		onSendFailed: () => composer?.shake(),
 		emptyState,
@@ -156,41 +184,54 @@ async function boot(): Promise<void> {
 	composer = initComposer(chat);
 	const pickerRoot = document.getElementById("model-picker");
 	if (pickerRoot) {
-		picker = initPicker(pickerRoot, {
-			onModelChange: (model, label) => chat.setModel(model, label),
-			onModeChange: (mode) => chat.setMode(mode),
-			openSignIn: () => void openSignIn(),
-			openPlans: () => void openPlans(),
-		});
+		picker =
+			safely("Model picker", () =>
+				initPicker(pickerRoot, {
+					onModelChange: (model, label) => chat.setModel(model, label),
+					onModeChange: (mode) => chat.setMode(mode),
+					openSignIn: () => void openSignIn(),
+					openPlans: () => void openPlans(),
+				}),
+			) ?? null;
 	}
 	const compareButton = document.getElementById("compare-btn");
 	if (compareButton instanceof HTMLButtonElement) {
-		compareToggle = initCompareToggle(compareButton, {
-			chat,
-			choices: () => picker?.choices() ?? [],
-			openSignIn: () => void openSignIn(),
-		});
+		compareToggle =
+			safely("Compare", () =>
+				initCompareToggle(compareButton, {
+					chat,
+					choices: () => picker?.choices() ?? [],
+					openSignIn: () => void openSignIn(),
+				}),
+			) ?? null;
 	}
-	const privacy = initPrivacy({ closePicker: () => picker?.close({ restoreFocus: false }), focusPicker: () => picker?.focusTrigger() });
-	initVoice(chat);
-	initVoiceOutToggle(chat.speaker);
+	const privacy = safely("Privacy", () =>
+		initPrivacy({ closePicker: () => picker?.close({ restoreFocus: false }), focusPicker: () => picker?.focusTrigger() }),
+	);
+	safely("Voice input", () => initVoice(chat));
+	safely("Spoken replies", () => initVoiceOutToggle(chat.speaker));
 	window.chat = chat;
-	initExportControl(chat);
-	registerWebMcp(chat);
+	safely("Export", () => initExportControl(chat));
+	safely("WebMCP", () => registerWebMcp(chat));
 	// After the chat and privacy: the sidebar drives one and opens the other.
-	initSidebar({
-		chat,
-		openPrivacy: () => void privacy.openPanel(),
-		account: {
-			openSettings: () => void privacy.openPanel(),
-		},
-	});
+	safely("Sidebar", () =>
+		initSidebar({
+			chat,
+			openPrivacy: () => void privacy?.openPanel(),
+			account: {
+				openSettings: () => void privacy?.openPanel(),
+			},
+		}),
+	);
 	// Library, Images, Scheduled and Projects (workspace, 2026-12).
-	workspace = initWorkspace({
-		chat,
-		isSignedIn: () => authState().status === "signed-in",
-		openSignIn: () => void openSignIn(),
-	});
+	workspace =
+		safely("Workspace", () =>
+			initWorkspace({
+				chat,
+				isSignedIn: () => authState().status === "signed-in",
+				openSignIn: () => void openSignIn(),
+			}),
+		) ?? null;
 
 	const header = document.querySelector(".gateway-container > header");
 	if (header) revealIn(header);
