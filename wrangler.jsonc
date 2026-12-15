@@ -149,7 +149,11 @@
 		// switched on and funded: OpenAI, Anthropic and Google models then run
 		// on the owner's Cloudflare credits. Unset, they are listed as
 		// unavailable and refused before any call (src/ai/registry.ts).
-		"UNIFIED_BILLING": "on",
+		// Off while the gateway has no Unified Billing credits (2026-12-15):
+		// paid models are hidden rather than offered and refused. Cloudflare's
+		// own models never use these credits (src/ai/gateway.ts). Turn it back
+		// on once credits are added.
+		"UNIFIED_BILLING": "off",
 		// "enforce" (the default) or "report": the way back to a Report-Only
 		// CSP if enforcement ever breaks the page (src/lib/security-headers.ts).
 		"CSP_MODE": "enforce",

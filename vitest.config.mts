@@ -45,6 +45,10 @@ export default defineConfig({
 						miniflare: {
 							bindings: {
 								TEST_MIGRATIONS: await readD1Migrations(fileURLToPath(new URL("./migrations", import.meta.url))),
+								// The plan-gating tests cover third-party models, which
+								// are listed only with Unified Billing on, whatever
+								// production's wrangler.jsonc says today.
+								UNIFIED_BILLING: "on",
 							},
 						},
 					})),
