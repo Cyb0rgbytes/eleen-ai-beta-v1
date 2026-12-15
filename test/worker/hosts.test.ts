@@ -44,6 +44,13 @@ describe("host split on", () => {
 		expect(response.headers.get("location")).toBe(`${APEX}/privacy`);
 	});
 
+	it.each(["terms", "cookies"])("sends /%s on the app host to the main domain, and serves it there", async (page) => {
+		const response = await fetchAs(`${APP}/${page}`);
+		expect(response.status).toBe(308);
+		expect(response.headers.get("location")).toBe(`${APEX}/${page}`);
+		expect((await fetchAs(`${APEX}/${page}`)).status).not.toBe(308);
+	});
+
 	it.each([APEX, APP])("never redirects POST /mcp or the API on %s", async (origin) => {
 		const mcp = await fetchAs(`${origin}/mcp`, {
 			method: "POST",

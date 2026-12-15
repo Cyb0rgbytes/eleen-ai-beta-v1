@@ -25,9 +25,9 @@
              src/shared/history.ts): a change that needs fresh consent bumps it. -->
         <section id="en" lang="en" dir="ltr">
             <h1>Privacy policy</h1>
-            <p class="updated">Policy version 1, October 2026</p>
+            <p class="updated">Policy version 1, October 2026. Updated December 2026.</p>
 
-            <p>EleenAI is a chat assistant. This page says, in plain words, what it keeps about you, where, who can see it, and how to delete it. You choose the two things that matter most when you first sign in, and you can change them at any time under <strong>Memory and privacy</strong> in the model menu.</p>
+            <p>EleenAI is a chat assistant provided by SecurityExile Technologies. This page says, in plain words, what it keeps about you, where, who can see it, and how to delete it. You choose the two things that matter most when you first sign in, and you can change them at any time under <strong>Memory and privacy</strong> in the model menu.</p>
 
             <h2>If you chat as a guest</h2>
             <p>Your conversation stays in your browser tab. It is not saved on our side, and it is gone when you close or reload the page. To keep you and everyone else within fair limits, we count your requests per hour against a hashed form of your network address, never the address itself.</p>
@@ -39,7 +39,7 @@
                 <li><strong>Your choices</strong> about the two settings above, and which version of this policy you made them under.</li>
                 <li><strong>Files you attach</strong> to a message (documents and images), with the text read from them, stored privately in Cloudflare R2 under your account and never shown to anyone else. They are deleted when you remove them before sending, when you delete all your conversations, or on request.</li>
                 <li><strong>Usage counters</strong>: how many requests you have made in the current hour, so the rate limits work.</li>
-                <li><strong>Provider API keys</strong> you add for premium models, encrypted. We never show a key again, only its last four characters.</li>
+                <li><strong>Your plan and credits</strong>: which plan you are on, and a record of the credits each message used, so your balance is right.</li>
                 <li><strong>Your account id</strong> from our sign-in provider, Clerk, which handles your sign-in, email address and password. We do not see your password.</li>
                 <li><strong>EleenAI Studio</strong>, if you use it: your prompts, the videos made from them, and your credit history. Prompts are checked by an AI model on Cloudflare Workers AI, then sent to our video provider, fal. A prompt that is refused is kept with the reason for 90 days, so it can be reviewed, then deleted automatically.</li>
             </ul>
@@ -48,10 +48,10 @@
             <p>In a Cloudflare D1 database, run by Cloudflare on our behalf. The app itself runs on Cloudflare Workers.</p>
 
             <h2>Who can see it</h2>
-            <p>Only you, through the app. Every request is checked against your account, so no other user can read your conversations, facts or keys. Beyond that, the people who run EleenAI operate the infrastructure it is stored on, and Cloudflare hosts it. We do not sell your data or use it for advertising.</p>
+            <p>Only you, through the app. Every request is checked against your account, so no other user can read your conversations or facts. Beyond that, the people who run EleenAI operate the infrastructure it is stored on, and Cloudflare hosts it. We do not sell your data or use it for advertising.</p>
 
             <h2>Who your messages are sent to</h2>
-            <p>To answer you, your messages go to the model you picked. The standard models run on Cloudflare Workers AI. A premium model you run on your own key goes to that provider (OpenAI, Anthropic, Google or DeepSeek) under their terms.</p>
+            <p>To answer you, your messages go to the model you picked. The free models run on Cloudflare Workers AI. Paid models are reached through Cloudflare AI Gateway, which sends your messages to that model's provider (OpenAI, Anthropic, Google or DeepSeek) to be answered.</p>
 
             <h2>Voice</h2>
             <ul>
@@ -60,17 +60,20 @@
             </ul>
 
             <h2>How to delete it</h2>
-            <p>Sign in, open the model menu next to the message box, and choose <strong>Memory and privacy</strong>. There you can forget one fact, forget everything, turn either setting off, or delete all your saved conversations. Deleting everything there is permanent at once. A single chat deleted from the sidebar goes to <strong>Recently deleted</strong>, where you can restore it or delete it for good; after 30 days it is removed permanently on its own. To remove a provider key, use <strong>Manage API keys</strong> in the same menu.</p>
+            <p>Sign in, open the model menu next to the message box, and choose <strong>Memory and privacy</strong>. There you can forget one fact, forget everything, turn either setting off, or delete all your saved conversations. Deleting everything there is permanent at once. A single chat deleted from the sidebar goes to <strong>Recently deleted</strong>, where you can restore it or delete it for good; after 30 days it is removed permanently on its own.</p>
 
             <h2>Changes</h2>
             <p>If this policy changes in a way that affects your choices, we will ask you again when you next sign in.</p>
+
+            <h2>Related</h2>
+            <p>Read the <a href="/terms">terms of use</a> and the <a href="/cookies">cookie policy</a>.</p>
         </section>
 
         <section id="ar" lang="ar" dir="rtl">
             <h1>سياسة الخصوصية</h1>
-            <p class="updated">الإصدار 1 من السياسة، أكتوبر 2026</p>
+            <p class="updated">الإصدار 1 من السياسة، أكتوبر 2026. حُدّثت في ديسمبر 2026.</p>
 
-            <p>EleenAI مساعد محادثة. توضّح هذه الصفحة بكلمات بسيطة ما يحتفظ به عنك، وأين، ومن يمكنه رؤيته، وكيف تحذفه. تختار أهم أمرين عند تسجيل دخولك أول مرة، ويمكنك تغييرهما في أي وقت من <strong>الذاكرة والخصوصية</strong> في قائمة النماذج.</p>
+            <p>EleenAI مساعد محادثة تقدّمه SecurityExile Technologies. توضّح هذه الصفحة بكلمات بسيطة ما يحتفظ به عنك، وأين، ومن يمكنه رؤيته، وكيف تحذفه. تختار أهم أمرين عند تسجيل دخولك أول مرة، ويمكنك تغييرهما في أي وقت من <strong>الذاكرة والخصوصية</strong> في قائمة النماذج.</p>
 
             <h2>إذا كنت تحادث كزائر</h2>
             <p>تبقى محادثتك في علامة التبويب في متصفحك. لا تُحفظ لدينا، وتختفي عند إغلاق الصفحة أو إعادة تحميلها. ولإبقائك والجميع ضمن حدود عادلة، نعدّ طلباتك في الساعة مقابل صيغة مُجزّأة (hash) من عنوان شبكتك، لا العنوان نفسه.</p>
@@ -82,7 +85,7 @@
                 <li><strong>اختياراتك</strong> في الإعدادين أعلاه، وإصدار هذه السياسة الذي اخترتها بموجبه.</li>
                 <li><strong>الملفات التي ترفقها</strong> برسائلك (المستندات والصور)، مع النص المقروء منها، وتُحفظ بشكل خاص في Cloudflare R2 ضمن حسابك ولا تُعرض لأي شخص آخر. وتُحذف عند إزالتها قبل الإرسال، أو عند حذف جميع محادثاتك، أو عند الطلب.</li>
                 <li><strong>عدّادات الاستخدام</strong>: عدد طلباتك في الساعة الحالية، لتعمل حدود الاستخدام.</li>
-                <li><strong>مفاتيح API</strong> التي تضيفها للنماذج المميزة، مشفّرة. لا نعرض المفتاح مرة أخرى، باستثناء آخر أربعة أحرف منه.</li>
+                <li><strong>خطتك ورصيدك</strong>: الخطة التي تشترك فيها، وسجل بالرصيد الذي استهلكته كل رسالة، ليبقى رصيدك صحيحًا.</li>
                 <li><strong>معرّف حسابك</strong> لدى مزوّد تسجيل الدخول Clerk، الذي يتولى تسجيل دخولك وبريدك الإلكتروني وكلمة مرورك. لا نرى كلمة مرورك.</li>
                 <li><strong>استوديو EleenAI</strong>، إذا استخدمته: طلباتك، ومقاطع الفيديو الناتجة عنها، وسجل رصيدك. يفحص نموذج ذكاء اصطناعي على Cloudflare Workers AI طلباتك، ثم تُرسل إلى مزوّد الفيديو fal. يُحفظ الطلب المرفوض مع سبب الرفض لمدة 90 يومًا لمراجعته، ثم يُحذف تلقائيًا.</li>
             </ul>
@@ -91,10 +94,10 @@
             <p>في قاعدة بيانات Cloudflare D1 تديرها Cloudflare نيابةً عنا. ويعمل التطبيق نفسه على Cloudflare Workers.</p>
 
             <h2>من يمكنه رؤيتها</h2>
-            <p>أنت وحدك، من خلال التطبيق. يُتحقق من كل طلب مقابل حسابك، فلا يستطيع أي مستخدم آخر قراءة محادثاتك أو معلوماتك أو مفاتيحك. وفيما عدا ذلك، يدير القائمون على EleenAI البنية التي تُخزَّن عليها، وتستضيفها Cloudflare. لا نبيع بياناتك ولا نستخدمها للإعلانات.</p>
+            <p>أنت وحدك، من خلال التطبيق. يُتحقق من كل طلب مقابل حسابك، فلا يستطيع أي مستخدم آخر قراءة محادثاتك أو معلوماتك. وفيما عدا ذلك، يدير القائمون على EleenAI البنية التي تُخزَّن عليها، وتستضيفها Cloudflare. لا نبيع بياناتك ولا نستخدمها للإعلانات.</p>
 
             <h2>إلى من تُرسل رسائلك</h2>
-            <p>للرد عليك، تُرسل رسائلك إلى النموذج الذي اخترته. تعمل النماذج القياسية على Cloudflare Workers AI. أما النموذج المميز الذي تشغّله بمفتاحك فتذهب رسائله إلى مزوّده (OpenAI أو Anthropic أو Google أو DeepSeek) وفق شروطه.</p>
+            <p>للرد عليك، تُرسل رسائلك إلى النموذج الذي اخترته. تعمل النماذج المجانية على Cloudflare Workers AI. أما النماذج المدفوعة فتصل إليها عبر Cloudflare AI Gateway، التي ترسل رسائلك إلى مزوّد ذلك النموذج (OpenAI أو Anthropic أو Google أو DeepSeek) ليجيب عنها.</p>
 
             <h2>الصوت</h2>
             <ul>
@@ -103,14 +106,17 @@
             </ul>
 
             <h2>كيف تحذفها</h2>
-            <p>سجّل الدخول، وافتح قائمة النماذج بجانب مربع الرسالة، واختر <strong>الذاكرة والخصوصية</strong>. هناك يمكنك نسيان معلومة واحدة، أو نسيان كل شيء، أو إيقاف أي من الإعدادين، أو حذف كل محادثاتك المحفوظة. حذف الكل من هناك نهائي فورًا. أما المحادثة التي تحذفها من الشريط الجانبي فتنتقل إلى <strong>المحذوفة مؤخرًا</strong>، حيث يمكنك استعادتها أو حذفها نهائيًا، وبعد 30 يومًا تُزال نهائيًا تلقائيًا. ولإزالة مفتاح مزوّد، استخدم <strong>إدارة مفاتيح API</strong> في القائمة نفسها.</p>
+            <p>سجّل الدخول، وافتح قائمة النماذج بجانب مربع الرسالة، واختر <strong>الذاكرة والخصوصية</strong>. هناك يمكنك نسيان معلومة واحدة، أو نسيان كل شيء، أو إيقاف أي من الإعدادين، أو حذف كل محادثاتك المحفوظة. حذف الكل من هناك نهائي فورًا. أما المحادثة التي تحذفها من الشريط الجانبي فتنتقل إلى <strong>المحذوفة مؤخرًا</strong>، حيث يمكنك استعادتها أو حذفها نهائيًا، وبعد 30 يومًا تُزال نهائيًا تلقائيًا.</p>
 
             <h2>التغييرات</h2>
             <p>إذا تغيّرت هذه السياسة بما يمس اختياراتك، فسنسألك مجددًا عند تسجيل دخولك التالي.</p>
+
+            <h2>صفحات ذات صلة</h2>
+            <p>اقرأ <a href="/terms">شروط الاستخدام</a> و<a href="/cookies">سياسة ملفات تعريف الارتباط</a>.</p>
         </section>
 
         <footer>
-            <p>EleenAI &copy; 2026 &middot; Powered by CSECNIX Technologies &middot; <a href="/">Back to the chat</a></p>
+            <p>EleenAI &copy; 2026, by CSECNIX Technologies. <a href="https://app.eleenai.xyz/">Back to the chat</a></p>
         </footer>
     </main>
 </body>

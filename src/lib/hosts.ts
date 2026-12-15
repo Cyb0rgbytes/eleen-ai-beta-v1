@@ -1,7 +1,7 @@
 /**
  * Host split (docs/DOMAINS.md). One Worker serves both production hosts:
  *
- *   eleenai.xyz       the landing page and the privacy policy
+ *   eleenai.xyz       the landing page and the policies (privacy, terms, cookies)
  *   app.eleenai.xyz   the chat and Studio
  *
  * The API, MCP, the agent documents and every /.well-known/ file are served
@@ -51,7 +51,7 @@ const BOTH = [
 ];
 
 /** The main domain's own pages, besides "/". */
-const APEX_PAGES = [/^\/privacy(\.html)?$/, /^\/landing(\.html)?$/];
+const APEX_PAGES = [/^\/(privacy|terms|cookies)(\.html)?$/, /^\/landing(\.html)?$/];
 
 /** The app's PWA files: on the main domain too, so an old install can update itself. */
 const PWA = [/^\/(sw\.js|manifest\.webmanifest|offline(\.html)?)$/];
@@ -81,7 +81,7 @@ export function hostRoute(url: URL, method: string, enabled: boolean): HostRoute
 	}
 
 	if (host === APP_HOST) {
-		// The landing page and the policy belong to the main domain.
+		// The landing page and the policies belong to the main domain.
 		if (APEX_PAGES.some((re) => re.test(path))) return { redirect: `${APEX_ORIGIN}${path.startsWith("/landing") ? "/" : path.replace(/\.html$/, "")}${url.search}` };
 		return null;
 	}

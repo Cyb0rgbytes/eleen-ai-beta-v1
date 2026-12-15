@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>EleenAI: chat, images and web search in one assistant</title>
+    <title data-i18n="title">EleenAI: chat, images and web search in one assistant</title>
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
     <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -15,6 +15,8 @@
     <!-- The page is complete without script: the orb, the demo's text and the
          model band are all in the markup and CSS. web/src/landing.ts only adds
          the cursor tilt, the typing and the scroll reveal. -->
+    <!-- Language before first paint (the toggle's stored choice), as in the app. -->
+    <script src="/prefs.js"></script>
     <link rel="stylesheet" href="/src/styles/landing.css">
     <script type="module" src="/src/landing.ts"></script>
 </head>
@@ -22,7 +24,11 @@
     <header class="hero">
         <nav class="bar" aria-label="EleenAI">
             <a class="brand" href="/"><img src="/logo.webp" alt="EleenAI" width="160" height="40"></a>
-            <a class="bar-link" href="https://app.eleenai.xyz/">Open the chat</a>
+            <div class="bar-end">
+                <!-- Shown once landing.ts runs: it swaps every [data-i18n] text. -->
+                <button type="button" class="lang-toggle" lang="ar">العربية</button>
+                <a class="bar-link" href="https://app.eleenai.xyz/" data-i18n="openChat">Open the chat</a>
+            </div>
         </nav>
 
         <div class="hero-grid">
@@ -36,10 +42,10 @@
                     <span class="w" style="--i:5" aria-hidden="true">and</span>
                     <span class="w" style="--i:6" aria-hidden="true">draws</span>
                 </h1>
-                <p class="lead">Ask in English or Arabic, attach a photo or a document, and get answers that show their sources. Start as a guest; sign in when you want to keep your chats.</p>
+                <p class="lead" data-i18n="lead">Ask in English or Arabic, attach a photo or a document, and get answers that show their sources. Start as a guest; sign in when you want to keep your chats.</p>
                 <p class="actions">
-                    <a class="cta" href="https://app.eleenai.xyz/">Start chatting</a>
-                    <a class="quiet-link" href="#demo">See it answer</a>
+                    <a class="cta" href="https://app.eleenai.xyz/" data-i18n="start">Start chatting</a>
+                    <a class="quiet-link" href="#demo" data-i18n="seeIt">See it answer</a>
                 </p>
             </div>
 
@@ -62,7 +68,7 @@
     <main>
         <!-- Real model names from the catalog (src/ai/models.config.ts). -->
         <section class="models" aria-labelledby="models-title">
-            <h2 id="models-title" class="models-title">Thirteen models, one place to use them</h2>
+            <h2 id="models-title" class="models-title" data-i18n="modelsTitle">Thirteen models, one place to use them</h2>
             <div class="band">
                 <ul class="band-track">
                     <li>Gemma 4</li><li>Claude Sonnet 5.5</li><li>GPT-5.5</li><li>Gemini 4 Carbon</li>
@@ -80,18 +86,18 @@
 
         <section id="demo" class="demo" aria-labelledby="demo-title">
             <div class="demo-copy">
-                <h2 id="demo-title">What a conversation looks like</h2>
-                <p>One chat does the lot. Pick a question to watch it answer.</p>
-                <div class="demo-tabs" role="tablist" aria-label="Examples">
-                    <button type="button" role="tab" class="demo-tab" data-demo="0" aria-selected="true">Explain</button>
-                    <button type="button" role="tab" class="demo-tab" data-demo="1" aria-selected="false">Search</button>
-                    <button type="button" role="tab" class="demo-tab" data-demo="2" aria-selected="false">Arabic</button>
-                    <button type="button" role="tab" class="demo-tab" data-demo="3" aria-selected="false">Draw</button>
+                <h2 id="demo-title" data-i18n="demoTitle">What a conversation looks like</h2>
+                <p data-i18n="demoText">One chat does the lot. Pick a question to watch it answer.</p>
+                <div class="demo-tabs" role="tablist" aria-label="Examples" data-i18n-label="examplesLabel">
+                    <button type="button" role="tab" class="demo-tab" data-demo="0" aria-selected="true" data-i18n="tabExplain">Explain</button>
+                    <button type="button" role="tab" class="demo-tab" data-demo="1" aria-selected="false" data-i18n="tabSearch">Search</button>
+                    <button type="button" role="tab" class="demo-tab" data-demo="2" aria-selected="false" data-i18n="tabLang">Arabic</button>
+                    <button type="button" role="tab" class="demo-tab" data-demo="3" aria-selected="false" data-i18n="tabDraw">Draw</button>
                 </div>
             </div>
 
             <!-- Without script this first exchange shows in full. -->
-            <figure class="chat" role="tabpanel" aria-label="Example conversation">
+            <figure class="chat" role="tabpanel" aria-label="Example conversation" data-i18n-label="chatLabel">
                 <div class="chat-head" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
                 <p class="bubble you" data-q>Why does bread go stale faster in the fridge?</p>
                 <div class="bubble eleen" data-a>
@@ -101,45 +107,50 @@
         </section>
 
         <section class="abilities" aria-labelledby="can-do">
-            <h2 id="can-do">What it does</h2>
+            <h2 id="can-do" data-i18n="abilitiesTitle">What it does</h2>
             <ul class="ability-list">
                 <li class="ability" data-reveal>
-                    <h3>Chats as it thinks</h3>
-                    <p>Answers appear as they are written. Choose a balanced, creative or logical style, or watch a reasoning model think first.</p>
+                    <h3 data-i18n="ab1h">Chats as it thinks</h3>
+                    <p data-i18n="ab1p">Answers appear as they are written. Choose a balanced, creative or logical style, or watch a reasoning model think first.</p>
                 </li>
                 <li class="ability" data-reveal>
-                    <h3>Reads your files</h3>
-                    <p>Attach a photo or a document and ask about it.</p>
+                    <h3 data-i18n="ab2h">Reads your files</h3>
+                    <p data-i18n="ab2p">Attach a photo or a document and ask about it.</p>
                 </li>
                 <li class="ability" data-reveal>
-                    <h3>Searches with sources</h3>
-                    <p>Looks things up live and lists the pages it used, so you can check them.</p>
+                    <h3 data-i18n="ab3h">Searches with sources</h3>
+                    <p data-i18n="ab3p">Looks things up live and lists the pages it used, so you can check them.</p>
                 </li>
                 <li class="ability" data-reveal>
-                    <h3>Draws what you describe</h3>
-                    <p>Describe a picture in words and EleenAI makes it.</p>
+                    <h3 data-i18n="ab4h">Draws what you describe</h3>
+                    <p data-i18n="ab4p">Describe a picture in words and EleenAI makes it.</p>
                 </li>
                 <li class="ability" data-reveal>
-                    <h3>Speaks both your languages</h3>
-                    <p>Use it in English or Arabic, and the whole page turns right to left when you switch.</p>
+                    <h3 data-i18n="ab5h">Speaks both your languages</h3>
+                    <p data-i18n="ab5p">Use it in English or Arabic, and the whole page turns right to left when you switch.</p>
                 </li>
             </ul>
         </section>
 
         <section class="devs" aria-labelledby="devs">
-            <h2 id="devs">For developers and agents</h2>
-            <p>The same assistant answers over an HTTP API and an MCP server at <code>https://eleenai.xyz/mcp</code>. Guest calls need no key. <a href="/docs">Read the API docs</a> or the <a href="/auth.md">sign-in guide for agents</a>.</p>
+            <h2 id="devs" data-i18n="devsTitle">For developers and agents</h2>
+            <p><span data-i18n="devs1">The same assistant answers over an HTTP API and an MCP server at</span> <code dir="ltr">https://eleenai.xyz/mcp</code><span data-i18n="devs2">. Guest calls need no key.</span> <a href="/docs" data-i18n="devsDocs">Read the API docs</a> <span data-i18n="devsOr">or the</span> <a href="/auth.md" data-i18n="devsAuth">sign-in guide for agents</a>.</p>
         </section>
 
         <section class="closer" aria-labelledby="closer">
-            <h2 id="closer">Ask your first question</h2>
-            <p class="actions"><a class="cta" href="https://app.eleenai.xyz/">Start chatting</a></p>
+            <h2 id="closer" data-i18n="closerTitle">Ask your first question</h2>
+            <p class="actions"><a class="cta" href="https://app.eleenai.xyz/" data-i18n="start">Start chatting</a></p>
         </section>
     </main>
 
     <footer class="foot">
-        <p>EleenAI &copy; 2026, by CSECNIX Technologies</p>
-        <p><a href="/privacy">Privacy policy</a></p>
+        <p data-i18n="footOwner">EleenAI &copy; 2026, by CSECNIX Technologies</p>
+        <p class="foot-links">
+            <a href="/privacy" data-i18n="footPrivacy">Privacy policy</a>
+            <a href="/terms" data-i18n="footTerms">Terms of use</a>
+            <a href="/cookies" data-i18n="footCookies">Cookie policy</a>
+            <button type="button" class="link-button" data-cookie-settings data-i18n="footCookieSettings">Cookie settings</button>
+        </p>
     </footer>
 </body>
 </html>

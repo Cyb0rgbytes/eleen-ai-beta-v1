@@ -26,13 +26,17 @@
 		// Accept: text/markdown negotiation. env.ASSETS.fetch() bypasses this
 		// setting, so delegating back to it (see src/index.ts) does not loop.
 		// These paths match a static asset; every other route already falls
-		// through to the Worker on its own. The privacy page is listed so it
-		// gets the security headers (CSP, frame-ancestors, HSTS) like "/" does.
+		// through to the Worker on its own. The policy pages are listed so they
+		// get the security headers (CSP, frame-ancestors, HSTS) like "/" does.
 		"run_worker_first": [
 			"/",
 			"/index.html",
 			"/privacy",
 			"/privacy.html",
+			"/terms",
+			"/terms.html",
+			"/cookies",
+			"/cookies.html",
 			"/studio",
 			"/studio.html",
 			// The main domain's landing page (src/lib/hosts.ts): through the

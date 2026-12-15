@@ -1,6 +1,6 @@
 /**
- * M5.5 in a real browser: the web app manifest, the service worker, the
- * offline fallback, and the scene after the viewer deferral.
+ * M5.5 in a real browser: the web app manifest, the service worker
+ * and the offline fallback.
  *
  * The worker registers only on production-like origins; on 127.0.0.1 the
  * page is told to register it anyway through localStorage "eleen.sw".
@@ -122,19 +122,4 @@ test("offline, a navigation shows the offline page, and online again the app com
 	await page.getByRole("link", { name: /Try again/ }).click();
 	await expect(page.locator("#user-input")).toBeEnabled();
 	await expect(page.locator(".logo-image")).toBeVisible();
-});
-
-test("the scene still loads, after the page is idle", async ({ page }) => {
-	const requested: { url: string; at: number }[] = [];
-	page.on("request", (r) => {
-		if (r.url().includes("@splinetool/viewer")) requested.push({ url: r.url(), at: Date.now() });
-	});
-	await page.goto("/");
-	const loadedAt = await page.evaluate(() => performance.timing.loadEventEnd);
-	await expect(page.locator("#spline-bg")).toHaveAttribute("data-mode", "live");
-	await expect.poll(() => requested.length).toBe(1);
-	// Not before the load event: the viewer never competes with first paint.
-	expect(loadedAt).toBeGreaterThan(0);
-	expect(requested[0]?.at ?? 0).toBeGreaterThanOrEqual(loadedAt);
-	await expect(page.locator("#scene-poster")).toBeVisible();
 });

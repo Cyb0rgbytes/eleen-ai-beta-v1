@@ -29,22 +29,26 @@ export interface PrefsOptions {
 
 /** Text that index.html carries in English, in the current language. */
 function translateStaticText(): void {
-	const footer = document.querySelector(".gateway-container > footer > p");
+	// The footer's parts one by one: setting textContent on the paragraph
+	// would delete its links.
+	const footer = document.querySelector(".gateway-container > footer");
 	if (footer) {
-		// Translate the words but keep the link to the privacy page; setting
-		// textContent on the whole paragraph would delete it.
-		const link = footer.querySelector("a");
-		if (link) link.textContent = t("footerPrivacy");
-		footer.replaceChildren(t("footer"), ...(link ? [" · ", link] : []));
+		const owner = footer.querySelector(".footer-owner");
+		if (owner) owner.textContent = t("footer");
+		const links: [string, MessageKey][] = [
+			["/privacy", "footerPrivacy"],
+			["/terms", "footerTerms"],
+			["/cookies", "footerCookies"],
+		];
+		for (const [path, key] of links) {
+			const link = footer.querySelector(`a[href$="${path}"]`);
+			if (link) link.textContent = t(key);
+		}
+		const settings = footer.querySelector("[data-cookie-settings]");
+		if (settings) settings.textContent = t("cookieSettings");
 	}
 	const logo = document.querySelector<HTMLImageElement>(".logo-image");
 	if (logo) logo.alt = t("logoAlt");
-	const loader = document.getElementById("spline-loader");
-	if (loader) {
-		// Keep the pulsing dot; replace only the words after it.
-		for (const node of [...loader.childNodes]) if (node.nodeType === Node.TEXT_NODE) node.remove();
-		loader.append(t("sceneLoading"));
-	}
 }
 
 function themeToggle(): HTMLButtonElement {
