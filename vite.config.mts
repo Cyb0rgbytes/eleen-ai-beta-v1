@@ -60,12 +60,14 @@ export default defineConfig({
 		// every asset being a hashed file keeps the CSP simple.
 		assetsInlineLimit: 0,
 		rollupOptions: {
-			// The app, the privacy policy (M4.6) and the landing page, the last
-			// two a stylesheet and text only, with no script.
+			// The app, the three policies, Studio and the landing page.
 			input: {
 				// Named "index" so the app's chunks keep their index-* names.
 				index: fileURLToPath(new URL("./web/index.html", import.meta.url)),
 				privacy: fileURLToPath(new URL("./web/privacy.html", import.meta.url)),
+				// The terms of use and the cookie policy: plain pages like privacy.
+				terms: fileURLToPath(new URL("./web/terms.html", import.meta.url)),
+				cookies: fileURLToPath(new URL("./web/cookies.html", import.meta.url)),
 				// EleenAI Studio: its own page, sharing the app's sign-in.
 				studio: fileURLToPath(new URL("./web/studio.html", import.meta.url)),
 				// The main domain's front page (src/lib/hosts.ts): links into the app.

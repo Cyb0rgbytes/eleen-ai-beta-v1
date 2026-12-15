@@ -24,17 +24,21 @@ export default defineConfig({
 		baseURL,
 		trace: "retain-on-failure",
 		screenshot: "only-on-failure",
+		// The cookie notice (web/src/privacy/cookie-notice.ts) is already
+		// answered, so its card never sits over the controls under test.
+		// e2e/cookies.spec.ts starts from a clean origin to test the card itself.
+		storageState: {
+			cookies: [],
+			origins: [{ origin: baseURL, localStorage: [{ name: "eleen.cookies", value: '{"v":1,"prefs":true}' }] }],
+		},
 	},
 	projects: [
 		{
 			name: "chromium",
 			use: {
 				browserName: "chromium",
-				// Hardware WebGL where the machine has a GPU, as visitors do. In
-				// software WebGL the live scene froze the main thread for about
-				// 20 s on production (measured 2026-10-17), which timed out tests
-				// that have nothing to do with the scene. Without a GPU, Chromium
-				// falls back to software as before.
+				// Hardware graphics where the machine has a GPU, as visitors have.
+				// Without one, Chromium falls back to software.
 				launchOptions: { args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] },
 			},
 		},

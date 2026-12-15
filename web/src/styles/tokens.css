@@ -31,8 +31,9 @@
 	--on-accent: #ffffff;
 
 	/* Surfaces */
-	--bg: #07071c;
-	--bg-deep: #030312;
+	/* Night, matched to the landing page (eleenai.xyz). */
+	--bg: #05041a;
+	--bg-deep: #030212;
 	--bg-glow-1: rgb(108 99 255 / 0.1);
 	--bg-glow-2: rgb(0 229 255 / 0.07);
 	--surface: rgb(11 11 30 / 0.72);
@@ -58,9 +59,9 @@
 	--press-overlay: rgb(255 255 255 / 0.15);
 
 	/* Text */
-	--text: #e8e8ff;
+	--text: #ecebff;
 	--text-strong: #ffffff;
-	--text-dim: #a8a8d8;
+	--text-dim: #a3a1cf;
 	/* 4.7:1 on the worst-case panel over the bright scene (was #6a6a9a, 3.1:1). */
 	--text-faint: #8a8aba;
 	--text-loader: rgb(168 168 216 / 0.5);
@@ -117,6 +118,8 @@
 
 	/* Type (DESIGN.md section 4) */
 	--font-sans: "Inter Variable", "Inter", "Noto Sans Arabic", "Segoe UI", system-ui, -apple-system, sans-serif;
+	/* Display: the greeting and dialog titles, as on the landing page. */
+	--display: "Bricolage Grotesque Variable", "Inter Variable", "Noto Sans Arabic", system-ui, sans-serif;
 	--font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
 	--text-scale: 1;
 	--fs-xs: calc(0.75rem * var(--text-scale));
@@ -162,8 +165,9 @@
 	--accent-hover: #4a42d6;
 	--focus-ring: var(--accent);
 
-	--bg: #f5f5fb;
-	--bg-deep: #e9e9f4;
+	/* A cool lilac white from the same hues, not grey. */
+	--bg: #f6f5ff;
+	--bg-deep: #e9e7fb;
 	--bg-glow-1: rgb(90 81 240 / 0.08);
 	--bg-glow-2: rgb(14 116 144 / 0.06);
 	--surface: rgb(255 255 255 / 0.78);
@@ -203,7 +207,7 @@
 	--recording: #dc2626;
 	--recording-text: #b91c1c;
 
-	--scrim-rgb: 245 245 251;
+	--scrim-rgb: 246 245 255;
 	--scrim-top: 0.6;
 	--scrim-bottom: 0.66;
 	--scrim-body: 0.34;

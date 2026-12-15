@@ -11,6 +11,8 @@
  * unavailable, so every access is guarded and the page works without it.
  */
 
+import { prefsAllowed } from "../privacy/cookie-notice";
+
 export type ThemePref = "system" | "light" | "dark";
 export type Theme = "light" | "dark";
 
@@ -37,7 +39,8 @@ export function readThemePref(): ThemePref {
 export function writeThemePref(pref: ThemePref): void {
 	try {
 		// "system" is the default, so it is stored as the absence of a choice.
-		if (pref === "system") window.localStorage.removeItem(THEME_KEY);
+		// With preferences switched off in Cookie settings, nothing is kept.
+		if (pref === "system" || !prefsAllowed()) window.localStorage.removeItem(THEME_KEY);
 		else window.localStorage.setItem(THEME_KEY, pref);
 	} catch {
 		// Not persisted; the choice still applies to this page.

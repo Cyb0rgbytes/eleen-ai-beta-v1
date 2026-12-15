@@ -1,0 +1,207 @@
+/*
+ * The orb: EleenAI's one signature visual, drawn in CSS and never an image.
+ * Shared by the landing page (landing.css sizes and tilts .orb-stage) and
+ * the app (layers.css places .app-orb). The markup is the same on both:
+ *
+ *   .orb-stage > .orb-halo, .ring.ring-a, .ring.ring-b,
+ *                .orb > (.orb-core, .orb-shine)
+ *
+ * --mx / --my (-1..1) move the highlight; the landing sets them from the
+ * cursor, the app leaves them at 0. Reduced motion stops every loop.
+ */
+
+:root {
+	--mx: 0;
+	--my: 0;
+}
+
+/* The orb's own colours, the same in every theme: it is a light source.
+   --orb-scale shrinks the blurs and glows with the orb (1 = landing size). */
+.orb-stage {
+	--orb-cyan: #00e5ff;
+	--orb-indigo: #635bf6;
+	--orb-violet: #2b1f8f;
+	--orb-night: #0b0930;
+	--orb-scale: 1;
+}
+
+@keyframes orb-in {
+	from {
+		opacity: 0;
+		scale: 0.92;
+	}
+	to {
+		opacity: 1;
+		scale: 1;
+	}
+}
+
+.orb-halo {
+	position: absolute;
+	inset: -18%;
+	border-radius: 50%;
+	background:
+		radial-gradient(circle, rgb(99 91 246 / 0.45) 0%, rgb(99 91 246 / 0.12) 40%, transparent 66%),
+		radial-gradient(circle at 70% 30%, rgb(0 229 255 / 0.25), transparent 55%);
+	filter: blur(calc(30px * var(--orb-scale)));
+	animation: breathe 7s ease-in-out infinite;
+}
+
+.orb {
+	position: absolute;
+	inset: 14%;
+	border-radius: 50%;
+	overflow: hidden;
+	background: radial-gradient(circle at 50% 50%, var(--orb-violet), var(--orb-night) 80%);
+	box-shadow:
+		inset 0 0 calc(60px * var(--orb-scale)) rgb(0 229 255 / 0.25),
+		inset calc(-20px * var(--orb-scale)) calc(-30px * var(--orb-scale)) calc(80px * var(--orb-scale)) rgb(5 4 26 / 0.85),
+		0 0 calc(120px * var(--orb-scale)) calc(-10px * var(--orb-scale)) rgb(99 91 246 / 0.7);
+	animation: breathe 7s ease-in-out infinite;
+}
+
+/* A slowly turning plasma of the two brand colours, seen through the sphere. */
+.orb-core {
+	position: absolute;
+	inset: -30%;
+	background:
+		conic-gradient(
+			from 0deg at 50% 50%,
+			var(--orb-cyan),
+			var(--orb-indigo),
+			#8f5cff,
+			var(--orb-violet),
+			var(--orb-indigo),
+			var(--orb-cyan)
+		);
+	filter: blur(calc(28px * var(--orb-scale))) saturate(1.2);
+	opacity: 0.85;
+	animation: spin 18s linear infinite;
+	mix-blend-mode: screen;
+}
+
+/* The specular highlight follows the cursor, so the light seems to move. */
+.orb-shine {
+	position: absolute;
+	inset: 0;
+	border-radius: 50%;
+	background:
+		radial-gradient(
+			circle at calc(34% + var(--mx) * 14%) calc(28% + var(--my) * 14%),
+			rgb(255 255 255 / 0.85) 0%,
+			rgb(200 250 255 / 0.35) 9%,
+			transparent 30%
+		),
+		radial-gradient(circle at 50% 120%, rgb(0 229 255 / 0.35), transparent 55%);
+	transition: background-position 400ms var(--ease);
+}
+
+.ring {
+	position: absolute;
+	inset: 2%;
+	border-radius: 50%;
+	border: 1px solid rgb(0 229 255 / 0.28);
+	box-shadow: 0 0 24px rgb(0 229 255 / 0.12);
+}
+
+.ring-a {
+	transform: rotateX(72deg) rotateZ(0deg);
+	animation: orbit-a 22s linear infinite;
+}
+
+.ring-b {
+	inset: -6%;
+	border-color: rgb(99 91 246 / 0.35);
+	transform: rotateX(64deg) rotateY(28deg);
+	animation: orbit-b 30s linear infinite;
+}
+
+/* A bright bead rides each ring. */
+.ring::after {
+	content: "";
+	position: absolute;
+	inset-block-start: 50%;
+	inset-inline-start: -4px;
+	inline-size: 8px;
+	block-size: 8px;
+	border-radius: 50%;
+	background: var(--orb-cyan);
+	box-shadow: 0 0 14px 3px rgb(0 229 255 / 0.8);
+}
+
+.ring-b::after {
+	background: #b9b4ff;
+	box-shadow: 0 0 14px 3px rgb(99 91 246 / 0.9);
+}
+
+.spark {
+	position: absolute;
+	inline-size: 4px;
+	block-size: 4px;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 0 10px 2px rgb(0 229 255 / 0.7);
+	animation: twinkle 4.5s ease-in-out infinite;
+}
+
+.spark-1 {
+	inset-block-start: 8%;
+	inset-inline-start: 22%;
+}
+
+.spark-2 {
+	inset-block-start: 74%;
+	inset-inline-start: 90%;
+	animation-delay: 1.4s;
+}
+
+.spark-3 {
+	inset-block-start: 88%;
+	inset-inline-start: 14%;
+	animation-delay: 2.8s;
+}
+
+@keyframes breathe {
+	0%,
+	100% {
+		scale: 1;
+	}
+	50% {
+		scale: 1.035;
+	}
+}
+
+@keyframes spin {
+	to {
+		rotate: 360deg;
+	}
+}
+
+@keyframes orbit-a {
+	to {
+		transform: rotateX(72deg) rotateZ(360deg);
+	}
+}
+
+@keyframes orbit-b {
+	to {
+		transform: rotateX(64deg) rotateY(28deg) rotateZ(-360deg);
+	}
+}
+
+@keyframes twinkle {
+	0%,
+	100% {
+		opacity: 0.15;
+	}
+	50% {
+		opacity: 1;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.orb-stage,
+	.orb-stage * {
+		animation: none !important;
+	}
+}

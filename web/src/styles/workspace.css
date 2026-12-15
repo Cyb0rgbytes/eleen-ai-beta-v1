@@ -94,10 +94,8 @@
 	}
 }
 
-/* The 3D scene belongs to the chat; behind a workspace page it only shows
-   through the panel's blur. Hidden, not removed, so returning to the chat
-   finds it where it was. */
-:root[data-view]:not([data-view="chat"]) :is(#spline-bg, #spline-loader) {
+/* The ambient orb belongs to the chat. */
+:root[data-view]:not([data-view="chat"]) .app-orb {
 	visibility: hidden;
 }
 

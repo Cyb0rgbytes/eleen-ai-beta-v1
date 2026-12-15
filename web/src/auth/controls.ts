@@ -1,5 +1,5 @@
 /**
- * The four auth controls in the page corners, the signed-in chip and the
+ * The three auth controls in the page corners, the signed-in chip and the
  * composer placeholder. This is the only code that shows or hides them.
  */
 import { icon } from "../ui/icons";
@@ -22,16 +22,12 @@ export function initAuthControls(): void {
 	const logout = byId("logout-button");
 	login?.prepend(icon("sign-in"));
 	logout?.prepend(icon("sign-out"));
-	label(login, t("login"));
+	label(login, t("signInShort"));
 	label(signup, t("signUp"));
 	label(logout, t("logout"));
-	label(byId("dock-signin"), t("signIn"));
-	label(byId("dock-signup"), t("signUp"));
 
 	login?.addEventListener("click", () => void openSignIn());
-	byId("dock-signin")?.addEventListener("click", () => void openSignIn());
 	signup?.addEventListener("click", () => void openSignUp());
-	byId("dock-signup")?.addEventListener("click", () => void openSignUp());
 	logout?.addEventListener("click", () => void signOut());
 }
 
@@ -52,7 +48,6 @@ export function renderAuth(state: AuthState): void {
 	}
 	const logout = byId("logout-button");
 	if (logout) logout.hidden = !signedIn;
-	byId("auth-dock")?.classList.toggle("is-hidden", !entry);
 
 	const info = byId("user-info");
 	if (info) info.hidden = !signedIn;

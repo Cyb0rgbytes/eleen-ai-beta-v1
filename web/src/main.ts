@@ -28,10 +28,10 @@ import { openPlans } from "./account/open-plans";
 import { initPrivacy } from "./privacy/init";
 import { initPrefs } from "./prefs/controls";
 import { initServiceWorker } from "./pwa/register";
-import { initScene } from "./scene/spline";
 import { initSidebar } from "./sidebar";
 import { revealIn } from "./ui/motion";
 import { showToast } from "./ui/toast";
+import { initCookieNotice } from "./privacy/cookie-notice";
 import { registerWebMcp } from "./webmcp";
 import { initWorkspace, type WorkspaceShell } from "./workspace/shell";
 
@@ -87,9 +87,39 @@ function onAuthChange(state: AuthState, previous: AuthState): void {
 	}
 }
 
+/** prefs.js has applied ?lang= from the main domain's toggle; drop it from the URL. */
+function dropLangParam(): void {
+	const url = new URL(window.location.href);
+	if (!url.searchParams.has("lang")) return;
+	url.searchParams.delete("lang");
+	history.replaceState(history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+function cookieNotice(): void {
+	initCookieNotice(
+		() => ({
+			notice: t("cookieNotice"),
+			accept: t("cookieAccept"),
+			settings: t("cookieSettings"),
+			policy: t("cookiePolicy"),
+			policyHref: "/cookies",
+			dialogTitle: t("cookieDialogTitle"),
+			dialogIntro: t("cookieDialogIntro"),
+			essential: t("cookieEssential"),
+			essentialHint: t("cookieEssentialHint"),
+			prefs: t("cookiePrefs"),
+			prefsHint: t("cookiePrefsHint"),
+			save: t("cookieSave"),
+			close: t("close"),
+		}),
+		{ onSaved: () => showToast(t("cookieSaved"), "success") },
+	);
+}
+
 async function boot(): Promise<void> {
+	dropLangParam();
 	initPrefs({ hasConversation: () => (window.chat?.history().length ?? 0) > 1 });
-	initScene();
+	cookieNotice();
 	initServiceWorker();
 
 	const messages = document.getElementById("chat-messages");

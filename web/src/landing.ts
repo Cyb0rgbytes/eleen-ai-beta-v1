@@ -1,44 +1,27 @@
 /**
  * The landing page's motion (web/landing.html). The page is complete without
- * this file; it adds three things:
+ * this file; it adds:
  *   - the orb leans toward the cursor (--mx / --my on :root),
  *   - the demo conversation types itself and cycles through four examples,
  *   - the "What it does" rows reveal as they scroll in.
+ *   - the English / Arabic toggle (words in ./landing-i18n.ts),
+ *   - the cookie notice (./privacy/cookie-notice.ts).
  * Under prefers-reduced-motion only the tabs work, and text appears at once.
  */
 
-interface Example {
-	q: string;
-	a: string;
-	lang?: "ar";
-	sources?: string[];
-	drawn?: boolean;
-}
+import { AR, AR_ATTRS, COOKIES, DEMO_EXTRAS, EXAMPLES, HEADLINE, TOGGLE, type Example, type LandingLang } from "./landing-i18n";
+import { initCookieNotice, prefsAllowed } from "./privacy/cookie-notice";
 
-const EXAMPLES: Example[] = [
-	{
-		q: "Why does bread go stale faster in the fridge?",
-		a: "Because staling is mostly starch crystallising, not drying out, and it happens fastest just above freezing. A fridge sits right in that range. Keep bread at room temperature for a day or two, or freeze it.",
-	},
-	{
-		q: "When is the next total solar eclipse in Europe?",
-		a: "On 2 August 2027. The path of totality crosses the far south of Spain, then North Africa and Egypt, where Luxor gets more than six minutes of darkness.",
-		sources: ["nasa.gov", "timeanddate.com"],
-	},
-	{
-		q: "ما أفضل وقت لزيارة البتراء؟",
-		a: "الربيع من مارس إلى مايو، والخريف من سبتمبر إلى نوفمبر، حين يكون الجو معتدلاً. ابدأ مبكراً في الصباح لتتجنب الحر والزحام.",
-		lang: "ar",
-	},
-	{
-		q: "Draw a quiet harbour at dusk",
-		a: "Here is a quiet harbour at dusk.",
-		drawn: true,
-	},
-];
+const LANG_KEY = "eleen.lang";
+const root = document.documentElement;
+let lang: LandingLang = root.lang === "ar" ? "ar" : "en";
+/** Called after a language switch; the demo sets it to restart in the new language. */
+let onLangChange: () => void = () => {};
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 document.documentElement.classList.add("js");
+// The landing is dark only; prefs.js may have set the app's light theme.
+root.dataset.theme = "dark";
 
 // ── The orb follows the cursor ─────────────────────────────────────────
 
@@ -97,7 +80,7 @@ function demo(): void {
 		if (example.sources) {
 			const list = document.createElement("ul");
 			list.className = "src";
-			list.setAttribute("aria-label", "Sources");
+			list.setAttribute("aria-label", DEMO_EXTRAS[lang].sources);
 			for (const source of example.sources) {
 				const item = document.createElement("li");
 				item.textContent = source;
@@ -109,7 +92,7 @@ function demo(): void {
 			const image = document.createElement("span");
 			image.className = "drawn";
 			image.setAttribute("role", "img");
-			image.setAttribute("aria-label", "A painted harbour at dusk");
+			image.setAttribute("aria-label", DEMO_EXTRAS[lang].drawn);
 			answer!.append(image);
 		}
 	}
@@ -119,12 +102,11 @@ function demo(): void {
 		window.clearTimeout(timer);
 		current = index;
 		select(index);
-		const example = EXAMPLES[index]!;
-		const dir = example.lang === "ar" ? "rtl" : "ltr";
+		const example = EXAMPLES[lang][index]!;
+		const said = example.lang ?? lang;
 		for (const bubble of [question!, answer!]) {
-			if (example.lang) bubble.lang = example.lang;
-			else bubble.removeAttribute("lang");
-			bubble.dir = dir;
+			bubble.lang = said;
+			bubble.dir = said === "ar" ? "rtl" : "ltr";
 		}
 		question!.textContent = example.q;
 		const paragraph = document.createElement("p");
@@ -153,7 +135,7 @@ function demo(): void {
 
 		if (auto) {
 			await wait(example.drawn ? 4200 : 3400);
-			if (mine === run && auto) void play((current + 1) % EXAMPLES.length);
+			if (mine === run && auto) void play((current + 1) % EXAMPLES[lang].length);
 		}
 	}
 
@@ -174,6 +156,11 @@ function demo(): void {
 		});
 	}
 	select(0);
+	onLangChange = () => {
+		if (started || reduced) void play(current);
+	};
+	// Without motion the first exchange is set at once, in the page's language.
+	if (reduced) void play(0);
 
 	// Start typing the first time the conversation scrolls into view.
 	new IntersectionObserver(
@@ -185,6 +172,73 @@ function demo(): void {
 		},
 		{ threshold: 0.4 },
 	).observe(chat);
+}
+
+// ── Language ───────────────────────────────────────────────────────────
+
+/** Each [data-i18n] element's English, read from the markup once. */
+const english = new Map<Element, string>();
+const englishLabels = new Map<Element, string>();
+
+function headline(): void {
+	const h1 = document.querySelector<HTMLElement>(".headline");
+	if (!h1) return;
+	h1.setAttribute("aria-label", HEADLINE[lang]);
+	// New spans, so the word-by-word rise plays again in the new language.
+	const words = HEADLINE[lang].split(" ").map((word, i) => {
+		const span = document.createElement("span");
+		span.className = "w";
+		span.style.setProperty("--i", String(i));
+		span.setAttribute("aria-hidden", "true");
+		span.textContent = word;
+		return span;
+	});
+	h1.replaceChildren(...words.flatMap((w, i) => (i ? [document.createTextNode(" "), w] : [w])));
+}
+
+function translate(): void {
+	for (const el of document.querySelectorAll("[data-i18n]")) {
+		if (!english.has(el)) english.set(el, el.textContent ?? "");
+		const key = (el as HTMLElement).dataset.i18n ?? "";
+		el.textContent = lang === "ar" ? (AR[key] ?? english.get(el)!) : english.get(el)!;
+	}
+	for (const el of document.querySelectorAll<HTMLElement>("[data-i18n-label]")) {
+		if (!englishLabels.has(el)) englishLabels.set(el, el.getAttribute("aria-label") ?? "");
+		const key = el.dataset.i18nLabel ?? "";
+		el.setAttribute("aria-label", lang === "ar" ? (AR_ATTRS[key] ?? englishLabels.get(el)!) : englishLabels.get(el)!);
+	}
+	root.lang = lang;
+	root.dir = lang === "ar" ? "rtl" : "ltr";
+	// The app is another origin with its own storage: tell it in the link.
+	for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href^="https://app.eleenai.xyz"]')) {
+		const url = new URL(link.href);
+		url.searchParams.set("lang", lang);
+		link.href = url.toString();
+	}
+	const toggle = document.querySelector<HTMLButtonElement>(".lang-toggle");
+	if (toggle) {
+		toggle.textContent = TOGGLE[lang].text;
+		toggle.lang = lang === "ar" ? "en" : "ar";
+		toggle.setAttribute("aria-label", TOGGLE[lang].label);
+	}
+	root.classList.add("i18n-ready");
+}
+
+function languageToggle(): void {
+	if (lang === "ar") headline();
+	translate();
+	document.querySelector(".lang-toggle")?.addEventListener("click", () => {
+		lang = lang === "ar" ? "en" : "ar";
+		try {
+			if (prefsAllowed()) localStorage.setItem(LANG_KEY, lang);
+		} catch {
+			// Not kept; this page still switches.
+		}
+		headline();
+		translate();
+		onLangChange();
+		cookies.refresh();
+	});
 }
 
 // ── Scroll reveal ──────────────────────────────────────────────────────
@@ -209,6 +263,8 @@ function reveal(): void {
 	});
 }
 
+const cookies = initCookieNotice(() => COOKIES[lang]);
 tiltOrb();
 demo();
+languageToggle();
 reveal();

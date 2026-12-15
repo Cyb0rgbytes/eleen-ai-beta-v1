@@ -197,7 +197,7 @@ test("the privacy page is linked from the footer and needs no script", async ({ 
 	await expect(page).toHaveURL(/\/privacy$/);
 	await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
 	await expect(page.locator("section#ar[dir='rtl'][lang='ar'] h1")).toHaveText("سياسة الخصوصية");
-	for (const words of ["Cloudflare D1", "Voice recordings", "Spoken replies", "stays in your browser tab", "encrypted"]) {
+	for (const words of ["Cloudflare D1", "Voice recordings", "Spoken replies", "stays in your browser tab", "SecurityExile Technologies", "AI Gateway"]) {
 		await expect(page.locator("section#en")).toContainText(words);
 	}
 	// None of ours. On production the zone injects its two scripts (JavaScript

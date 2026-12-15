@@ -15,22 +15,28 @@ header {
 	padding: var(--sp-2) var(--sp-3);
 }
 
-/* The lockup is one light-on-transparent image, so it carries its own
-   separation from the bright scene near the top edge. */
-.logo-image {
-	block-size: 50px;
-	inline-size: auto;
-	max-inline-size: 55%;
-	object-fit: contain;
-	/* The lockup is artwork; it does not mirror in RTL. When max-inline-size
-	   squeezes it, it is anchored to the inline-start edge it sits on.
-	   object-position has no logical keywords, hence the RTL rule below. */
-	object-position: left center;
-	filter: var(--logo-shadow);
+/* The brand: the brain mark, then the name as live text in the display
+   face, so it takes the theme's ink in light and dark alike. */
+.brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.55rem;
+	color: var(--text-strong);
+	text-decoration: none;
+	border-radius: var(--r-sm);
 }
 
-:root[dir="rtl"] .logo-image {
-	object-position: right center;
+.logo-image {
+	block-size: 38px;
+	inline-size: 38px;
+}
+
+.wordmark {
+	font-family: var(--display);
+	font-size: 1.35rem;
+	font-weight: 650;
+	letter-spacing: -0.02em;
+	line-height: 1;
 }
 
 /* The pointer to Studio, beside the logo. */
@@ -52,8 +58,7 @@ header {
 
 /* ── Auth anchors ───────────────────────────────────────────────────────── */
 
-.auth-container,
-.auth-dock {
+.auth-container {
 	display: flex;
 	align-items: center;
 	gap: var(--sp-1);
@@ -68,8 +73,6 @@ header {
 
 /* Signed in, or auth unavailable: no empty frosted plate. */
 .auth-container:empty,
-.auth-dock:empty,
-.auth-dock.is-hidden,
 .auth-container.is-hidden {
 	display: none;
 }
@@ -191,21 +194,47 @@ header {
 .empty-state {
 	/* Vertically centred in the scroller, left-aligned in the column. */
 	margin-block: auto;
-	padding-block: var(--sp-4);
+	padding-block: var(--sp-3);
 	display: flex;
 	flex-direction: column;
 	gap: var(--sp-4);
 }
 
+/* The landing page's orb, small: the face of the assistant (orb.css). */
+.empty-orb {
+	--orb-scale: 0.3;
+	position: relative;
+	inline-size: 6rem;
+	aspect-ratio: 1;
+	margin-block-end: calc(-1 * var(--sp-3));
+}
+
+/* The scroller clips its overflow, so the small orb's halo stays inside it. */
+.empty-orb .orb-halo {
+	inset: -4%;
+}
+
+/* While the chat is empty, the greeting, the cards and the composer are one
+   group, centred in the window, rather than greeting up top and composer
+   pinned far below. The first message gives the scroller the room back. */
+.chat-container:has(.empty-state) {
+	justify-content: center;
+	gap: var(--sp-2);
+}
+
+.chat-container:has(.empty-state) #chat-messages {
+	flex: 0 1 auto;
+}
+
 .empty-greeting {
 	display: flex;
 	flex-direction: column;
-	gap: 0.15em;
-	font-size: var(--fs-2xl);
+	gap: 0.1em;
+	font-family: var(--display);
+	font-size: clamp(2.1rem, 4.4vw, 3.25rem);
 	font-weight: 600;
-	line-height: 1.15;
-	letter-spacing: -0.02em;
-	text-shadow: var(--shadow-text);
+	line-height: 1.05;
+	letter-spacing: -0.025em;
 }
 
 /* The one place the brand gradient is used as text. */
@@ -219,8 +248,6 @@ header {
 	text-shadow: none;
 }
 
-/* --text, not --text-dim: this line sits over the scene's brightest band,
-   where the dim colour washed out. */
 .empty-ask {
 	color: var(--text);
 	font-weight: 500;
@@ -301,28 +328,25 @@ header {
 	}
 }
 
-/* Phones: one swipeable row (DESIGN.md section 7). */
+/* Phones: a two-by-two grid, every card in view. The body text is
+   dropped to keep each card short; the title says what it does. */
 @media (max-width: 600px) {
-	.empty-greeting {
-		font-size: var(--fs-xl);
-	}
-
 	.prompt-cards {
-		display: flex;
-		overflow-x: auto;
-		scroll-snap-type: x mandatory;
-		scrollbar-width: none;
-		margin-inline: calc(-1 * var(--sp-2));
-		padding-inline: var(--sp-2);
-	}
-
-	.prompt-cards::-webkit-scrollbar {
-		display: none;
+		gap: var(--sp-1);
 	}
 
 	.prompt-card {
-		flex: 0 0 72%;
-		scroll-snap-align: start;
+		min-block-size: 0;
+		padding: var(--sp-2);
+	}
+
+	.prompt-card-body {
+		-webkit-line-clamp: 2;
+		font-size: 0.75rem;
+	}
+
+	.empty-orb {
+		inline-size: 4.5rem;
 	}
 }
 
@@ -1794,11 +1818,35 @@ header {
 footer {
 	flex-shrink: 0;
 	padding: 0 var(--sp-3) var(--sp-2);
-	text-align: center;
-	font-size: 0.7rem;
-	letter-spacing: 0.2px;
+	font-size: 0.72rem;
 	color: var(--text-faint);
-	text-shadow: var(--shadow-text);
+}
+
+footer p {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.25rem 0.9rem;
+}
+
+footer a,
+footer .link-button {
+	color: var(--text-faint);
+	text-underline-offset: 0.2em;
+}
+
+footer a:hover,
+footer .link-button:hover {
+	color: var(--text);
+}
+
+/* A button that reads as a link (opens a dialog, goes nowhere). */
+.link-button {
+	padding: 0;
+	font: inherit;
+	text-decoration: underline;
+	background: none;
+	border: 0;
 }
 
 /* ── Guest limit ────────────────────────────────────────────────────────── */
@@ -1890,7 +1938,12 @@ footer {
 	}
 
 	.logo-image {
-		block-size: 40px;
+		block-size: 32px;
+		inline-size: 32px;
+	}
+
+	.wordmark {
+		font-size: 1.15rem;
 	}
 
 	#chat-messages {
@@ -1900,13 +1953,6 @@ footer {
 	.message-input {
 		margin-inline: var(--sp-2);
 		inline-size: auto;
-	}
-
-	/* The dock would sit on the composer here, and the header pair is
-	   already on screen. Declared here, after .auth-dock's display: flex
-	   above, so it actually wins. */
-	.auth-dock {
-		display: none;
 	}
 
 	.auth-container {
@@ -1919,10 +1965,6 @@ footer {
 }
 
 @media (max-width: 400px) {
-	.logo-image {
-		block-size: 34px;
-	}
-
 	#send-button,
 	#mic-button {
 		inline-size: 36px;

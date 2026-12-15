@@ -15,7 +15,7 @@ describe("hostRoute: main domain", () => {
 		expect(route(`${APEX}/`, "POST")).toBeNull();
 	});
 
-	it.each(["/privacy", "/privacy.html", "/landing", "/sw.js", "/manifest.webmanifest", "/offline"])("serves %s", (path) => {
+	it.each(["/privacy", "/privacy.html", "/terms", "/terms.html", "/cookies", "/cookies.html", "/landing", "/sw.js", "/manifest.webmanifest", "/offline"])("serves %s", (path) => {
 		expect(route(`${APEX}${path}`)).toBeNull();
 	});
 
@@ -61,6 +61,8 @@ describe("hostRoute: app host", () => {
 		expect(route(`${APP}/privacy`)).toEqual({ redirect: `${APEX}/privacy` });
 		expect(route(`${APP}/privacy.html`)).toEqual({ redirect: `${APEX}/privacy` });
 		expect(route(`${APP}/landing`)).toEqual({ redirect: `${APEX}/` });
+		expect(route(`${APP}/terms`)).toEqual({ redirect: `${APEX}/terms` });
+		expect(route(`${APP}/cookies.html`)).toEqual({ redirect: `${APEX}/cookies` });
 	});
 });
 
@@ -84,7 +86,7 @@ describe("hostRoute: other hosts and the switch", () => {
 });
 
 describe("hostRoute never loops", () => {
-	const paths = ["/", "/studio", "/privacy", "/privacy.html", "/landing", "/index.html", "/x?y=1"];
+	const paths = ["/", "/studio", "/privacy", "/privacy.html", "/terms", "/cookies", "/landing", "/index.html", "/x?y=1"];
 	for (const host of [APEX, APP, "https://www.eleenai.xyz"]) {
 		for (const path of paths) {
 			it(`${host}${path} settles within two hops`, () => {

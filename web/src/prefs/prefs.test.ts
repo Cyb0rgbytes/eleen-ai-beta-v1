@@ -9,9 +9,8 @@ function reset() {
 	document.documentElement.dir = "ltr";
 	delete document.documentElement.dataset.theme;
 	document.body.innerHTML = `
-		<div id="spline-loader"><span class="dot"></span>Loading 3D scene</div>
 		<div class="auth-container"><button id="login-button" class="auth-button"><span>Login</span></button></div>
-		<div class="gateway-container"><header><img class="logo-image" alt=""></header><footer><p>x</p></footer></div>`;
+		<div class="gateway-container"><header><img class="logo-image" alt=""></header><footer><p><span class="footer-owner">x</span></p></footer></div>`;
 }
 
 beforeEach(reset);
@@ -115,18 +114,18 @@ describe("initPrefs", () => {
 		initPrefs();
 		expect(document.documentElement.dir).toBe("rtl");
 		expect(document.querySelector("footer p")?.textContent).toContain("بدعم من");
-		expect(document.getElementById("spline-loader")?.textContent).toBe("جارٍ تحميل المشهد ثلاثي الأبعاد");
-		expect(document.querySelector(".dot")).not.toBeNull();
 		expect(document.querySelector("#lang-toggle .lang-toggle-text")?.textContent).toBe("English");
 	});
 
 	it("keeps the footer's links when it translates the footer", () => {
-		document.querySelector("footer p")!.innerHTML = 'EleenAI · <a href="/privacy">Privacy</a>';
+		document.querySelector("footer p")!.innerHTML =
+			'<span class="footer-owner">EleenAI</span> <a href="https://eleenai.xyz/privacy">Privacy</a> <a href="https://eleenai.xyz/terms">Terms</a>';
 		localStorage.setItem(LANG_KEY, "ar");
 		initPrefs();
 		const link = document.querySelector<HTMLAnchorElement>("footer p a");
-		expect(link?.getAttribute("href")).toBe("/privacy");
+		expect(link?.getAttribute("href")).toBe("https://eleenai.xyz/privacy");
 		expect(link?.textContent).toBe("الخصوصية");
 		expect(document.querySelector("footer p")?.textContent).toContain("بدعم من");
+		expect(document.querySelector('footer a[href$="/terms"]')?.textContent).toBe("الشروط");
 	});
 });

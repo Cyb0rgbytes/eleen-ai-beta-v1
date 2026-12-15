@@ -2,83 +2,42 @@
  * The layer contract (DESIGN.md section 5). These are the only z-index
  * declarations in the frontend:
  *
- *   0     scene        #spline-bg
- *   1     scrim        #chat-scrim
+ *   0     orb          .app-orb (web/src/styles/orb.css)
  *   2     shell        .gateway-container
- *   3     loader       #spline-loader
- *   4     auth         .auth-container, .auth-dock
+ *   4     auth         .auth-container
  *   5     sidebar      #sidebar, #sidebar-scrim, #sidebar-toggle (M4.4)
  *   5     artifact     #artifact-panel (2026-12), after the sidebar in the DOM
+ *   6     cookies      .cookie-notice (cookie.css)
  *   1000  toasts       .toast
  *
- * A transparent element still receives pointer events. Every full-bleed
- * layer above the scene is pointer-events: none, and only the controls
- * inside opt back in, or the robot stops tracking the cursor.
+ * The shell is pointer-events: none so nothing full-bleed blocks a click;
+ * only the controls inside opt back in.
  */
 
-/* 0. Scene. Never filtered, tinted or blended (DESIGN.md 2.1). */
-#spline-bg {
+/* 0. The orb as ambient light. While the chat is empty the greeting carries
+   its own small orb (chat/empty.ts), so this one stays out of sight; once a
+   conversation starts it fades in, large, dim and blurred, behind the
+   column, and never competes with the text. */
+.app-orb {
 	position: fixed;
-	inset: 0;
 	z-index: 0;
-}
-
-/* The still poster: the backdrop on first paint, and the whole scene when
-   the live viewer is skipped (DESIGN.md section 8). It sits beneath the
-   viewer inside the same layer, so neither needs a z-index of its own. */
-#scene-poster {
-	position: absolute;
-	inset: 0;
-	inline-size: 100%;
-	block-size: 100%;
-	object-fit: cover;
+	inset-block-start: 22vh;
+	inset-inline-start: 50%;
+	inline-size: clamp(16rem, 34vw, 30rem);
+	aspect-ratio: 1;
+	translate: -50% 0;
+	opacity: 0.14;
+	filter: blur(28px);
 	pointer-events: none;
-	user-select: none;
-	transition: opacity var(--dur-panel) var(--ease);
+	transition: opacity 1200ms var(--ease);
 }
 
-#spline-bg spline-viewer {
-	position: absolute;
-	inset: 0;
-	inline-size: 100%;
-	block-size: 100%;
-	display: block;
+:root[dir="rtl"] .app-orb {
+	translate: 50% 0;
+}
+
+body:has(.empty-state) .app-orb {
 	opacity: 0;
-	transition: opacity var(--dur-panel) var(--ease);
-}
-
-/* The crossfade: the live scene in, the poster out. */
-#spline-bg.loaded spline-viewer {
-	opacity: 1;
-}
-
-#spline-bg.loaded #scene-poster {
-	opacity: 0;
-}
-
-/* 1. Scrim. Darkens only where the conversation sits, so the scene keeps its
-   own light at the edges. The scrim bands follow the scene, so they are the
-   one place physical directions are correct. */
-#chat-scrim {
-	position: fixed;
-	inset: 0;
-	z-index: 1;
-	pointer-events: none;
-	background:
-		linear-gradient(
-			180deg,
-			rgb(var(--scrim-rgb) / var(--scrim-top)) 0%,
-			rgb(var(--scrim-rgb) / calc(var(--scrim-top) * 0.69)) 12%,
-			transparent 26%
-		),
-		linear-gradient(
-			0deg,
-			rgb(var(--scrim-rgb) / var(--scrim-bottom)) 0%,
-			rgb(var(--scrim-rgb) / calc(var(--scrim-bottom) * 0.64)) 14%,
-			transparent 30%
-		),
-		radial-gradient(ellipse 62% 52% at 50% 45%, rgb(var(--scrim-rgb) / var(--scrim-body)) 0%, transparent 78%),
-		linear-gradient(180deg, rgb(var(--scrim-rgb) / var(--scrim-floor-a)), rgb(var(--scrim-rgb) / var(--scrim-floor-b)));
 }
 
 /* 2. Shell. Full width, paints nothing, click-through. */
@@ -99,9 +58,7 @@
 }
 
 /* Interactive regions opt back in. The scroller does too, so the browser
-   scrolls it natively, smoothly and off the main thread, in every browser.
-   The robot no longer needs the column to be click-through: the scene
-   module re-sends cursor moves over any element to the canvas. */
+   scrolls it natively, smoothly and off the main thread, in every browser. */
 .gateway-container header,
 .gateway-container footer,
 #chat-messages,
@@ -133,29 +90,8 @@ footer,
 	margin-inline: auto;
 }
 
-/* 3. Loader. Bottom inline-end: the auth dock owns the inline-start corner. */
-#spline-loader {
-	position: fixed;
-	inset-block-end: var(--sp-4);
-	inset-inline-end: var(--sp-4);
-	z-index: 3;
-	pointer-events: none;
-	display: flex;
-	align-items: center;
-	gap: var(--sp-1);
-	font-size: 0.7rem;
-	letter-spacing: 0.5px;
-	color: var(--text-loader);
-	transition: opacity var(--dur-panel) var(--ease);
-}
-
-#spline-loader.hidden {
-	opacity: 0;
-}
-
 /* 4. Auth anchors, fixed to the page corners. */
-.auth-container,
-.auth-dock {
+.auth-container {
 	position: fixed;
 	z-index: 4;
 }
@@ -163,19 +99,6 @@ footer,
 .auth-container {
 	inset-block-start: var(--sp-3);
 	inset-inline-end: var(--sp-3);
-}
-
-.auth-dock {
-	inset-block-end: var(--sp-3);
-	inset-inline-start: var(--sp-3);
-}
-
-/* The live viewer draws its own "Built with Spline" badge in the physical
-   bottom-right corner, which is where the dock lands in RTL. Lift the dock
-   clear of it rather than hide a badge the viewer's terms may require. The
-   poster has no badge, so poster mode keeps the corner. */
-:root[dir="rtl"] #spline-bg[data-mode="live"] ~ .auth-dock {
-	inset-block-end: calc(var(--sp-3) + 52px);
 }
 
 /* 5. Sidebar (M4.4): the panel, its off-canvas scrim and its toggle. They
@@ -233,8 +156,4 @@ footer,
 		position: static;
 	}
 
-	.auth-dock,
-	#spline-loader {
-		display: none;
-	}
 }

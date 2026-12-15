@@ -73,7 +73,7 @@ async function recordFirstPaintState(page: Page) {
 const cssVar = (page: Page, name: string) =>
 	page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
 
-// Reduced motion: the poster stands in for the live scene and entrances are
+// Reduced motion: the orb holds still and entrances are
 // instant, so each screenshot shows the settled page.
 test.use({ reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
 
@@ -94,7 +94,7 @@ for (const theme of ["dark", "light"] as const) {
 			await expect(html).toHaveAttribute("data-theme", theme);
 			await expect(html).toHaveAttribute("dir", dir);
 			await expect(html).toHaveAttribute("lang", lang);
-			expect(await cssVar(page, "--text")).toBe(theme === "dark" ? "#e8e8ff" : "#16163a");
+			expect(await cssVar(page, "--text")).toBe(theme === "dark" ? "#ecebff" : "#16163a");
 			const colorScheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
 			expect(colorScheme).toBe(theme);
 
@@ -102,7 +102,7 @@ for (const theme of ["dark", "light"] as const) {
 			await expect(page.locator("#theme-toggle")).toHaveAttribute("data-pref", theme);
 			await expect(page.locator("#lang-toggle .lang-toggle-text")).toHaveText(dir === "rtl" ? "English" : "العربية");
 			// Static text from the HTML follows the language.
-			await expect(page.locator("footer p")).toContainText(dir === "rtl" ? "بدعم من" : "Powered by");
+			await expect(page.locator("footer p")).toContainText(dir === "rtl" ? "بدعم من" : "by CSECNIX");
 
 			const input = page.locator("#user-input");
 			await expect(input).toBeEnabled();

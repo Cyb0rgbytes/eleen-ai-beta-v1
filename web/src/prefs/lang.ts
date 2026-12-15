@@ -5,6 +5,7 @@
  * direction with no flash of the other.
  */
 import type { Lang } from "../i18n";
+import { prefsAllowed } from "../privacy/cookie-notice";
 
 export const LANG_KEY = "eleen.lang";
 
@@ -20,7 +21,9 @@ export function readLangPref(): Lang | null {
 
 export function writeLangPref(lang: Lang): void {
 	try {
-		window.localStorage.setItem(LANG_KEY, lang);
+		// With preferences switched off in Cookie settings, nothing is kept.
+		if (prefsAllowed()) window.localStorage.setItem(LANG_KEY, lang);
+		else window.localStorage.removeItem(LANG_KEY);
 	} catch {
 		// Not persisted; this page still switches.
 	}

@@ -208,7 +208,7 @@ for (const lang of ["en", "ar"] as const) {
 		await expect.poll(() => page.evaluate(() => (window as unknown as { __printed: number }).__printed)).toBe(1);
 
 		await page.emulateMedia({ media: "print" });
-		for (const selector of ["#spline-bg", "#chat-scrim", ".message-input", ".auth-container", ".message-actions"]) {
+		for (const selector of [".app-orb", ".message-input", ".auth-container", ".message-actions"]) {
 			await expect(page.locator(selector).first()).toBeHidden();
 		}
 		await expect(page.locator(".print-header h1")).toBeVisible();

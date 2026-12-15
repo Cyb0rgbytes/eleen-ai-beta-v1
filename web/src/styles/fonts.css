@@ -8,6 +8,7 @@
  * Latin, so only its Arabic face is used, and only when Arabic appears.
  */
 @import "@fontsource-variable/inter/wght.css";
+@import "@fontsource-variable/bricolage-grotesque/wght.css";
 @import "@fontsource/noto-sans-arabic/400.css";
 @import "@fontsource/noto-sans-arabic/500.css";
 @import "@fontsource/noto-sans-arabic/600.css";

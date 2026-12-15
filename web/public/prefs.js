@@ -16,11 +16,28 @@
 	var root = document.documentElement;
 	var theme = null;
 	var lang = null;
+	var cookies = "";
 	try {
-		theme = window.localStorage.getItem("eleen.theme");
-		lang = window.localStorage.getItem("eleen.lang");
+		/* Preferences switched off in Cookie settings (privacy/cookie-notice.ts):
+		   ignore anything left over. */
+		cookies = window.localStorage.getItem("eleen.cookies") || "";
+		if (cookies.indexOf('"prefs":false') === -1) {
+			theme = window.localStorage.getItem("eleen.theme");
+			lang = window.localStorage.getItem("eleen.lang");
+		}
 	} catch (e) {
 		/* Storage unavailable: follow the system, keep the HTML's language. */
+	}
+	/* A language carried over from the main domain's toggle (?lang=ar), which
+	   cannot share this origin's storage. main.ts removes it from the URL. */
+	var param = /[?&]lang=(ar|en)(?:&|$)/.exec(window.location.search);
+	if (param) {
+		lang = param[1];
+		try {
+			if (cookies.indexOf('"prefs":false') === -1) window.localStorage.setItem("eleen.lang", lang);
+		} catch (e) {
+			/* Not kept; this page still opens in it. */
+		}
 	}
 	if (theme !== "light" && theme !== "dark") {
 		var light = false;
