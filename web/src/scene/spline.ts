@@ -20,7 +20,13 @@
  */
 
 const VIEWER_SRC = "https://unpkg.com/@splinetool/viewer@1.12.88/build/spline-viewer.js";
-const SCENE_URL = "https://assets.eleenai.xyz/r_4_x_bot.splinecode";
+/**
+ * Same origin: the Worker serves any *.splinecode path from the R2 bucket
+ * (src/index.ts). assets.eleenai.xyz's own CORS rule allows only the main
+ * domain, where the chat lived before the host split, so the app fetches
+ * the scene from itself.
+ */
+const SCENE_URL = "/r_4_x_bot.splinecode";
 const FADE_FALLBACK_MS = 3000;
 /** The longest requestIdleCallback may wait before the viewer loads anyway. */
 const IDLE_TIMEOUT_MS = 2500;
@@ -65,7 +71,7 @@ function loadViewer(): void {
 	// Start the scene download while the viewer's script loads. preload, not
 	// prefetch: Chrome checks a prefetch against default-src ('self'), which
 	// blocked it (the only CSP reports of 2026-10-23); a fetch preload is
-	// checked against connect-src, which lists assets.eleenai.xyz.
+	// checked against connect-src, which allows 'self'.
 	const preload = document.createElement("link");
 	preload.rel = "preload";
 	preload.as = "fetch";

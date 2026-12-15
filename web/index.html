@@ -19,8 +19,7 @@
     <link rel="preload" href="/favicon-192.png" as="image" fetchpriority="high">
     <link rel="preload" href="/scene-poster.webp" as="image" fetchpriority="high">
 
-    <!-- The scene: the R2 asset host and the viewer's CDN. -->
-    <link rel="preconnect" href="https://assets.eleenai.xyz" crossorigin>
+    <!-- The scene's viewer comes from its CDN; the scene itself from this origin. -->
     <link rel="preconnect" href="https://unpkg.com" crossorigin>
 
     <!-- Clerk is the one script we do not build that loads on every page. It stays
@@ -47,7 +46,7 @@
          Never filtered or tinted. aria-hidden: it is decoration. -->
     <div id="spline-bg" aria-hidden="true">
         <img id="scene-poster" src="/scene-poster.webp" alt="" width="1920" height="1080" decoding="async">
-        <spline-viewer loading="eager" url="https://assets.eleenai.xyz/r_4_x_bot.splinecode"></spline-viewer>
+        <spline-viewer loading="eager" url="/r_4_x_bot.splinecode"></spline-viewer>
     </div>
 
     <div id="spline-loader" aria-hidden="true">

@@ -354,8 +354,13 @@
 }
 
 /* Gradient text: each word paints its own slice of the line's gradient. */
+/* The heading's own gradient would paint a second, unmoving copy. */
+.clip-words {
+	background: none;
+}
+
 .clip-words .word {
-	background: inherit;
+	background: var(--grad);
 	background-size: var(--clip-w) 100%;
 	background-position: var(--clip-x) 0;
 	background-repeat: no-repeat;
