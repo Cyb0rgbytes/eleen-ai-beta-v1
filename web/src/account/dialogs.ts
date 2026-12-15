@@ -5,6 +5,7 @@
 import type { Usage, UsageBucket } from "../../../src/shared/account";
 import { t, type MessageKey } from "../i18n";
 import { installPrompt, isInstalled } from "../pwa/register";
+import { popNumber } from "../ui/effects";
 import { showToast } from "../ui/toast";
 import { button, el } from "../workspace/ui";
 
@@ -67,7 +68,10 @@ function drawUsage(body: HTMLElement, usage: Usage): void {
 		list.append(item);
 	}
 	const credits = el("p", "usage-credits");
-	credits.append(el("strong", undefined, t("usageCredits")), " ", t("usageCreditsValue", { count: usage.credits }));
+	const balance = el("span", "usage-credits-value");
+	balance.dataset.value = "0";
+	credits.append(el("strong", undefined, t("usageCredits")), " ", balance);
+	popNumber(balance, usage.credits, (count) => t("usageCreditsValue", { count }));
 	body.replaceChildren(
 		el("p", "ws-intro", t("usageIntro", { minutes: minutes(usage.resetSeconds) })),
 		list,

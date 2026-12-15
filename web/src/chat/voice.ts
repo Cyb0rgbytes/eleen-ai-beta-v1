@@ -18,6 +18,7 @@ import { ApiError, request } from "../api/client";
 import { isSignedIn } from "../auth/clerk";
 import { t } from "../i18n";
 import { setIcon } from "../ui/icons";
+import { swapIcon } from "../ui/effects";
 import { showToast } from "../ui/toast";
 import { createWaveformElement, startWaveform, type Waveform } from "./waveform";
 import type { ChatApi } from "./controller";
@@ -78,7 +79,7 @@ export function initVoice(chat: ChatApi): void {
 		button.classList.toggle("transcribing", state === "transcribing");
 		button.setAttribute("aria-pressed", String(state === "recording"));
 		button.disabled = state === "transcribing";
-		setIcon(button, state === "recording" ? "stop" : state === "transcribing" ? "circle-notch" : "microphone");
+		swapIcon(button, state === "recording" ? "stop" : state === "transcribing" ? "circle-notch" : "microphone");
 		const text = state === "recording" ? t("stopRecording") : state === "transcribing" ? t("transcribing") : t("recordVoice");
 		if (label) label.textContent = text;
 		button.title = text;

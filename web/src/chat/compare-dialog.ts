@@ -61,7 +61,7 @@ export function openCompareDialog(options: CompareDialogOptions): HTMLDialogElem
 	const boxes: HTMLInputElement[] = [];
 	options.choices.forEach((choice, index) => {
 		const row = el("label", "compare-option");
-		const box = el("input");
+		const box = el("input", "check-draw");
 		box.type = "checkbox";
 		box.value = choice.value;
 		box.id = `compare-option-${index}`;

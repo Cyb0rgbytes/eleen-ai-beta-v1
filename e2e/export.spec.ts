@@ -102,6 +102,8 @@ test("the menu works from the keyboard", async ({ page }) => {
 	await mockChat(page, REPLY);
 	await page.goto("/");
 	await send(page, "Keyboard only");
+	// A finished reply hands focus back to the composer; let that happen first.
+	await expect(page.locator("#user-input")).toBeFocused();
 	const button = page.getByRole("button", { name: "Export chat" });
 	await expect(button).toBeVisible();
 	await button.focus();

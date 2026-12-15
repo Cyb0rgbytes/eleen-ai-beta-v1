@@ -19,6 +19,7 @@ import { ApiError } from "../api/client";
 import { uploadFile, UploadError } from "../files/upload";
 import { t, type MessageKey } from "../i18n";
 import { icon } from "../ui/icons";
+import { shake, swapText } from "../ui/effects";
 import { showToast } from "../ui/toast";
 import {
 	addProjectFile,
@@ -99,13 +100,19 @@ export function openProjectForm(context: Pick<WorkspaceContext, "changed">): Pro
 			event.preventDefault();
 			save.disabled = true;
 			status.textContent = "";
+			const idle = save.textContent ?? "";
+			const label = el("span", "swap-text", idle);
+			save.replaceChildren(label);
+			swapText(label, t("consentSaving"));
 			try {
 				result = await createProject({ name: name.value, description: description.value, instructions: instructions.value });
 				context.changed("projects");
 				dialog.close();
 			} catch (error) {
 				save.disabled = false;
+				swapText(label, idle);
 				status.textContent = errorMessage(error);
+				shake(status);
 			}
 		});
 		document.body.append(dialog);

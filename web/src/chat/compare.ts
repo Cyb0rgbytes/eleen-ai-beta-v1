@@ -59,6 +59,25 @@ export function fallbackModelLabel(id: string | null): string {
 	return id.split("/").pop() || id;
 }
 
+const AVATAR_COLOURS = ["#635bf6", "#0891b2", "#9333ea", "#2b1f8f"];
+
+/** The models in this comparison, as lettered avatars that fan out on hover (effects.css). */
+function avatarStack(labels: readonly string[]): HTMLElement {
+	const list = el("ul", "avatar-stack");
+	list.setAttribute("aria-label", t("compareModels"));
+	labels.forEach((label, index) => {
+		const item = el("li");
+		item.dataset.name = label;
+		item.title = label;
+		item.tabIndex = 0;
+		item.setAttribute("aria-label", label);
+		item.style.setProperty("--avatar-bg", AVATAR_COLOURS[index % AVATAR_COLOURS.length] ?? "#635bf6");
+		item.textContent = [...label.trim()][0]?.toUpperCase() ?? "?";
+		list.append(item);
+	});
+	return list;
+}
+
 export function createCompareTurn(labels: readonly string[]): CompareTurn {
 	const turnId = `compare-${++counter}`;
 	const root = el("div", "compare-turn");
@@ -72,7 +91,7 @@ export function createCompareTurn(labels: readonly string[]): CompareTurn {
 	const titleText = el("span");
 	titleText.textContent = t("compareTurnLabel", { count: labels.length });
 	title.append(titleText);
-	head.append(title);
+	head.append(title, avatarStack(labels));
 
 	const tabs = el("div", "compare-tabs");
 	tabs.setAttribute("role", "tablist");

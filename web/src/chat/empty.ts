@@ -7,6 +7,7 @@
  * A card sends its prompt straight away, as a suggestion chip does.
  */
 import { t, type MessageKey } from "../i18n";
+import { revealWords, tilt } from "../ui/effects";
 import { icon, type IconName } from "../ui/icons";
 
 interface PromptCard {
@@ -53,7 +54,7 @@ export function createEmptyState(name: string | null): HTMLElement {
 	const hello = document.createElement("span");
 	hello.className = "empty-hello";
 	hello.dir = "auto";
-	hello.textContent = name ? t("helloName", { name }) : t("hello");
+	revealWords(hello, name ? t("helloName", { name }) : t("hello"), 120);
 	const ask = document.createElement("span");
 	ask.className = "empty-ask";
 	ask.dir = "auto";
@@ -81,6 +82,7 @@ export function createEmptyState(name: string | null): HTMLElement {
 		// The /imagine prefix is a command, not something to show.
 		body.textContent = t(card.prompt).replace(/^\/imagine\s+/, "");
 		button.append(glyph, title, body);
+		tilt(button);
 		cards.append(button);
 	});
 
@@ -90,6 +92,7 @@ export function createEmptyState(name: string | null): HTMLElement {
 
 /** Update the greeting in place when the user signs in or out. */
 export function setGreetingName(root: ParentNode, name: string | null): void {
-	const hello = root.querySelector(".empty-hello");
-	if (hello) hello.textContent = name ? t("helloName", { name }) : t("hello");
+	const hello = root.querySelector<HTMLElement>(".empty-hello");
+	const text = name ? t("helloName", { name }) : t("hello");
+	if (hello && hello.textContent !== text) revealWords(hello, text);
 }

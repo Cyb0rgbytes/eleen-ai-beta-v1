@@ -12,6 +12,7 @@
 import type { SearchHit } from "../../../src/shared/history";
 import { ApiError } from "../api/client";
 import { t } from "../i18n";
+import { dissolveText } from "../ui/effects";
 
 export const SEARCH_DEBOUNCE_MS = 250;
 export const SEARCH_MIN_CHARS = 2;
@@ -142,6 +143,7 @@ export function createSearch(options: SearchOptions): SidebarSearch {
 		clearTimeout(timer);
 		controller?.abort();
 		controller = null;
+		dissolveText(input, input.value);
 		input.value = "";
 		results.replaceChildren();
 		setActive(false);

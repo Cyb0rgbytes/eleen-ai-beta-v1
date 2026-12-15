@@ -526,6 +526,8 @@ export const en = {
 	libraryKindArtifact: "Artifacts",
 	libraryArtifactsEmpty: "Artifacts you make in chats show up here.",
 	// End workspace
+	planUpgraded: "You're on {plan} now. Enjoy the new models.",
+	compareModels: "Models in this comparison",
 } as const;
 
 export type MessageKey = keyof typeof en;

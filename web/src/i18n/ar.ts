@@ -520,4 +520,6 @@ export const ar: Partial<Record<MessageKey, string>> = {
 	libraryKindArtifact: "العناصر",
 	libraryArtifactsEmpty: "تظهر هنا العناصر التي تنشئها في المحادثات.",
 	// End workspace
+	planUpgraded: "أنت الآن على خطة {plan}. استمتع بالنماذج الجديدة.",
+	compareModels: "النماذج في هذه المقارنة",
 };

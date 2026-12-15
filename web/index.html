@@ -32,6 +32,11 @@
     <script type="module" src="/src/main.ts"></script>
 </head>
 <body>
+    <!-- The gooey filter for "+ Create" (styles/effects.css): drops of colour
+         blurred, then given a hard alpha edge, so they melt into each other. -->
+    <svg class="sr-only" width="0" height="0" aria-hidden="true" focusable="false">
+        <filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur"/><feColorMatrix in="blur" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="goo"/><feComposite in="SourceGraphic" in2="goo" operator="atop"/></filter>
+    </svg>
     <!-- The orb: drawn in CSS (web/src/styles/orb.css), never an image. -->
     <div class="app-orb orb-stage" aria-hidden="true">
         <div class="orb-halo"></div>
@@ -75,7 +80,7 @@
                 <img src="/favicon-192.png" class="logo-image" alt="EleenAI, your gateway to the realm of AI" width="40" height="40" fetchpriority="high">
                 <span class="wordmark" aria-hidden="true">EleenAI</span>
             </a>
-            <a id="studio-link" class="studio-link" href="/studio">New: EleenAI Studio</a>
+            <a id="studio-link" class="studio-link learn-more" href="/studio">New: EleenAI Studio</a>
         </header>
 
         <main class="chat-container">
@@ -125,9 +130,9 @@
 
         <footer>
             <p><span class="footer-owner">EleenAI &copy; 2026, by CSECNIX Technologies</span>
-                <a href="/privacy">Privacy</a>
-                <a href="/terms">Terms</a>
-                <a href="/cookies">Cookies</a>
+                <a class="learn-more" href="/privacy">Privacy</a>
+                <a class="learn-more" href="/terms">Terms</a>
+                <a class="learn-more" href="/cookies">Cookies</a>
                 <button type="button" class="link-button" data-cookie-settings>Cookie settings</button></p>
         </footer>
     </div>

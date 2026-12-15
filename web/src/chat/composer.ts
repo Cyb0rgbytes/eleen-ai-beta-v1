@@ -9,6 +9,8 @@
 import { ApiError, request } from "../api/client";
 import { t } from "../i18n";
 import { setIcon } from "../ui/icons";
+import { shake, swapIcon } from "../ui/effects";
+import { hasPendingUploads, hasReadyFiles } from "./attachments";
 import { pressFeedback } from "../ui/motion";
 import { showToast } from "../ui/toast";
 import type { ChatApi } from "./controller";
@@ -21,6 +23,8 @@ function autosize(input: HTMLTextAreaElement): void {
 
 export interface Composer {
 	setBusy(busy: boolean): void;
+	/** A send that did not go through. */
+	shake(): void;
 	/** Enable the controls. Called once auth has settled, whatever happened. */
 	enable(): void;
 }
@@ -41,10 +45,21 @@ export function initComposer(chat: ChatApi): Composer {
 	// Attach, drag and drop, paste (M5.2).
 	initAttachments();
 
+	// Nothing to send: the composer shakes its head instead of doing nothing.
+	const box = input.closest<HTMLElement>(".message-input") ?? input;
+	const nothingToSend = () => !input.value.trim() && !hasReadyFiles() && !hasPendingUploads();
+	const trySend = () => {
+		if (nothingToSend()) {
+			shake(box);
+			return;
+		}
+		void chat.sendMessage();
+	};
+
 	input.addEventListener("keydown", (event) => {
 		if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
 			event.preventDefault();
-			if (!streaming && !send.disabled) void chat.sendMessage();
+			if (!streaming && !send.disabled) trySend();
 		}
 	});
 
@@ -63,7 +78,7 @@ export function initComposer(chat: ChatApi): Composer {
 		if (streaming) {
 			if (performance.now() - busySince > STOP_GUARD_MS) chat.stop();
 		} else {
-			void chat.sendMessage();
+			trySend();
 		}
 	});
 
@@ -102,13 +117,14 @@ export function initComposer(chat: ChatApi): Composer {
 	}
 
 	return {
+		shake: () => shake(box),
 		setBusy(busy) {
 			streaming = busy;
 			if (busy) busySince = performance.now();
 			send.classList.toggle("is-stop", busy);
 			// Drives the light sweep along the composer's edge (motion.css).
 			input.closest(".message-input")?.classList.toggle("is-busy", busy);
-			setIcon(send, busy ? "stop" : "arrow-up");
+			swapIcon(send, busy ? "stop" : "arrow-up");
 			if (sendLabel) sendLabel.textContent = busy ? t("stop") : t("send");
 			send.title = busy ? t("stop") : t("send");
 			// The textarea stays editable while streaming so the next message

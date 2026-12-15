@@ -16,6 +16,7 @@
  *         .message-feedback > button[data-feedback]
  *         .message-usage
  */
+import { popNumber } from "../ui/effects";
 import { icon } from "../ui/icons";
 import { t } from "../i18n";
 import { prefersReducedMotion } from "../ui/motion";
@@ -233,6 +234,7 @@ export function createImageSkeleton(prompt: string): HTMLElement {
 	const frame = el("div", "skeleton-image");
 	const caption = el("span", "chat-image-caption");
 	caption.dir = "auto";
+	caption.classList.add("shimmer-text");
 	caption.textContent = t("generatingImage");
 	const label = el("span", "sr-only");
 	label.textContent = prompt;
@@ -307,7 +309,7 @@ function createReasoning(): ReasoningPanel {
 	const root = el("details", "reasoning");
 	root.open = true;
 	const summary = el("summary", "reasoning-summary");
-	const label = el("span", "reasoning-label");
+	const label = el("span", "reasoning-label shimmer-text");
 	label.textContent = t("reasoningLive");
 	// The ticking clock is for the eye; the live region would announce
 	// every second otherwise. The settled label carries the duration.
@@ -343,6 +345,7 @@ function createReasoning(): ReasoningPanel {
 			settled = true;
 			clearInterval(timer);
 			clock.remove();
+			label.classList.remove("shimmer-text");
 			label.textContent = saved ?? t("reasoningDone", { seconds: seconds() });
 			root.classList.add("is-done");
 			if (!touched) root.open = false;
@@ -488,8 +491,12 @@ export function createAssistantMessage(): AssistantView {
 			}
 			if (typeof options.credits === "number" && options.credits > 0) {
 				const cost = el("span", "message-usage message-credits");
-				cost.textContent = t("creditsCharged", { count: options.credits });
 				actions.append(cost);
+				// Counts up from nothing, with a pop, once it is in the page.
+				cost.dataset.value = "0";
+				const charged = options.credits;
+				requestAnimationFrame(() => popNumber(cost, charged, (count) => t("creditsCharged", { count })));
+				cost.textContent = t("creditsCharged", { count: charged });
 			}
 			body.append(actions);
 			return extracted;
@@ -524,6 +531,8 @@ export function createImageMessage(src: string, prompt: string): HTMLElement {
 	img.src = src;
 	img.alt = prompt;
 	img.loading = "lazy";
+	// The picture comes into focus where its skeleton was.
+	img.addEventListener("load", () => img.classList.add("reveal"), { once: true });
 	const caption = el("span", "chat-image-caption");
 	caption.dir = "auto";
 	caption.textContent = prompt;

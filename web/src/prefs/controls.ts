@@ -13,6 +13,7 @@
  */
 import { currentLang, setLang, t, type MessageKey } from "../i18n";
 import { setIcon, type IconName } from "../ui/icons";
+import { swapIcon } from "../ui/effects";
 import { writeLangPref, readLangPref } from "./lang";
 import { applyTheme, nextThemePref, readThemePref, watchSystemTheme, writeThemePref, type ThemePref } from "./theme";
 
@@ -63,7 +64,7 @@ function themeToggle(): HTMLButtonElement {
 
 	const render = () => {
 		applyTheme(pref);
-		setIcon(button, THEME_ICON[pref]);
+		swapIcon(button, THEME_ICON[pref]);
 		label.textContent = t(THEME_LABEL[pref]);
 		button.title = t(THEME_LABEL[pref]);
 		button.dataset.pref = pref;

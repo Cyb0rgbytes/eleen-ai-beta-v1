@@ -9,6 +9,7 @@
  * swaps the menu's items for the submenu's (Move to folder).
  */
 
+import { exitMorph } from "../ui/effects";
 import { icon } from "../ui/icons";
 import type { IconName } from "../ui/icons.data";
 
@@ -171,6 +172,7 @@ export function toggleMenu(
 		document.removeEventListener("pointerdown", outside, true);
 		trigger.setAttribute("aria-expanded", "false");
 		const hadFocus = menu.contains(document.activeElement);
+		exitMorph(menu);
 		menu.remove();
 		if (current?.element === menu) current = null;
 		if (restoreFocus || hadFocus) trigger.focus();
