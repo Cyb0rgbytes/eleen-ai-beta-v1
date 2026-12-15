@@ -37,10 +37,10 @@ test("the picker lists the tiers from /api/v1/models and sends the chosen one", 
 	await expect(page.getByRole("option", { name: /Fast.*Gemma 4 26B/ })).toHaveAttribute("aria-selected", "true");
 	await expect(page.getByRole("option", { name: /Smart.*Sign in/ })).toBeVisible();
 	await expect(page.getByRole("option", { name: /Reasoning.*Sign in/ })).toBeVisible();
-	// Other models show their provider and cost. Unified Billing is on
-	// (wrangler.jsonc), so third-party models are listed too, locked for a guest.
+	// Other models show their provider and cost; third-party ones are hidden
+	// while Unified Billing is off, as it is locally.
 	await expect(page.getByRole("option", { name: /Qwen 3\.8 27B.*Cloudflare · ~\d+ credits.*Sign in/ })).toBeVisible();
-	await expect(page.getByRole("option", { name: /GPT-5\.5/ })).toHaveCount(1);
+	await expect(page.getByRole("option", { name: /GPT-5\.5/ })).toHaveCount(0);
 
 	// GLM 4.7 Flash, the first model after the tiers, is open to guests.
 	for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");

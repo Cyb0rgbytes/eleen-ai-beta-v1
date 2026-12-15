@@ -17,7 +17,7 @@ function post(body: unknown, type = "application/json"): Request {
 const MP3 = new Uint8Array([0x49, 0x44, 0x33, 4, 0]);
 
 describe("handleSpeak", () => {
-	it("returns Aura's audio as MP3, uncached, through the gateway", async () => {
+	it("returns Aura's audio as MP3, uncached, without the gateway", async () => {
 		const env = envWith(async () => new Response(MP3, { headers: { "content-type": "audio/mpeg" } }));
 		const response = await handleSpeak(post({ text: "  Hello there.  " }), env);
 
@@ -29,7 +29,8 @@ describe("handleSpeak", () => {
 		const [model, input, options] = (env.AI.run as ReturnType<typeof vi.fn>).mock.calls[0]!;
 		expect(model).toBe("@cf/deepgram/aura-1");
 		expect(input).toEqual({ text: "Hello there.", speaker: "asteria", encoding: "mp3" });
-		expect(options).toMatchObject({ returnRawResponse: true, gateway: { id: "eleenai-gateway", skipCache: true } });
+		// A Workers AI model: called on the binding, not billed through the gateway.
+		expect(options).toEqual({ returnRawResponse: true });
 	});
 
 	it("refuses a body that is not JSON before any model call", async () => {

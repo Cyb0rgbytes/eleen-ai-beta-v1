@@ -13,6 +13,13 @@
  *
  * Chat skips the cache: it is per-user and streamed, so a hit would only ever
  * replay someone else's answer.
+ *
+ * Workers AI models (`@cf/...`) skip the gateway (2026-12-15). Once Unified
+ * Billing is switched on for the gateway, it bills every call through it,
+ * Cloudflare's own models included, to the Unified Billing balance; with no
+ * credits, chat, voice, speech and images all failed with error 2021. Called
+ * on the binding directly they run on the account's Workers AI allowance.
+ * Third-party models still need the gateway, and its credits.
  */
 import { Env } from "../types";
 
@@ -23,8 +30,14 @@ export interface GatewayMeta {
 	plan?: string;
 }
 
+/** Cloudflare's own models: run on the binding, not billed through the gateway. */
+export function isWorkersAiModel(model: string): boolean {
+	return model.startsWith("@cf/");
+}
+
 export function gatewayOptions(env: Env, meta?: GatewayMeta): AiOptions {
 	if (!env.AI_GATEWAY_ID) return {};
+	if (meta && isWorkersAiModel(meta.model)) return {};
 	const metadata: Record<string, string> | undefined = meta
 		? {
 				route: meta.route,
