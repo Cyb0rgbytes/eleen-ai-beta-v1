@@ -16,6 +16,7 @@ import { ApiError, request } from "../api/client";
 import { isSignedIn } from "../auth/clerk";
 import { t, type MessageKey } from "../i18n";
 import { setIcon, type IconName } from "../ui/icons";
+import { swapIcon, swapText } from "../ui/effects";
 import { extractMarkers } from "./markers";
 
 /** Matches the Worker's cap in src/ai/speak.ts. */
@@ -211,11 +212,16 @@ export function initVoiceOutToggle(speaker: Speaker): void {
 	const label = document.createElement("span");
 	label.className = "voice-out-label";
 
-	function render(mode: VoiceOut) {
+	function render(mode: VoiceOut, animate = false) {
 		const view = VOICE_OUT_VIEW[mode];
-		button!.replaceChildren(label);
-		setIcon(button!, view.icon);
-		label.textContent = t(view.label);
+		if (label.parentElement !== button) button!.replaceChildren(label);
+		if (animate) {
+			swapIcon(button!, view.icon);
+			swapText(label, t(view.label));
+		} else {
+			setIcon(button!, view.icon);
+			label.textContent = t(view.label);
+		}
 		button!.title = `${t("voiceOut")}: ${t(view.label)}`;
 		button!.dataset.mode = mode;
 	}
@@ -226,6 +232,6 @@ export function initVoiceOutToggle(speaker: Speaker): void {
 		const next = VOICE_OUT_ORDER[(VOICE_OUT_ORDER.indexOf(mode) + 1) % VOICE_OUT_ORDER.length]!;
 		setVoiceOut(next);
 		if (next === "off") speaker.stop();
-		render(next);
+		render(next, true);
 	});
 }

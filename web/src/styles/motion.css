@@ -3,7 +3,9 @@
  * here, on --ease, animating only transform and opacity. The only loops are
  * live-state indicators and the orb (orb.css): the skeleton
  * sheen while a reply or image is pending, the streaming rule while tokens
- * arrive, and the recording ring.
+ * arrive, and the recording ring. The micro-interactions (tilt, swaps,
+ * shake, dissolve, the menu morph, toast stack and the rest) are in
+ * effects.css, which is imported just before this file.
  */
 
 /* Which way "toward the inline-end" is, for transforms (which are physical). */
@@ -94,7 +96,7 @@
 @keyframes toast-in {
 	from {
 		opacity: 0;
-		transform: translateX(calc(16px * var(--dir-sign)));
+		transform: translateY(110%) scale(0.9);
 	}
 	to {
 		opacity: 1;
@@ -102,10 +104,12 @@
 	}
 }
 
+/* Out: shrink and fade, or keep going the way it was swiped (--swipe). */
 @keyframes toast-out {
 	to {
 		opacity: 0;
-		transform: translateX(calc(16px * var(--dir-sign)));
+		transform: translateX(var(--swipe, 0px)) scale(0.88);
+		filter: blur(2px);
 	}
 }
 
@@ -181,7 +185,7 @@
 }
 
 .toast {
-	animation: toast-in var(--dur-reveal) var(--ease) both;
+	animation: toast-in 560ms var(--spring) both;
 }
 
 .toast.fade-out {

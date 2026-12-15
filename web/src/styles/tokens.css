@@ -147,6 +147,8 @@
 
 	/* Motion (DESIGN.md section 8) */
 	--ease: cubic-bezier(0.16, 1, 0.3, 1);
+	/* A spring with one soft overshoot (effects.css: toasts, Like, switches). */
+	--spring: linear(0, 0.06 2.4%, 0.23 5.2%, 0.65 11%, 0.92 16%, 1.05 21%, 1.09 25%, 1.08 29%, 1.04 35%, 1 42%, 0.99 50%, 1 70%, 1);
 	--dur-state: 160ms;
 	--dur-reveal: 240ms;
 	--dur-panel: 320ms;

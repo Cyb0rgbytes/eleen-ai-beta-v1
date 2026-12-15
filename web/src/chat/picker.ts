@@ -25,6 +25,7 @@ import type { ModelTier, ModelsDocument, PublicModel } from "../../../src/shared
 import { fetchModels } from "../api/client";
 import { t, type MessageKey } from "../i18n";
 import { tierRank, type Tier } from "../../../src/shared/tiers";
+import { exitMorph } from "../ui/effects";
 import { icon } from "../ui/icons";
 
 const TIERS: readonly ModelTier[] = ["fast", "smart", "reasoning"];
@@ -349,6 +350,8 @@ export function initPicker(root: HTMLElement, options: PickerOptions): Picker {
 
 	function close({ restoreFocus = true } = {}) {
 		if (!isOpen()) return;
+		// A copy shrinks back toward the trigger; the popover hides at once.
+		exitMorph(popover, true);
 		popover.hidden = true;
 		trigger.setAttribute("aria-expanded", "false");
 		if (restoreFocus) trigger.focus();

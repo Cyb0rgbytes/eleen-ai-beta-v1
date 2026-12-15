@@ -1,0 +1,744 @@
+/*
+ * Micro-interactions (ui/effects.ts). Each answers a person's action or
+ * marks a real change of state; none is decoration on a timer. Imported
+ * just before motion.css, so motion.css's reduced-motion block (every
+ * animation and transition at 0 ms) still has the last word; the few rules
+ * that need more than that are in the reduced-motion block at the end.
+ *
+ * Mostly transform, opacity and filter. Two exceptions, both small and
+ * short-lived: the shimmer text sweeps a background, and the menu morph
+ * grows a clip-path.
+ */
+
+/* ── Shared ─────────────────────────────────────────────────────────────── */
+
+.swap-text {
+	display: inline-block;
+}
+
+/* An icon swapped into a control (swapIcon): blur and scale into focus. */
+@keyframes icon-swap {
+	from {
+		opacity: 0;
+		transform: scale(0.5);
+		filter: blur(4px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+		filter: blur(0);
+	}
+}
+
+.icon.swap-in {
+	animation: icon-swap 240ms var(--ease) both;
+}
+
+/* ── 1. 3D tilt: prompt cards lean toward the pointer ──────────────────── */
+
+.prompt-card.tilt {
+	transform-style: preserve-3d;
+}
+
+.prompt-card.tilt.is-tilting {
+	transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-2px);
+	transition-duration: 80ms;
+}
+
+.prompt-card.tilt.is-tilting:active {
+	transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(0.98);
+}
+
+/* The glare follows the pointer. */
+.prompt-card.tilt::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background: radial-gradient(
+		circle at var(--gx, 50%) var(--gy, 0%),
+		rgb(255 255 255 / 0.14),
+		transparent 55%
+	);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity var(--dur-state) var(--ease);
+}
+
+.prompt-card.tilt.is-tilting::before {
+	opacity: 1;
+}
+
+/* ── 5. Gooey plus: "+ Create" melts into a cross ──────────────────────── */
+
+.goo-plus {
+	position: relative;
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	inline-size: 22px;
+	block-size: 22px;
+}
+
+.goo-blobs {
+	position: absolute;
+	inset: 0;
+	filter: url("#goo");
+}
+
+.goo-blobs i {
+	position: absolute;
+	inset: 2px;
+	border-radius: 50%;
+	background: var(--accent);
+	transition: transform 420ms var(--ease);
+}
+
+.sidebar-create .goo-plus > .icon {
+	position: relative;
+	inline-size: 14px;
+	block-size: 14px;
+	margin: 0;
+	color: #fff;
+	transition: transform 320ms var(--ease);
+}
+
+.sidebar-create[aria-expanded="true"] .goo-plus > .icon {
+	transform: rotate(135deg);
+}
+
+/* The second drop pulls away toward the flyout and snaps back. */
+.sidebar-create[aria-expanded="true"] .goo-blobs i:nth-child(2) {
+	animation: goo-drip 520ms var(--ease);
+}
+
+.sidebar-create[aria-expanded="true"] .goo-blobs i:nth-child(3) {
+	animation: goo-drip 520ms var(--ease) 60ms;
+}
+
+@keyframes goo-drip {
+	45% {
+		transform: translateX(calc(16px * var(--dir-sign))) scale(0.6);
+	}
+}
+
+/* ── 7. Success check: the toast's tick draws itself ───────────────────── */
+
+.toast-check {
+	flex: none;
+	inline-size: 18px;
+	block-size: 18px;
+	color: var(--accent-2);
+}
+
+.toast-check circle,
+.toast-check path {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+}
+
+.toast-check circle {
+	animation: draw 360ms var(--ease) 80ms forwards;
+}
+
+.toast-check path {
+	animation: draw 280ms var(--ease) 360ms forwards;
+}
+
+@keyframes draw {
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+/* ── 8. Avatar group: the models in a comparison fan out ───────────────── */
+
+.avatar-stack {
+	display: inline-flex;
+	align-items: center;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.avatar-stack li {
+	position: relative;
+	display: inline-grid;
+	place-items: center;
+	inline-size: 26px;
+	block-size: 26px;
+	font-size: 0.7rem;
+	font-weight: 700;
+	color: #fff;
+	background: var(--avatar-bg, var(--accent));
+	border: 2px solid var(--bg);
+	border-radius: 50%;
+	transition: margin var(--dur-reveal) var(--ease), transform var(--dur-reveal) var(--ease);
+}
+
+.avatar-stack li + li {
+	margin-inline-start: -8px;
+}
+
+.avatar-stack:hover li + li,
+.avatar-stack:focus-within li + li {
+	margin-inline-start: 4px;
+}
+
+.avatar-stack li:hover,
+.avatar-stack li:focus-visible {
+	transform: translateY(-3px);
+}
+
+.avatar-stack li:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 1px;
+}
+
+/* Its name, on hover, as a small label above it. */
+.avatar-stack li::after {
+	content: attr(data-name);
+	position: absolute;
+	inset-block-end: calc(100% + 6px);
+	padding: 2px 6px;
+	font-size: 0.7rem;
+	font-weight: 500;
+	white-space: nowrap;
+	color: var(--text);
+	background: var(--surface-solid);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--r-xs);
+	opacity: 0;
+	transform: translateY(4px);
+	pointer-events: none;
+	transition:
+		opacity var(--dur-state) var(--ease),
+		transform var(--dur-state) var(--ease);
+}
+
+.avatar-stack li:hover::after,
+.avatar-stack li:focus-visible::after {
+	opacity: 1;
+	transform: none;
+}
+
+/* ── 9. Card stack: a project card is a pile of its chats ──────────────── */
+
+.ws-card-grid > li {
+	position: relative;
+	isolation: isolate;
+}
+
+.ws-card-grid > li::before,
+.ws-card-grid > li::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: var(--surface-solid);
+	border: 1px solid var(--line);
+	border-radius: var(--r-md);
+	opacity: 0;
+	transition:
+		transform var(--dur-reveal) var(--ease),
+		opacity var(--dur-reveal) var(--ease);
+}
+
+.ws-card-grid > li:has(.ws-card:hover)::before,
+.ws-card-grid > li:has(.ws-card:focus-visible)::before {
+	opacity: 0.7;
+	transform: translateY(6px) scale(0.95) rotate(calc(-1.5deg * var(--dir-sign)));
+}
+
+.ws-card-grid > li:has(.ws-card:hover)::after,
+.ws-card-grid > li:has(.ws-card:focus-visible)::after {
+	opacity: 0.45;
+	transform: translateY(11px) scale(0.9) rotate(calc(2deg * var(--dir-sign)));
+}
+
+.ws-card-grid .ws-card {
+	transition:
+		background-color var(--dur-state) var(--ease),
+		border-color var(--dur-state) var(--ease),
+		transform var(--dur-reveal) var(--ease);
+}
+
+.ws-card-grid .ws-card:hover,
+.ws-card-grid .ws-card:focus-visible {
+	transform: translateY(-3px);
+}
+
+/* ── 11. Dissolve: text leaving a field blurs and rises away ───────────── */
+
+.dissolve-ghost {
+	position: fixed;
+	z-index: 1001;
+	overflow: hidden;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	pointer-events: none;
+}
+
+.is-dissolving::placeholder {
+	color: transparent;
+}
+
+.dissolve-ghost span {
+	display: inline-block;
+	animation: dissolve 520ms var(--ease) forwards;
+	animation-delay: calc(min(var(--i, 0), 30) * 18ms);
+}
+
+@keyframes dissolve {
+	to {
+		opacity: 0;
+		transform: translateY(-10px) scale(0.96);
+		filter: blur(6px);
+	}
+}
+
+/* ── 12. Skeleton reveal: the reply and the picture come into focus ────── */
+
+@keyframes unblur {
+	from {
+		opacity: 0;
+		filter: blur(8px);
+		transform: scale(0.99);
+	}
+	to {
+		opacity: 1;
+		filter: blur(0);
+		transform: none;
+	}
+}
+
+.reveal {
+	animation: unblur 420ms var(--ease) backwards;
+}
+
+.thinking-indicator.is-leaving {
+	animation: skeleton-out 200ms var(--ease) forwards;
+}
+
+@keyframes skeleton-out {
+	to {
+		opacity: 0;
+		filter: blur(4px);
+	}
+}
+
+/* ── 13. Text reveal: the greeting rises word by word ──────────────────── */
+
+.reveal-words .word {
+	display: inline-block;
+	animation: word-rise 560ms var(--ease) both;
+	animation-delay: calc(var(--d, 0ms) + var(--i, 0) * 70ms);
+}
+
+@keyframes word-rise {
+	from {
+		opacity: 0;
+		transform: translateY(0.4em);
+		filter: blur(6px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+		filter: blur(0);
+	}
+}
+
+/* Gradient text: each word paints its own slice of the line's gradient. */
+.clip-words .word {
+	background: inherit;
+	background-size: var(--clip-w) 100%;
+	background-position: var(--clip-x) 0;
+	background-repeat: no-repeat;
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+}
+
+/* The heading itself no longer needs its own rise when its words do. */
+.empty-hello.reveal-words {
+	animation: none;
+}
+
+/* ── 14. Shimmer text: a label that is still working ───────────────────── */
+
+.shimmer-text {
+	color: transparent;
+	background: linear-gradient(
+			90deg,
+			var(--text-faint) 0 35%,
+			var(--text) 50%,
+			var(--text-faint) 65% 100%
+		)
+		0 0 / 250% 100%;
+	-webkit-background-clip: text;
+	background-clip: text;
+	animation: shimmer-text 1.8s linear infinite;
+}
+
+:root[dir="rtl"] .shimmer-text {
+	animation-direction: reverse;
+}
+
+@keyframes shimmer-text {
+	from {
+		background-position: 100% 0;
+	}
+	to {
+		background-position: 0 0;
+	}
+}
+
+/* ── 15. Organic shimmer: the image wait drifts like a nebula ──────────── */
+
+.skeleton-image {
+	isolation: isolate;
+}
+
+.skeleton-image::after {
+	inset: -30%;
+	inline-size: auto;
+	background:
+		radial-gradient(closest-side at 30% 40%, rgb(99 91 246 / 0.38), transparent),
+		radial-gradient(closest-side at 70% 60%, rgb(0 229 255 / 0.22), transparent),
+		radial-gradient(closest-side at 50% 85%, rgb(167 139 250 / 0.28), transparent);
+	filter: blur(18px);
+	transform: none;
+}
+
+.skeleton-image::after {
+	animation: organic-drift 5s ease-in-out infinite alternate;
+}
+
+@keyframes organic-drift {
+	0% {
+		transform: translate(-8%, -4%) rotate(0deg) scale(1);
+	}
+	50% {
+		transform: translate(6%, 5%) rotate(25deg) scale(1.12);
+	}
+	100% {
+		transform: translate(-3%, 8%) rotate(-15deg) scale(0.95);
+	}
+}
+
+/* ── 16. Dropdown morph: menus grow out of their trigger ───────────────── */
+
+@keyframes menu-morph {
+	from {
+		opacity: 0;
+		transform: scale(0.94);
+		clip-path: inset(0 0 calc(100% - 8px) 0 round var(--r-md));
+	}
+	to {
+		opacity: 1;
+		transform: none;
+		clip-path: inset(0 0 0 0 round var(--r-md));
+	}
+}
+
+@keyframes menu-morph-up {
+	from {
+		opacity: 0;
+		transform: scale(0.94);
+		clip-path: inset(calc(100% - 8px) 0 0 0 round var(--r-md));
+	}
+	to {
+		opacity: 1;
+		transform: none;
+		clip-path: inset(0 0 0 0 round var(--r-md));
+	}
+}
+
+.sidebar-menu {
+	transform-origin: top center;
+	animation: menu-morph 260ms var(--ease) both;
+}
+
+.model-popover:not([hidden]) {
+	transform-origin: bottom left;
+	animation: menu-morph-up 300ms var(--ease) both;
+}
+
+:root[dir="rtl"] .model-popover:not([hidden]) {
+	transform-origin: bottom right;
+}
+
+.create-flyout {
+	transform-origin: top left;
+	animation: menu-morph 280ms var(--ease) both;
+}
+
+:root[dir="rtl"] .create-flyout {
+	transform-origin: top right;
+}
+
+.is-exiting {
+	pointer-events: none;
+}
+
+/* ── 17. Toasts: a spring in, a stack, a swipe away ────────────────────── */
+
+.toast {
+	translate: 0 calc(var(--stack-offset, 0px) * -1);
+	scale: var(--stack-scale, 1);
+	transform-origin: bottom center;
+	touch-action: pan-y;
+	transition:
+		translate 360ms var(--spring),
+		scale 360ms var(--spring),
+		opacity var(--dur-reveal) var(--ease);
+}
+
+.toast.is-dragging {
+	transition: none;
+}
+
+/* ── 18. Like: the thumb pops, fills, and throws sparks ────────────────── */
+
+[data-feedback][aria-pressed="true"] .icon {
+	animation: like-pop 420ms var(--spring) both;
+}
+
+@keyframes like-pop {
+	0% {
+		transform: scale(1);
+	}
+	35% {
+		transform: scale(0.7) rotate(-12deg);
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+
+/* The fill: a soft disc of the accent swells behind the chosen thumb. */
+[data-feedback] {
+	position: relative;
+	isolation: isolate;
+}
+
+[data-feedback]::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: inherit;
+	background: var(--accent-soft);
+	transform: scale(0);
+	transition: transform 360ms var(--spring);
+}
+
+[data-feedback][aria-pressed="true"]::before {
+	transform: scale(1);
+}
+
+.burst {
+	position: absolute;
+	inset-block-start: 50%;
+	inset-inline-start: 50%;
+	inline-size: 0;
+	block-size: 0;
+	pointer-events: none;
+}
+
+.burst i {
+	position: absolute;
+	inset-block-start: -2px;
+	inset-inline-start: -2px;
+	inline-size: 4px;
+	block-size: 4px;
+	border-radius: 50%;
+	background: var(--accent-2);
+	animation: burst 560ms var(--ease) forwards;
+}
+
+.burst i:nth-child(even) {
+	background: var(--accent);
+}
+
+@keyframes burst {
+	from {
+		opacity: 1;
+		transform: rotate(var(--a)) translateX(4px) scale(1);
+	}
+	to {
+		opacity: 0;
+		transform: rotate(var(--a)) translateX(18px) scale(0.2);
+	}
+}
+
+/* ── 19. Learn more: the underline sweeps in, the caret steps onward ───── */
+
+.learn-more {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25em;
+	text-decoration: none;
+	background: linear-gradient(currentColor, currentColor) no-repeat;
+	background-size: 0% 1px;
+	background-position: 0 100%;
+	transition: background-size 300ms var(--ease);
+}
+
+:root[dir="rtl"] .learn-more {
+	background-position: 100% 100%;
+}
+
+.learn-more:hover,
+.learn-more:focus-visible {
+	background-size: 100% 1px;
+}
+
+.learn-more .icon {
+	inline-size: 0.85em;
+	block-size: 0.85em;
+	transition: transform var(--dur-state) var(--ease);
+}
+
+.learn-more:hover .icon,
+.learn-more:focus-visible .icon {
+	transform: translateX(calc(3px * var(--dir-sign)));
+}
+
+:root[dir="rtl"] .learn-more .icon[data-mirror] {
+	transform: scaleX(-1);
+}
+
+:root[dir="rtl"] .learn-more:hover .icon[data-mirror],
+:root[dir="rtl"] .learn-more:focus-visible .icon[data-mirror] {
+	transform: translateX(calc(3px * var(--dir-sign))) scaleX(-1);
+}
+
+/* ── 20. Checkbox: a drawn tick; switches squash and spring ────────────── */
+
+.check-draw {
+	appearance: none;
+	position: relative;
+	flex: none;
+	inline-size: 1.05rem;
+	block-size: 1.05rem;
+	margin: 0;
+	background: var(--field);
+	border: 1.5px solid var(--line-strong);
+	border-radius: 5px;
+	cursor: pointer;
+	transition:
+		background-color var(--dur-state) var(--ease),
+		border-color var(--dur-state) var(--ease),
+		transform var(--dur-state) var(--ease);
+}
+
+.check-draw:active {
+	transform: scale(0.88);
+}
+
+.check-draw:checked {
+	background: var(--accent);
+	border-color: var(--accent);
+}
+
+.check-draw:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.check-draw:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+/* The tick: two borders of a rotated box, revealed by a clip-path sweep. */
+.check-draw::after {
+	content: "";
+	position: absolute;
+	inset-block-start: 1px;
+	inset-inline-start: 0.32rem;
+	inline-size: 0.3rem;
+	block-size: 0.58rem;
+	border: solid #fff;
+	border-width: 0 2px 2px 0;
+	transform: rotate(45deg);
+	clip-path: inset(100% 0 0 0);
+	transition: clip-path 220ms var(--ease);
+}
+
+.check-draw:checked::after {
+	clip-path: inset(0 0 0 0);
+}
+
+/* Switches (privacy and cookie dialogs): the knob squashes as it travels. */
+.privacy-switch-input::before,
+.cookie-switch::before {
+	transition:
+		transform 360ms var(--spring),
+		translate 360ms var(--spring),
+		scale var(--dur-state) var(--ease),
+		background-color var(--dur-state) var(--ease);
+}
+
+.privacy-switch-input:active::before,
+.cookie-switch:active::before {
+	scale: 1.3 0.85;
+}
+
+/* ── Confetti canvas (ui/confetti.ts) ───────────────────────────────────── */
+
+.confetti-canvas {
+	position: fixed;
+	inset: 0;
+	z-index: 1001;
+	inline-size: 100vw;
+	block-size: 100vh;
+	pointer-events: none;
+}
+
+/* ── Reduced motion: the states stay, the movement goes ────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+	/* motion.css zeroes durations; a delayed start would still wait. */
+	*,
+	*::before,
+	*::after {
+		animation-delay: 0ms !important;
+		transition-delay: 0ms !important;
+	}
+
+	.toast-check circle,
+	.toast-check path {
+		animation: none;
+		stroke-dashoffset: 0;
+	}
+
+	.shimmer-text {
+		color: var(--text-dim);
+		background: none;
+	}
+
+	.skeleton-image::after {
+		animation: none;
+		transform: none;
+	}
+
+	.prompt-card.tilt.is-tilting,
+	.ws-card-grid .ws-card:hover,
+	.ws-card-grid > li::before,
+	.ws-card-grid > li::after {
+		transform: none;
+	}
+
+	.dissolve-ghost,
+	.burst,
+	.confetti-canvas {
+		display: none;
+	}
+}

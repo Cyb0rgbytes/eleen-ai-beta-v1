@@ -71,7 +71,7 @@ export function switchField(id: string, label: string, hint: string): Switch {
 
 /** A same-origin link to the policy page; it opens in a new tab so the dialog keeps its state. */
 export function policyLink(className: string): HTMLAnchorElement {
-	const a = el("a", className);
+	const a = el("a", `${className} learn-more`);
 	a.href = "/privacy";
 	a.target = "_blank";
 	a.rel = "noopener";

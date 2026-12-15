@@ -147,6 +147,8 @@ test("chooses two models, streams both lanes side by side, and continues with th
 
 	const turn = page.locator(".compare-turn");
 	await expect(turn).toHaveCount(1);
+	// The models in the comparison, as a stack of lettered avatars.
+	await expect(turn.getByRole("list", { name: "Models in this comparison" }).getByRole("listitem")).toHaveCount(2);
 	await expect(turn).toHaveAttribute("data-message-id", "a1-0");
 	// Columns at desktop width: both lanes visible, no tabs.
 	await expect(lane(page, 0)).toBeVisible();

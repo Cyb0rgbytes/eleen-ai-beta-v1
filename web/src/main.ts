@@ -30,6 +30,9 @@ import { initPrefs } from "./prefs/controls";
 import { initServiceWorker } from "./pwa/register";
 import { initSidebar } from "./sidebar";
 import { revealIn } from "./ui/motion";
+import { celebrate } from "./ui/effects";
+import { icon } from "./ui/icons";
+import { planRose } from "./account/plan-change";
 import { showToast } from "./ui/toast";
 import { initCookieNotice } from "./privacy/cookie-notice";
 import { registerWebMcp } from "./webmcp";
@@ -70,7 +73,13 @@ function applyAuth(state: AuthState): void {
 async function refreshPlan(): Promise<void> {
 	try {
 		const { getUsage } = await import("./account/api");
-		picker?.setPlan((await getUsage()).plan);
+		const { plan } = await getUsage();
+		picker?.setPlan(plan);
+		if (planRose(plan)) {
+			celebrate();
+			const name = { free: t("planFree"), pro: t("planPro"), max: t("planMax") }[plan];
+			showToast(t("planUpgraded", { plan: name }), "success", 6000);
+		}
 	} catch {
 		// The picker stays on Free's locks; the server enforces the plan anyway.
 	}
@@ -138,6 +147,7 @@ async function boot(): Promise<void> {
 			composer?.setBusy(busy);
 			jump.setBusy(busy);
 		},
+		onSendFailed: () => composer?.shake(),
 		emptyState,
 		labelFor: (modelId) => picker?.labelFor(modelId) ?? null,
 	});
@@ -185,7 +195,7 @@ async function boot(): Promise<void> {
 	const header = document.querySelector(".gateway-container > header");
 	if (header) revealIn(header);
 	const studioLink = document.getElementById("studio-link");
-	if (studioLink) studioLink.textContent = t("studioLink");
+	if (studioLink) studioLink.replaceChildren(t("studioLink"), icon("caret-right"));
 
 	initAuthControls();
 	renderAuth(authState());

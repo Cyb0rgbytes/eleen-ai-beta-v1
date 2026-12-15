@@ -16,6 +16,7 @@ import {
 } from "../../../src/shared/workspace";
 import { ApiError } from "../api/client";
 import { currentLang, t } from "../i18n";
+import { shake, swapText } from "../ui/effects";
 import { showToast } from "../ui/toast";
 import { createTask, deleteTask, listTasks, markTaskRead, patchTask, runTaskNow } from "./api";
 import type { MountView, WorkspaceContext } from "./shell";
@@ -135,6 +136,10 @@ export function openTaskForm(context: Pick<WorkspaceContext, "changed">, existin
 			};
 			save.disabled = true;
 			status.textContent = "";
+			const idle = save.textContent ?? "";
+			const label = el("span", "swap-text", idle);
+			save.replaceChildren(label);
+			swapText(label, t("consentSaving"));
 			try {
 				result = existing ? await patchTask(existing.id, input) : await createTask(input);
 				d.close();
@@ -142,7 +147,9 @@ export function openTaskForm(context: Pick<WorkspaceContext, "changed">, existin
 				context.changed("scheduled");
 			} catch (error) {
 				save.disabled = false;
+				swapText(label, idle);
 				status.textContent = errorMessage(error);
+				shake(status);
 			}
 		});
 

@@ -30,7 +30,7 @@ import { MAX_COMPARE_LANES } from "../../../src/shared/stream";
 import { ApiError, request, streamChat } from "../api/client";
 import { isSignedIn, openSignIn } from "../auth/clerk";
 import { t } from "../i18n";
-import { setIcon } from "../ui/icons";
+import { burst, dissolveText, swapIcon, swapText } from "../ui/effects";
 import { showToast } from "../ui/toast";
 import { openPlans } from "../account/open-plans";
 import { announceConversation, getHistoryState, isSavedMode, setHistoryState, subscribeHistory } from "../history/state";
@@ -85,6 +85,8 @@ interface SavedTurn {
 export interface ChatControllerOptions {
 	messages: HTMLElement;
 	onBusyChange(busy: boolean): void;
+	/** A send failed (the composer shakes). */
+	onSendFailed?(): void;
 	/** Builds the empty state shown before the first message and on a new chat. */
 	emptyState(): HTMLElement;
 	/** A registry model id's display name, from the picker's listing (compare lanes). */
@@ -178,7 +180,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 			reply.classList.toggle("is-speaking", speaking);
 			if (!button) return;
 			button.setAttribute("aria-pressed", String(speaking));
-			setIcon(button, speaking ? "stop" : "speaker-high");
+			swapIcon(button, speaking ? "stop" : "speaker-high");
 			const label = button.querySelector(".sr-only");
 			if (label) label.textContent = t(speaking ? "stopSpeaking" : "speak");
 			button.title = t(speaking ? "stopSpeaking" : "speak");
@@ -547,6 +549,8 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 
 	function clearInput(input: HTMLTextAreaElement | null, text: string | undefined) {
 		if (input && text === undefined) {
+			// The sent words dissolve out of the field as it empties.
+			dissolveText(input, input.value);
 			input.value = "";
 			input.dispatchEvent(new Event("input"));
 		}
@@ -735,6 +739,8 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 			const begin = () => {
 				if (started) return;
 				started = true;
+				// The skeleton gives way to the first words, which come into focus.
+				view.root.querySelector(".message-body")?.classList.add("reveal");
 				thinking.replaceWith(view.root);
 			};
 
@@ -783,6 +789,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 			if (failed !== null) {
 				status = "error";
 				view.fail(failed);
+				options.onSendFailed?.();
 			} else {
 				const extracted = view.finish(raw, {
 					completionTokens,
@@ -808,6 +815,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 		} catch (error) {
 			status = "error";
 			thinking.remove();
+			options.onSendFailed?.();
 			const notice = failureNotice(error);
 			if (notice) {
 				append(notice, { force: true });
@@ -1189,6 +1197,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 			});
 			feedback.classList.add("active");
 			feedback.setAttribute("aria-pressed", "true");
+			if (feedback.dataset.feedback === "up") burst(feedback);
 			rate(feedback.dataset.feedback === "up" ? "up" : "down");
 			showToast(t("feedbackThanks"), "success", 2000);
 			return;
@@ -1250,14 +1259,19 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 			showToast(t("copyFailed"), "error");
 			return;
 		}
-		const label = button.querySelector(".sr-only");
+		const label = button.querySelector<HTMLElement>(".sr-only, .copy-label");
+		const say = (text: string) => {
+			if (!label) return;
+			if (label.classList.contains("sr-only")) label.textContent = text;
+			else swapText(label, text);
+		};
 		button.classList.add("is-done");
-		setIcon(button, "check");
-		if (label) label.textContent = t("copied");
+		swapIcon(button, "check");
+		say(t("copied"));
 		setTimeout(() => {
 			button.classList.remove("is-done");
-			setIcon(button, "copy");
-			if (label) label.textContent = t(labelKey);
+			swapIcon(button, "copy");
+			say(t(labelKey));
 		}, 1500);
 	}
 

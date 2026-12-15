@@ -67,7 +67,8 @@ describe("the Create menu", () => {
 		const { root, trigger, key } = setup();
 		trigger.click();
 		key("Escape");
-		expect(root.querySelector(".create-flyout")).toBeNull();
+		// Only the inert copy that shrinks away (effects.ts exitMorph) may remain.
+		expect(root.querySelector(".create-flyout:not(.is-exiting)")).toBeNull();
 		expect(trigger.getAttribute("aria-expanded")).toBe("false");
 		expect(document.activeElement).toBe(trigger);
 	});

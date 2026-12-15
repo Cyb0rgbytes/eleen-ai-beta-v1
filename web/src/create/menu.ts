@@ -15,6 +15,7 @@ import type { ArtifactKind } from "../../../src/shared/artifacts";
 import { KIND_ICON } from "../artifacts/card";
 import { t, type MessageKey } from "../i18n";
 import { navigate } from "../nav/router";
+import { exitMorph } from "../ui/effects";
 import { icon } from "../ui/icons";
 import type { IconName } from "../ui/icons.data";
 import { WORKSPACE_CHANGED_EVENT } from "../workspace/shell";
@@ -116,7 +117,16 @@ export function createCreateButton(options: CreateOptions): HTMLElement {
 	trigger.setAttribute("aria-expanded", "false");
 	const label = document.createElement("span");
 	label.textContent = t("createButton");
-	trigger.append(icon("plus"), label, icon("caret-right"));
+	// The plus sits on drops of the accent that melt together through the
+	// #goo filter (index.html); opening turns it into a cross (effects.css).
+	const goo = document.createElement("span");
+	goo.className = "goo-plus";
+	const blobs = document.createElement("span");
+	blobs.className = "goo-blobs";
+	blobs.setAttribute("aria-hidden", "true");
+	blobs.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
+	goo.append(blobs, icon("plus"));
+	trigger.append(goo, label, icon("caret-right"));
 	wrap.append(trigger);
 
 	const startArtifact = (kind: ArtifactKind) => {
@@ -303,6 +313,7 @@ export function createCreateButton(options: CreateOptions): HTMLElement {
 			document.removeEventListener("pointerdown", outside, true);
 			trigger.setAttribute("aria-expanded", "false");
 			const hadFocus = flyout.contains(document.activeElement);
+			exitMorph(flyout);
 			flyout.remove();
 			if (openMenu?.close === close) openMenu = null;
 			if (focus || hadFocus) trigger.focus();
