@@ -107,6 +107,24 @@ test("Stop aborts a reply in flight and says so", async ({ page }) => {
 	release();
 });
 
+test("the chat works while the 3D viewer is still downloading", async ({ page }) => {
+	// The viewer is 2.3 MB. Module scripts run in document order, so a
+	// non-async viewer tag would hold the whole app back until it arrived.
+	let releaseViewer: () => void = () => {};
+	const viewerHeld = new Promise<void>((resolve) => (releaseViewer = resolve));
+	await page.route("https://unpkg.com/@splinetool/**", async (route) => {
+		await viewerHeld;
+		await route.continue().catch(() => {});
+	});
+	await page.route("**/api/chat/guest", (route) =>
+		route.fulfill({ headers: { "content-type": "text/event-stream" }, body: v2([["token", { text: "ready" }], ["done", {}]]) }),
+	);
+	await page.goto("/", { waitUntil: "domcontentloaded" });
+	await send(page, "hi");
+	await expect(page.locator(".assistant-message .message-body p").last()).toHaveText("ready", { timeout: 5000 });
+	releaseViewer();
+});
+
 test("a Login click before Clerk has loaded still opens the modal", async ({ page }) => {
 	test.skip(!/eleenai\.xyz/.test(process.env.E2E_BASE_URL ?? ""), "Clerk's production instance only serves the production origin");
 	// Hold the SDK back so the click lands before it exists.
@@ -261,13 +279,13 @@ test("our own resources raise no CSP report", async ({ page }) => {
 	await send(page, "hi");
 	await expect(page.locator(".assistant-message .message-body strong").last()).toHaveText("ok");
 	await page.waitForTimeout(500);
-	// Local dev cannot load production Clerk (origin
+	// Local dev cannot load the scene (R2 CORS) or production Clerk (origin
 	// check), so only reports about this origin's own resources count here.
 	const origin = new URL(page.url()).origin;
 	expect(reports.filter((r) => r.includes(origin) || /inline|eval/i.test(r))).toEqual([]);
 });
 
-test("loads no third-party script beyond Clerk", async ({ page }) => {
+test("loads no third-party script beyond Clerk and the Spline viewer", async ({ page }) => {
 	const scripts = new Set<string>();
 	page.on("request", (r) => {
 		if (r.resourceType() === "script") scripts.add(r.url());
@@ -279,7 +297,8 @@ test("loads no third-party script beyond Clerk", async ({ page }) => {
 
 	for (const url of scripts) {
 		const parsed = new URL(url);
-		// A blob: script must come from this page. Anything else must be a known host.
+		// The Spline viewer spawns its WebGL workers from blob: URLs it builds
+		// itself; worker-src allows blob:. Anything else must be a known host.
 		if (parsed.protocol === "blob:") {
 			expect(url.startsWith(`blob:${origin}/`), url).toBe(true);
 			continue;
@@ -287,11 +306,12 @@ test("loads no third-party script beyond Clerk", async ({ page }) => {
 		if (parsed.origin === origin) continue;
 		expect(parsed.protocol, url).toBe("https:");
 		// Clerk's SDK, its bot-protection bootstrap (Clerk Protect) and that
-		// bootstrap's loader on a random subdomain, and on production the Web
-		// Analytics beacon the zone injects.
+		// bootstrap's loader on a random subdomain, the pinned Spline viewer,
+		// and on production the Web Analytics beacon the zone injects. The
+		// CSP's script-src must list exactly these.
 		if (parsed.host.endsWith(".client.protect.clerk.com")) continue;
 		expect(
-			["clerk.eleenai.xyz", "cdn.protect.clerk.com", "static.cloudflareinsights.com"],
+			["clerk.eleenai.xyz", "cdn.protect.clerk.com", "unpkg.com", "static.cloudflareinsights.com"],
 			url,
 		).toContain(parsed.host);
 	}

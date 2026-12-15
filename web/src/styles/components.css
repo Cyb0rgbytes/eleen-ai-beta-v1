@@ -200,20 +200,6 @@ header {
 	gap: var(--sp-4);
 }
 
-/* The landing page's orb, small: the face of the assistant (orb.css). */
-.empty-orb {
-	--orb-scale: 0.3;
-	position: relative;
-	inline-size: 6rem;
-	aspect-ratio: 1;
-	margin-block-end: calc(-1 * var(--sp-3));
-}
-
-/* The scroller clips its overflow, so the small orb's halo stays inside it. */
-.empty-orb .orb-halo {
-	inset: -4%;
-}
-
 /* While the chat is empty, the greeting, the cards and the composer are one
    group, centred in the window, rather than greeting up top and composer
    pinned far below. The first message gives the scroller the room back. */
@@ -343,10 +329,6 @@ header {
 	.prompt-card-body {
 		-webkit-line-clamp: 2;
 		font-size: 0.75rem;
-	}
-
-	.empty-orb {
-		inline-size: 4.5rem;
 	}
 }
 

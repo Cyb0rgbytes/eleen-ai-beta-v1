@@ -102,8 +102,9 @@
 		overflow: visible;
 	}
 
-	.app-orb,
-	.empty-orb,
+	#spline-bg,
+	#spline-loader,
+	#chat-scrim,
 	.cookie-notice,
 	.auth-container,
 	#sidebar,

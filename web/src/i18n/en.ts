@@ -48,6 +48,7 @@ export const en = {
 	signIn: "Sign in",
 	/** The corner button, where a phone has little room. */
 	signInShort: "Sign in",
+	sceneLoading: "Loading 3D scene",
 	signUp: "Sign up for free",
 	logout: "Logout",
 	signInPrompt: "Sign in for higher limits and your own history.",

@@ -48,6 +48,12 @@ function translateStaticText(): void {
 		const settings = footer.querySelector("[data-cookie-settings]");
 		if (settings) settings.textContent = t("cookieSettings");
 	}
+	const loader = document.getElementById("spline-loader");
+	if (loader) {
+		// Keep the pulsing dot; replace only the words after it.
+		for (const node of [...loader.childNodes]) if (node.nodeType === Node.TEXT_NODE) node.remove();
+		loader.append(t("sceneLoading"));
+	}
 	const logo = document.querySelector<HTMLImageElement>(".logo-image");
 	if (logo) logo.alt = t("logoAlt");
 }

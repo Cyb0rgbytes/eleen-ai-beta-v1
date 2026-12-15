@@ -1,7 +1,7 @@
 /*
  * The orb: EleenAI's one signature visual, drawn in CSS and never an image.
- * Shared by the landing page (landing.css sizes and tilts .orb-stage) and
- * the app (layers.css places .app-orb). The markup is the same on both:
+ * Used by the landing page (landing.css sizes and tilts .orb-stage); the
+ * app has the Spline scene instead. The markup:
  *
  *   .orb-stage > .orb-halo, .ring.ring-a, .ring.ring-b,
  *                .orb > (.orb-core, .orb-shine)

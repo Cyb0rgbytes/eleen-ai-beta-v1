@@ -122,3 +122,43 @@ export function initServiceWorker(): void {
 	if (document.readyState === "complete") start();
 	else window.addEventListener("load", start, { once: true });
 }
+
+const RELOADED_KEY = "eleen.reloaded";
+const RELOAD_GUARD_MS = 60_000;
+
+/**
+ * A page from a build that has since been replaced asks for script files
+ * the deploy removed, and stops half-started. Reload once, past every cache:
+ * ask the service worker to update, then navigate with ?fresh= (main.ts
+ * drops it again). At most once a minute per tab, so a real outage cannot
+ * become a reload loop. web/public/prefs.js keeps its own copy, because it
+ * runs before this bundle exists. Returns whether it reloaded.
+ */
+export function reloadFresh(
+	win: Pick<Window, "location" | "sessionStorage" | "navigator"> = window,
+	now = Date.now(),
+): boolean {
+	let session: Storage | null = null;
+	try {
+		session = win.sessionStorage;
+		const raw = session.getItem(RELOADED_KEY);
+		const last = raw === null ? Number.NaN : Number(raw);
+		if (Number.isFinite(last) && now - last < RELOAD_GUARD_MS) return false;
+		session.setItem(RELOADED_KEY, String(now));
+	} catch {
+		// No storage, no guard: do not risk a loop.
+		return false;
+	}
+	const go = () => win.location.replace(`${win.location.pathname}?fresh=${now}${win.location.hash}`);
+	const sw = win.navigator.serviceWorker as ServiceWorkerContainer | undefined;
+	if (sw?.getRegistration) {
+		void sw
+			.getRegistration()
+			.then((registration) => registration?.update())
+			.catch(() => undefined)
+			.finally(go);
+	} else {
+		go();
+	}
+	return true;
+}
