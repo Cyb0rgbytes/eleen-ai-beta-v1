@@ -5,8 +5,9 @@
  * data-mirror, so it flips in RTL through the shared .icon rule.
  */
 
-/* ── The compare toggle in the composer's controls row ─────────────────── */
+/* ── The compare and search toggles in the composer's controls row ────── */
 
+#search-btn,
 #compare-btn {
 	display: inline-flex;
 	align-items: center;
@@ -20,23 +21,27 @@
 	border-radius: var(--r-pill);
 }
 
+#search-btn:hover,
 #compare-btn:hover {
 	background: var(--field);
 	border-color: var(--line-strong);
 }
 
+#search-btn[aria-pressed="true"],
 #compare-btn[aria-pressed="true"] {
 	color: var(--accent-text);
 	border-color: var(--accent-line);
 	background: var(--accent-soft);
 }
 
+#search-btn .icon,
 #compare-btn .icon {
 	inline-size: 1rem;
 	block-size: 1rem;
 }
 
 @media (max-width: 400px) {
+	.search-btn-label,
 	.compare-btn-label {
 		position: absolute;
 		inline-size: 1px;
@@ -343,6 +348,7 @@
 @media (pointer: coarse) {
 	.compare-tab,
 	.compare-continue,
+	#search-btn,
 	#compare-btn {
 		min-block-size: 44px;
 	}

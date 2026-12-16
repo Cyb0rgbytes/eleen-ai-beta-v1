@@ -37,6 +37,24 @@ export interface MetaPayload {
 	 * plan's context cap (src/ai/meter.ts). Sent only when some were.
 	 */
 	trimmed?: number;
+	/** Web search and pages read for this turn (src/ai/search.ts). Sent only when one was asked for. */
+	search?: SearchMeta;
+}
+
+export interface WebSource {
+	title: string;
+	url: string;
+}
+
+/**
+ * used: results reached the model. limited: the hourly search allowance was
+ * spent. failed: the search or every page read failed. In each case but
+ * `used` the reply is made without web results.
+ */
+export interface SearchMeta {
+	status: "used" | "limited" | "failed";
+	query?: string;
+	sources?: WebSource[];
 }
 
 /**

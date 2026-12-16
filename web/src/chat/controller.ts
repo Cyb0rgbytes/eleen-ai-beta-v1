@@ -26,7 +26,7 @@
  */
 import type { ChatMessage, ChatRequestBody, ResponseMode } from "../../../src/shared/chat";
 import type { ConversationSummary, MessageStatus, StoredMessage } from "../../../src/shared/history";
-import { MAX_COMPARE_LANES } from "../../../src/shared/stream";
+import { MAX_COMPARE_LANES, type SearchMeta } from "../../../src/shared/stream";
 import { ApiError, request, streamChat } from "../api/client";
 import { isSignedIn, openSignIn } from "../auth/clerk";
 import { t } from "../i18n";
@@ -61,6 +61,8 @@ import type { ArtifactKind } from "../../../src/shared/artifacts";
 
 /** Fired on document when the chat's artifact kind changes; detail.kind. */
 export const ARTIFACT_KIND_EVENT = "eleen:artifact-kind";
+/** The Search button's state changed (detail: { on }), including when a send used it up. */
+export const SEARCH_EVENT = "eleen:search";
 
 const MAX_HISTORY = 20;
 /** A branch switch is saved once the clicking stops. */
@@ -136,6 +138,9 @@ export interface ChatApi {
 	 */
 	setArtifactKind(kind: ArtifactKind | null): void;
 	artifactKind(): ArtifactKind | null;
+	/** Search the web for the next message only (2026-12, src/chat/web.ts). */
+	setSearch(on: boolean): void;
+	searchArmed(): boolean;
 	/** Reads replies aloud; shared with the composer's voice-out toggle. */
 	readonly speaker: Speaker;
 }
@@ -153,6 +158,17 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 	let modelLabel = "";
 	let artifactKind: ArtifactKind | null = null;
 	const announceKind = () => document.dispatchEvent(new CustomEvent(ARTIFACT_KIND_EVENT, { detail: { kind: artifactKind } }));
+	/** The user pressed Search: the next turn searches the web, then this clears. */
+	let searchNext = false;
+	const announceSearch = () => document.dispatchEvent(new CustomEvent(SEARCH_EVENT, { detail: { on: searchNext } }));
+	function takeSearch(): boolean {
+		const on = searchNext;
+		if (on) {
+			searchNext = false;
+			announceSearch();
+		}
+		return on;
+	}
 	/** Compare (M5.4): the models each new message goes to, or null. */
 	let compare: readonly CompareChoice[] | null = null;
 	/** Unsaved compare turns on the page, with each lane's text, for Continue. */
@@ -689,11 +705,17 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 		await runTurn({ save: { text, userNode, parentId: message.parentId } });
 	}
 
-	function requestBody(save: SavedTurn | undefined, voice: boolean, files: readonly FileRef[] = save?.files ?? []): ChatRequestBody {
+	function requestBody(
+		save: SavedTurn | undefined,
+		voice: boolean,
+		files: readonly FileRef[] = save?.files ?? [],
+		search = false,
+	): ChatRequestBody {
 		const shared = {
 			mode,
 			model,
 			...(voice ? { voice: true } : {}),
+			...(search ? { search: true } : {}),
 			...(files.length ? { files: files.map((f) => f.id) } : {}),
 			// Compare refuses an artifact kind; the compare path builds its own body.
 			...(artifactKind && !compare ? { artifact: artifactKind } : {}),
@@ -713,7 +735,8 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 	 * chat, from the tree on the server. Owns busy and the turn-complete event.
 	 */
 	async function runTurn({ voice = false, save, files }: SendOptions & { save?: SavedTurn; files?: FileRef[] } = {}): Promise<void> {
-		const thinking = createThinking();
+		const search = takeSearch();
+		const thinking = createThinking({ searching: search });
 		append(thinking, { force: true });
 		// Only the newest reply offers Regenerate.
 		messages.querySelectorAll(".regenerate-button").forEach((b) => b.remove());
@@ -726,6 +749,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 		let charged: number | undefined;
 		let status: MessageStatus = "complete";
 		let replyModel: string | null = null;
+		let searched: SearchMeta | undefined;
 		// S2: a turn that carried a file or was hardened (meta `contained`).
 		let contained = false;
 		if (save) dropSwitch();
@@ -745,13 +769,14 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 			};
 
 			try {
-				for await (const event of streamChat(requestBody(save, voice, files ?? save?.files), {
+				for await (const event of streamChat(requestBody(save, voice, files ?? save?.files, search), {
 					authenticated: isSignedIn(),
 					signal: controller.signal,
 				})) {
 					if (event.type === "meta") {
 						replyModel = event.data.model ?? null;
 						if (event.data.contained) contained = true;
+						if (event.data.search) searched = event.data.search;
 						if (save && at === epoch && event.data.conversationId && event.data.assistantMessageId) {
 							ids = { assistantId: event.data.assistantMessageId };
 							if (event.data.userMessageId) ids.userId = event.data.userMessageId;
@@ -794,6 +819,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 				const extracted = view.finish(raw, {
 					completionTokens,
 					...(charged !== undefined ? { credits: charged } : {}),
+					...(searched ? { search: searched } : {}),
 					stopped,
 					...(save && ids ? { stoppedNote: t("replyStoppedSaved") } : {}),
 				});
@@ -876,6 +902,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 			status: MessageStatus;
 			model: string | null;
 			id?: string;
+			search?: SearchMeta;
 		}
 		const lanes: LaneState[] = choices.map(() => ({ raw: "", reasoning: "", failed: null, ended: false, status: "complete", model: null }));
 		let userId: string | undefined;
@@ -894,6 +921,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 				if (stopped) lane.status = "stopped";
 				shown.view.finish(lane.raw, {
 					completionTokens: lane.completionTokens,
+					...(lane.search ? { search: lane.search } : {}),
 					stopped,
 					...(save && lane.id ? { stoppedNote: t("replyStoppedSaved") } : {}),
 				});
@@ -902,7 +930,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 		};
 
 		const body: ChatRequestBody = {
-			...requestBody(save, false, files),
+			...requestBody(save, false, files, takeSearch()),
 			compare: choices.map((c) => c.value),
 		};
 		delete body.model;
@@ -922,6 +950,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 					if (!lane || !shown) continue;
 					if (event.type === "meta") {
 						lane.model = event.data.model ?? null;
+						if (event.data.search) lane.search = event.data.search;
 						if (lane.model) shown.setLabel(modelName(lane.model));
 						if (save && at === epoch && event.data.conversationId && event.data.assistantMessageId) {
 							lane.id = event.data.assistantMessageId;
@@ -1184,6 +1213,10 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 
 		const chip = event.target.closest<HTMLElement>(".suggestion-chip, .prompt-card");
 		if (chip) {
+			if (chip.dataset.search === "true") {
+				searchNext = true;
+				announceSearch();
+			}
 			void sendMessage(chip.dataset.suggestion ?? chip.dataset.prompt ?? "");
 			return;
 		}
@@ -1303,6 +1336,11 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 			announceKind();
 		},
 		artifactKind: () => artifactKind,
+		setSearch: (on) => {
+			searchNext = on;
+			announceSearch();
+		},
+		searchArmed: () => searchNext,
 		speaker,
 	};
 }

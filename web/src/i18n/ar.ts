@@ -74,8 +74,8 @@ export const ar: Partial<Record<MessageKey, string>> = {
 	howCanIHelp: "كيف يمكنني مساعدتك اليوم؟",
 	cardExplainTitle: "اشرح مفهومًا",
 	cardExplainPrompt: "اشرح كيف يعمل التشفير بالمفتاح العام، مع تشبيه من الحياة اليومية.",
-	cardSecureTitle: "أمّن شيئًا",
-	cardSecurePrompt: "ما أهم خمس خطوات لتأمين شبكة Wi-Fi لشركة صغيرة؟",
+	cardNewsTitle: "ابحث في الويب",
+	cardNewsPrompt: "ما أبرز إعلانات الذكاء الاصطناعي هذا الأسبوع؟",
 	cardImageTitle: "أنشئ صورة",
 	cardImagePrompt: "/imagine ركن قراءة دافئ بجوار نافذة ممطرة، ضوء مصباح دافئ، لوحة رقمية",
 	cardCodeTitle: "اكتب شيفرة",
@@ -273,6 +273,14 @@ export const ar: Partial<Record<MessageKey, string>> = {
 	exportNothing: "لا يوجد ما يُصدَّر بعد.",
 	exportFailed: "تعذّر تصدير هذه المحادثة. حاول مرة أخرى.",
 	// End M5.3 export
+	// Web search in chat (2026-12)
+	search: "بحث",
+	searchButtonLabel: "البحث في الويب عن رسالتك التالية",
+	searchButtonOnLabel: "ستبحث رسالتك التالية في الويب. للإيقاف",
+	searchingWeb: "جارٍ البحث في الويب…",
+	searchedWeb: "تم البحث في الويب",
+	webSearchLimited: "بلغت حد البحث في الويب لهذه الساعة، لذا لا تتضمن هذه الإجابة نتائج من الويب.",
+	webSearchFailed: "لم ينجح البحث في الويب هذه المرة، لذا لا تتضمن هذه الإجابة نتائج من الويب.",
 	// M5.4 compare
 	compare: "مقارنة",
 	compareOn: "مقارنة {count}",

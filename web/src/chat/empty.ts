@@ -14,11 +14,13 @@ interface PromptCard {
 	icon: IconName;
 	title: MessageKey;
 	prompt: MessageKey;
+	/** Send it with web search on. */
+	search?: true;
 }
 
 const CARDS: readonly PromptCard[] = [
 	{ icon: "lightbulb", title: "cardExplainTitle", prompt: "cardExplainPrompt" },
-	{ icon: "shield-check", title: "cardSecureTitle", prompt: "cardSecurePrompt" },
+	{ icon: "globe", title: "cardNewsTitle", prompt: "cardNewsPrompt", search: true },
 	{ icon: "image", title: "cardImageTitle", prompt: "cardImagePrompt" },
 	{ icon: "code", title: "cardCodeTitle", prompt: "cardCodePrompt" },
 ];
@@ -53,6 +55,7 @@ export function createEmptyState(name: string | null): HTMLElement {
 		button.setAttribute("role", "listitem");
 		button.style.setProperty("--i", String(index + 2));
 		button.dataset.prompt = t(card.prompt);
+		if (card.search) button.dataset.search = "true";
 
 		const glyph = icon(card.icon);
 		const title = document.createElement("span");

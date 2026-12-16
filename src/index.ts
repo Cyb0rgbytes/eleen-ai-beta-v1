@@ -55,6 +55,8 @@ import { MEDIA_FILE_PREFIX } from "./media/signed";
 import { handlePaymentWebhook, WEBHOOK_PREFIX } from "./billing/webhook";
 import { FileNotFound, loadTurnFiles } from "./files/chat";
 import { buildFileContext } from "./files/context";
+import { webForTurn } from "./chat/web";
+import { groundedSearch } from "./ai/search";
 import { ensureAccount, memoryProfile, rememberFromTurn } from "./chat/memory";
 import {
 	HistoryNotFound,
@@ -73,6 +75,7 @@ import type { SavedTurnMeta } from "./shared/history";
 import { handleTranscribe } from "./ai/voice";
 import { handleSpeak } from "./ai/speak";
 import { gatewayOptions } from "./ai/gateway";
+import { GEMINI_API_BASE, GEMINI_IMAGE_MODEL, GEMINI_TEXT_MODEL, geminiHeaders } from "./ai/gemini";
 import { replyText } from "./ai/output";
 import { projectContext, touchProject } from "./db/projects";
 import { saveGeneratedImage } from "./db/media-items";
@@ -124,39 +127,11 @@ const MODEL_ID = UTILITY_MODEL.id as "@cf/zai-org/glm-4.7-flash";
 /** Fallback image generation model */
 const FALLBACK_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 
-/** Gemini API base URL */
-const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
-
-/**
- * Gemini models. `gemini-2.0-flash-exp`, which used to serve every call here,
- * was retired from the API (404 as of 2026-10-16), and the 2.5 family refuses
- * new projects. Verified live against the production key on that date:
- * 3.6-flash answers text and image-input requests on the free tier. Grounded
- * search and image output are refused with 429 until the Google project has
- * billing, so search fails and image generation falls through to Flux.
- */
-const GEMINI_TEXT_MODEL = "gemini-3.6-flash"; // vision, grounded search
-const GEMINI_IMAGE_MODEL = "gemini-3.1-flash-image"; // supports responseModalities: ["IMAGE"]
-
 // The former requestTooLarge/payloadTooLarge pair is gone. Both read
 // content-length, which a chunked request simply omits — so the check was
 // trivially bypassed by the requests most worth checking. src/lib/validate.ts
 // inspects the parsed body instead, which is the only thing that reflects
 // what was actually sent.
-
-/**
- * Headers for a Gemini call.
- *
- * The key travels in a header rather than the `?key=` query parameter it used
- * to use. Query strings land in access logs, proxy logs, and error reports —
- * a credential in one is a credential leaked to everything that keeps them.
- */
-function geminiHeaders(env: Env): Record<string, string> {
-	return {
-		"Content-Type": "application/json",
-		"x-goog-api-key": env.GEMINI_API_KEY,
-	};
-}
 
 // ─── Log hygiene (final audit #14) ──────────────────────────────────────────
 // Logs keep what an operator needs to act, and no more: no prompts, file
@@ -232,8 +207,8 @@ When the user uploads an image or document, analyze it thoroughly:
 - For images: describe what you see, identify objects, text, people, scenes, and provide insights.
 - For documents: summarize key points, extract important data, and answer questions about the content.
 
-WEB SEARCH GROUNDING:
-When your response includes information from web search, cite your sources clearly using markdown links.
+WEB RESULTS:
+Some turns include a WEB RESULTS block from a web search, or the text of a web page the user linked to. Use them for current facts and cite the sources you rely on as markdown links, using only the addresses given there. Never invent a source or a URL. If no WEB RESULTS block or page text is present, you have not searched the web: do not say you did, and say so if the user needs information more recent than you know.
 
 FOLLOW-UP SUGGESTIONS:
 End every response with two or three short follow-up questions the user is likely to want next, written from the user's point of view and in the user's language, each under 60 characters:
@@ -242,7 +217,6 @@ End every response with two or three short follow-up questions the user is likel
 TOOL STATUS INDICATORS:
 When performing special operations, include these markers at the START of your response:
 - [TOOL:think] — when doing complex reasoning
-- [TOOL:search] — when using web search
 - [TOOL:vision] — when analyzing an image
 - [TOOL:generate] — when generating an image`;
 
@@ -1086,9 +1060,29 @@ export async function handleChatRequest(
 			console.warn("Withheld file contents that looked like injection", { user: await logUser(userId), matched: fileContext.matched });
 		}
 
-		const harden = assessment.harden || forgedPriming || (fileContext?.harden ?? false);
-		// S2: a turn with file context or hardened: no memory extraction, and the client asks before an [IMG_GEN].
-		const contained = harden || Boolean(fileContext?.messages.length);
+		// 1c. The web (src/chat/web.ts): a search when the user pressed Search
+		//     or the message needs current facts, and the pages it links to.
+		//     Screened and wrapped like file contents. Artifact and file turns
+		//     search only on request.
+		const web = latestUser
+			? await webForTurn({
+					env,
+					ctx,
+					request,
+					userId,
+					text: latestUser.content,
+					forced: body.search === true,
+					auto: !body.artifact && !fileIds.length,
+					nonce,
+				})
+			: null;
+		if (web?.matched.length) {
+			console.warn("Web content that looked like injection", { user: await logUser(userId), matched: web.matched });
+		}
+
+		const harden = assessment.harden || forgedPriming || (fileContext?.harden ?? false) || (web?.harden ?? false);
+		// S2: a turn with file or web context, or hardened: no memory extraction, and the client asks before an [IMG_GEN].
+		const contained = harden || Boolean(fileContext?.messages.length) || Boolean(web?.messages.length);
 
 		if (harden) {
 			console.warn("Hardened response for suspicious input", {
@@ -1118,11 +1112,12 @@ export async function handleChatRequest(
 		// 3. (Inline base64 attachments were retired in the final audit; files
 		//    arrive only as uploads, below.)
 
-		// 3b. Uploaded files, just before the newest user turn.
-		if (fileContext?.messages.length) {
+		// 3b. Uploaded files and web results, just before the newest user turn.
+		const context = [...(fileContext?.messages ?? []), ...(web?.messages ?? [])];
+		if (context.length) {
 			let lastUser = messages.length - 1;
 			while (lastUser > 0 && messages[lastUser]?.role !== "user") lastUser--;
-			messages.splice(Math.max(lastUser, 0), 0, ...fileContext.messages);
+			messages.splice(Math.max(lastUser, 0), 0, ...context);
 		}
 
 		// 4. Wrap each user turn so the model can tell data from instruction.
@@ -1193,6 +1188,7 @@ export async function handleChatRequest(
 				plan,
 				...(trimmed.dropped ? { trimmed: trimmed.dropped } : {}),
 				...(turnFiles?.refs.length ? { files: turnFiles.refs } : {}),
+				...(web ? { search: web.meta } : {}),
 			});
 			if (consent.memory && !plan?.replyTo && !contained) {
 				ctx.waitUntil(rememberFromTurn(env, userId, recentTurns, facts, compared.saved?.userMessageId ?? null));
@@ -1259,6 +1255,7 @@ export async function handleChatRequest(
 					...(saved ?? {}),
 					...(contained ? { contained: true } : {}),
 					...(trimmed.dropped ? { trimmed: trimmed.dropped } : {}),
+					...(web ? { search: web.meta } : {}),
 				},
 				observer: combineObservers(collector?.observer, tracker.observer),
 				finish: tracker.finish,
@@ -1504,41 +1501,8 @@ export async function handleWebSearch(
 
 		const query = validatePrompt(await request.json(), "query", MAX_QUERY_CHARS);
 
-		const geminiUrl = `${GEMINI_API_BASE}/models/${GEMINI_TEXT_MODEL}:generateContent`;
-
-		const response = await fetch(geminiUrl, {
-			method: "POST",
-			headers: geminiHeaders(env),
-			body: JSON.stringify({
-				contents: [{
-					parts: [{ text: query.trim() }],
-				}],
-				tools: [{ googleSearch: {} }],
-				generationConfig: { maxOutputTokens: 1024 },
-			}),
-		});
-
-		if (!response.ok) {
-			const errText = await response.text().catch(() => "");
-			throw new Error(`Gemini search API returned ${response.status}: ${upstreamText(errText)}`);
-		}
-
-		const data = (await response.json()) as any;
-		const answer = data.candidates?.[0]?.content?.parts?.[0]?.text || "No results found.";
-		const groundingMetadata = data.candidates?.[0]?.groundingMetadata;
-
-		// Extract source URLs if available
-		const sources: { title: string; url: string }[] = [];
-		if (groundingMetadata?.groundingChunks) {
-			for (const chunk of groundingMetadata.groundingChunks) {
-				if (chunk.web?.uri) {
-					sources.push({
-						title: chunk.web.title || chunk.web.uri,
-						url: chunk.web.uri,
-					});
-				}
-			}
-		}
+		const { answer: text, sources } = await groundedSearch(env, query);
+		const answer = text || "No results found.";
 
 		return new Response(
 			JSON.stringify({ answer, sources }),

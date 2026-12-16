@@ -64,6 +64,8 @@ export interface ChatRequestBody {
 	 * Signed-in only; not combined with `compare`.
 	 */
 	artifact?: ArtifactKind;
+	/** Search the web for this turn (the composer's Search button). */
+	search?: boolean;
 }
 
 /** 403 body when the requested model is not available to this caller. */
