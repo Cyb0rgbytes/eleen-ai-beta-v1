@@ -153,6 +153,21 @@ describe("robustness", () => {
 		}
 	});
 
+	it("keeps the web search only in its known shape", () => {
+		const search = {
+			status: "used",
+			query: "q",
+			sources: [{ title: "A", url: "https://a.example/" }, { title: 1, url: "https://b.example/" }, null],
+		};
+		expect(parseFrame("meta", JSON.stringify({ search }))).toEqual({
+			type: "meta",
+			data: { protocol: 2, search: { status: "used", query: "q", sources: [{ title: "A", url: "https://a.example/" }] } },
+		});
+		for (const value of ['{"status":"pwned"}', '"used"', "null", "[]"]) {
+			expect(parseFrame("meta", `{"search":${value}}`)).toEqual({ type: "meta", data: { protocol: 2 } });
+		}
+	});
+
 	it("keeps the saved-chat ids, and only as non-empty strings", () => {
 		expect(parseFrame("meta", '{"conversationId":"c1","userMessageId":"u1","assistantMessageId":"a1"}')).toEqual({
 			type: "meta",

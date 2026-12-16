@@ -16,6 +16,7 @@ import { authState, initAuth, openSignIn, type AuthState } from "./auth/clerk";
 import { initAuthControls, renderAuth } from "./auth/controls";
 import { initComposer, type Composer } from "./chat/composer";
 import { initCompareToggle, type CompareToggle } from "./chat/compare-toggle";
+import { initSearchToggle } from "./chat/search-toggle";
 import { createChat, type ChatApi } from "./chat/controller";
 import { createEmptyState, setGreetingName } from "./chat/empty";
 import { initJumpPill } from "./chat/jump";
@@ -194,6 +195,8 @@ async function boot(): Promise<void> {
 				}),
 			) ?? null;
 	}
+	const searchButton = document.getElementById("search-btn");
+	if (searchButton instanceof HTMLButtonElement) safely("Search", () => initSearchToggle(searchButton, chat));
 	const compareButton = document.getElementById("compare-btn");
 	if (compareButton instanceof HTMLButtonElement) {
 		compareToggle =

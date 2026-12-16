@@ -32,6 +32,7 @@ import { trackMeter, type Meter } from "../ai/meter";
 import type { Tier } from "../lib/tiers";
 import { CompareTurnMeta, SavedTurnPlan, commitCompareTurn, createReplyCollector, finishSavedTurn, recordReply } from "./saved";
 import type { FileRef } from "../shared/files";
+import type { SearchMeta } from "../shared/stream";
 
 /** What a lane says when its model failed to start or broke off. */
 export const LANE_FAILED = "This model could not finish its answer. Try again.";
@@ -122,6 +123,8 @@ export interface CompareRun {
 	files?: FileRef[];
 	/** Oldest turns left out to fit the context cap, for each lane's meta. */
 	trimmed?: number;
+	/** The turn's web search, shared by every lane (src/chat/web.ts). */
+	search?: SearchMeta;
 }
 
 /**
@@ -165,6 +168,7 @@ export async function runCompare(run: CompareRun): Promise<{ body: ReadableStrea
 			model: spec.id,
 			tier: spec.tier,
 			...(run.trimmed ? { trimmed: run.trimmed } : {}),
+			...(run.search ? { search: run.search } : {}),
 			...(saved
 				? {
 						conversationId: saved.conversationId,

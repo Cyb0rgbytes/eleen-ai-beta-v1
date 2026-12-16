@@ -112,6 +112,8 @@ export function validateChatBody(raw: unknown): {
 	files?: string[];
 	/** Make or edit an artifact of this kind (2026-12, src/shared/artifacts.ts). */
 	artifact?: ArtifactKind;
+	/** The user pressed Search: search the web for this turn (src/ai/search.ts). */
+	search?: boolean;
 } {
 	const failures: ValidationFailure[] = [];
 	const body = (raw ?? {}) as Record<string, unknown>;
@@ -247,6 +249,10 @@ export function validateChatBody(raw: unknown): {
 		}
 	}
 
+	if (body.search !== undefined && typeof body.search !== "boolean") {
+		failures.push({ field: "search", message: "must be a boolean" });
+	}
+
 	if (failures.length) throw new ValidationError(failures);
 	if (!messages.length && !regenerate) {
 		throw new ValidationError([
@@ -267,6 +273,7 @@ export function validateChatBody(raw: unknown): {
 		compare,
 		files: files?.length ? files : undefined,
 		artifact: isArtifactKind(body.artifact) ? body.artifact : undefined,
+		search: body.search === true ? true : undefined,
 	};
 }
 

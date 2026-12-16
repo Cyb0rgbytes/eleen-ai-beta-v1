@@ -11,7 +11,7 @@
  * malformed JSON are skipped rather than thrown, because one bad frame
  * should not cost the rest of the reply.
  */
-import type { StreamEvent, StreamEventName } from "../../../src/shared/stream";
+import type { SearchMeta, StreamEvent, StreamEventName, WebSource } from "../../../src/shared/stream";
 import { MAX_COMPARE_LANES, STREAM_EVENT_NAMES } from "../../../src/shared/stream";
 
 export type { StreamEvent } from "../../../src/shared/stream";
@@ -85,6 +85,7 @@ export function parseFrame(eventName: string | null, data: string): StreamEvent 
 					...(id(parsed.compareGroup) ? { compareGroup: parsed.compareGroup as string } : {}),
 					...(parsed.contained === true ? { contained: true as const } : {}),
 					...(typeof parsed.trimmed === "number" && parsed.trimmed > 0 ? { trimmed: parsed.trimmed } : {}),
+					...searchMeta(parsed.search),
 					...lane,
 				},
 			};
@@ -157,4 +158,23 @@ export async function* readEvents(
 		signal?.removeEventListener("abort", onAbort);
 		reader.releaseLock();
 	}
+}
+
+/** meta.search, taken only in the shape the server sends: a known status, strings, at most six sources. */
+function searchMeta(value: unknown): { search?: SearchMeta } {
+	if (!value || typeof value !== "object") return {};
+	const raw = value as Record<string, unknown>;
+	if (raw.status !== "used" && raw.status !== "limited" && raw.status !== "failed") return {};
+	const search: SearchMeta = { status: raw.status };
+	if (typeof raw.query === "string") search.query = raw.query.slice(0, 200);
+	if (Array.isArray(raw.sources)) {
+		search.sources = raw.sources
+			.filter(
+				(s): s is { title: string; url: string } =>
+					!!s && typeof s === "object" && typeof (s as WebSource).title === "string" && typeof (s as WebSource).url === "string",
+			)
+			.slice(0, 6)
+			.map((s) => ({ title: s.title.slice(0, 200), url: s.url.slice(0, 2_000) }));
+	}
+	return { search };
 }

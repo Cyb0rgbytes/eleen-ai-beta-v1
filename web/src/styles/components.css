@@ -728,6 +728,86 @@ header {
 	color: var(--text-faint);
 }
 
+/* Web search (2026-12): what the web gave a reply, under its text. */
+.web-sources {
+	margin-block-start: var(--sp-2);
+}
+
+.web-sources-label,
+.thinking-label {
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+	margin: 0;
+	font-size: var(--fs-xs);
+	color: var(--text-faint);
+}
+
+.web-sources-label .icon,
+.thinking-label .icon {
+	inline-size: 0.95em;
+	block-size: 0.95em;
+}
+
+.thinking-label {
+	margin-block-end: var(--sp-1);
+	color: var(--accent-text);
+}
+
+/* .message ol indents lists; this one sits flush under its label. */
+.message .web-source-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--sp-1);
+	margin: 0;
+	margin-block-start: var(--sp-1);
+	padding: 0;
+	list-style: none;
+}
+
+.web-source {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	max-inline-size: 16rem;
+	padding-block: 0.3rem;
+	padding-inline: 0.35rem 0.7rem;
+	font-size: 0.78rem;
+	color: var(--text-dim);
+	text-decoration: none;
+	background: var(--field);
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
+}
+
+.web-source:hover,
+.web-source:focus-visible {
+	color: var(--text);
+	border-color: var(--line-strong);
+}
+
+.web-source-number {
+	display: inline-grid;
+	place-items: center;
+	min-inline-size: 1.3rem;
+	block-size: 1.3rem;
+	font-size: 0.7rem;
+	font-variant-numeric: tabular-nums;
+	color: var(--accent-text);
+	background: var(--accent-soft);
+	border-radius: var(--r-pill);
+}
+
+.web-source-host {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.web-note {
+	margin-block-start: var(--sp-2);
+}
+
 .message-error {
 	display: flex;
 	align-items: flex-start;

@@ -25,6 +25,7 @@ import { extractMarkers, type Extracted } from "./markers";
 import { renderMarkdown } from "./markdown";
 import { splitArtifacts, type ParsedArtifact } from "../../../src/shared/artifacts";
 import { artifactCards, openArtifact } from "../artifacts/card";
+import type { SearchMeta } from "../../../src/shared/stream";
 
 /**
  * How long newly arrived text takes to fade in while a reply streams. The
@@ -202,18 +203,74 @@ export function setBranchNav(turn: HTMLElement, position: BranchPosition | null)
  * becomes (DESIGN.md principle 7), not a spinner. Same grid as an assistant
  * turn, so the reply replaces it without the layout moving.
  */
-export function createThinking(): HTMLElement {
+export function createThinking(options: { searching?: boolean } = {}): HTMLElement {
 	const root = el("div", "thinking-indicator");
 	root.setAttribute("role", "status");
 	const panel = el("div", "skeleton-panel");
+	if (options.searching) {
+		const searching = el("p", "thinking-label");
+		searching.append(icon("globe"));
+		const text = el("span");
+		text.textContent = t("searchingWeb");
+		searching.append(text);
+		panel.append(searching);
+	}
 	for (const width of ["92%", "78%", "54%"]) {
 		const line = el("div", "skeleton-line");
 		line.style.inlineSize = width;
 		panel.append(line);
 	}
 	const label = el("span", "sr-only");
-	label.textContent = t("thinking");
+	label.textContent = t(options.searching ? "searchingWeb" : "thinking");
 	root.append(avatar(), panel, label);
+	return root;
+}
+
+/**
+ * What the web gave a reply (meta.search): "Searched the web" and a chip per
+ * source, or a note that the search was not made. Null when there is
+ * nothing to say.
+ */
+export function webSources(search: SearchMeta): HTMLElement | null {
+	if (search.status !== "used") {
+		const note = el("p", "message-note web-note");
+		note.textContent = t(search.status === "limited" ? "webSearchLimited" : "webSearchFailed");
+		return note;
+	}
+	const root = el("div", "web-sources");
+	const label = el("p", "web-sources-label");
+	label.append(icon("globe"));
+	const text = el("span");
+	text.textContent = t("searchedWeb");
+	label.append(text);
+	root.append(label);
+	const sources = search.sources ?? [];
+	if (sources.length) {
+		const list = el("ol", "web-source-list");
+		sources.forEach((source, index) => {
+			let url: URL;
+			try {
+				url = new URL(source.url);
+			} catch {
+				return;
+			}
+			if (url.protocol !== "https:" && url.protocol !== "http:") return;
+			const item = el("li");
+			const link = el("a", "web-source");
+			link.href = url.href;
+			link.target = "_blank";
+			link.rel = "noopener noreferrer";
+			link.title = source.title;
+			const number = el("span", "web-source-number");
+			number.textContent = String(index + 1);
+			const host = el("span", "web-source-host");
+			host.textContent = url.hostname.replace(/^www\./, "");
+			link.append(number, host);
+			item.append(link);
+			list.append(item);
+		});
+		root.append(list);
+	}
 	return root;
 }
 
@@ -362,7 +419,10 @@ export interface AssistantView {
 	/** Re-render from the full text so far. Batched to one paint per frame. */
 	update(raw: string): void;
 	/** Final render with chips, actions and usage. Returns what was extracted. */
-	finish(raw: string, options?: { completionTokens?: number; credits?: number; stopped?: boolean; stoppedNote?: string }): Extracted;
+	finish(
+		raw: string,
+		options?: { completionTokens?: number; credits?: number; stopped?: boolean; stoppedNote?: string; search?: SearchMeta },
+	): Extracted;
 	/** Replace the reply with a designed error state. */
 	fail(message: string): void;
 }
@@ -473,6 +533,8 @@ export function createAssistantMessage(): AssistantView {
 				body.append(note);
 			}
 			enhanceCode(body);
+			const web = options.search ? webSources(options.search) : null;
+			if (web) body.append(web);
 			const row = chips(extracted.suggestions);
 			if (row) body.append(row);
 

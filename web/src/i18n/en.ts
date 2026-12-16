@@ -88,8 +88,8 @@ export const en = {
 	howCanIHelp: "How can I help you today?",
 	cardExplainTitle: "Explain a concept",
 	cardExplainPrompt: "Explain how public-key cryptography works, with an everyday analogy.",
-	cardSecureTitle: "Secure something",
-	cardSecurePrompt: "What are the five most important steps to secure a small business Wi-Fi network?",
+	cardNewsTitle: "Search the web",
+	cardNewsPrompt: "What are the biggest AI announcements this week?",
 	cardImageTitle: "Create an image",
 	cardImagePrompt: "/imagine a cozy reading nook by a rainy window, warm lamp light, digital painting",
 	cardCodeTitle: "Write code",
@@ -292,6 +292,14 @@ export const en = {
 	exportNothing: "Nothing to export yet.",
 	exportFailed: "Could not export that chat. Try again.",
 	// End M5.3 export
+	// Web search in chat (2026-12)
+	search: "Search",
+	searchButtonLabel: "Search the web for your next message",
+	searchButtonOnLabel: "Your next message will search the web. Turn off",
+	searchingWeb: "Searching the web…",
+	searchedWeb: "Searched the web",
+	webSearchLimited: "Web search limit reached for this hour, so this answer doesn't include web results.",
+	webSearchFailed: "The web search didn't work this time, so this answer doesn't include web results.",
 	// M5.4 compare
 	compare: "Compare",
 	compareOn: "Compare {count}",

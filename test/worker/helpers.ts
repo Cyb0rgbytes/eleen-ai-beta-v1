@@ -81,6 +81,11 @@ export function fakeAi(options: FakeAiOptions = {}) {
 	return { ai, calls, chatCalls };
 }
 
+/** The memory extraction calls among `calls`: not the chat stream, not the web-search classifier. */
+export function memoryCalls(calls: readonly AiCall[]): AiCall[] {
+	return calls.filter((c) => !c.input.stream && !JSON.stringify(c.input.messages ?? []).includes("needs a web search"));
+}
+
 export interface Sent {
 	response: Response;
 	ctx: ExecutionContext;
