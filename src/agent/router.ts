@@ -33,21 +33,47 @@ import { MCP_SERVER_CARD, handleMcp } from "./mcp";
 import { buildSkillsIndex, findSkill } from "./skills";
 import {
 	LINKSET_CONTENT_TYPE,
+	buildAiCatalog,
 	buildApiCatalog,
 	buildAuthorizationServer,
+	buildPoppy,
 	buildProtectedResource,
 	buildSecurityTxt,
 	openidConfigurationRedirect,
 } from "./wellknown";
-import AUTH_MD from "./content/auth.md";
-import HOME_MD from "./content/home.md";
-import DOCS_MD from "./content/docs.md";
+import {
+	ACCEPT_QUERY,
+	AGENT_FRONT_MATTER,
+	SEARCH_PATH,
+	readQuery,
+	renderResults,
+	renderUsage,
+	searchSite,
+} from "./search";
+import AUTH_SOURCE from "./content/auth.md";
+import HOME_SOURCE from "./content/home.md";
+import DOCS_SOURCE from "./content/docs.md";
+
+/**
+ * The served Markdown renditions, each opened by the `agent:` front matter
+ * that advertises site search. Skills are left alone: their published digests
+ * cover their exact bytes.
+ */
+const AUTH_MD = AGENT_FRONT_MATTER + AUTH_SOURCE;
+const HOME_MD = AGENT_FRONT_MATTER + HOME_SOURCE;
+const DOCS_MD = AGENT_FRONT_MATTER + DOCS_SOURCE;
 
 /** Computed once, not per request — these are compile-time constants. */
 const HOME_MD_TOKENS = String(estimateTokens(HOME_MD));
 const DOCS_MD_TOKENS = String(estimateTokens(DOCS_MD));
 
 const READ_ONLY = "GET, HEAD";
+
+/** Methods /.well-known/search answers. */
+const SEARCH_METHODS = "GET, HEAD, QUERY, OPTIONS";
+
+/** Discovery documents meant to be fetched from any origin. */
+const ANY_ORIGIN = { "access-control-allow-origin": "*" };
 
 export async function handleAgentRoutes(
 	request: Request,
@@ -232,6 +258,46 @@ export async function handleAgentRoutes(
 		// No Vary here: the digest is over these exact bytes, so this URL must
 		// return one representation and only one.
 		return markdown(request, skill.content, { vary: "" });
+	}
+
+	// ── Search for Agents ────────────────────────────────────────────────
+	if (path === SEARCH_PATH) {
+		if (request.method === "OPTIONS") {
+			return new Response(null, {
+				status: 204,
+				headers: {
+					...ANY_ORIGIN,
+					"access-control-allow-methods": SEARCH_METHODS,
+					"access-control-allow-headers": "content-type",
+					"access-control-max-age": "86400",
+					"accept-query": ACCEPT_QUERY,
+				},
+			});
+		}
+		if (!isRead(request) && request.method !== "QUERY") return methodNotAllowed(SEARCH_METHODS);
+
+		const query = await readQuery(request, url);
+		const headers = {
+			...ANY_ORIGIN,
+			"accept-query": ACCEPT_QUERY,
+			// One URL, one representation (QUERY is not cached by the edge).
+			vary: "",
+			"cache-control": request.method === "QUERY" ? "no-store" : "public, max-age=300",
+		};
+		if (!query) return body(request, renderUsage(), "text/markdown; charset=utf-8", headers, 400);
+		return markdown(request, renderResults(query, searchSite(query)), headers);
+	}
+
+	// ── Agentic Resource Discovery ───────────────────────────────────────
+	if (path === "/.well-known/ai-catalog.json") {
+		if (!isRead(request)) return methodNotAllowed(READ_ONLY);
+		return json(request, buildAiCatalog(), "application/json; charset=utf-8", ANY_ORIGIN);
+	}
+
+	// ── Personal Agent Protocol ──────────────────────────────────────────
+	if (path === "/.well-known/poppy.json") {
+		if (!isRead(request)) return methodNotAllowed(READ_ONLY);
+		return json(request, buildPoppy(url), "application/json; charset=utf-8", ANY_ORIGIN);
 	}
 
 	if (path === "/.well-known/security.txt") {

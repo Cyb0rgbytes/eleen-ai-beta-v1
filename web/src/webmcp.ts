@@ -1,30 +1,19 @@
 /**
- * WebMCP: the page's actions for an agent driving the browser, through
- * navigator.modelContext. Not yet in any stable browser, so this is a
- * silent no-op wherever the API is absent.
+ * WebMCP: the app's actions for an agent driving the browser, registered
+ * through document.modelContext (./webmcp-core.ts). A silent no-op wherever
+ * the API is absent.
  *
  * Ported from the classic js/webmcp.js with the same four tools and the
  * same contract: tools act through window.chat, and send_message waits for
- * eleen:turn-complete rather than polling.
+ * eleen:turn-complete rather than polling. search_site is the fifth.
  *
  * https://webmachinelearning.github.io/webmcp/
  */
 import type { ChatMessage } from "../../src/shared/chat";
 import type { ChatApi } from "./chat/controller";
-
-interface ToolResult {
-	content: { type: "text"; text: string }[];
-	isError?: boolean;
-}
-
-interface ModelContext {
-	provideContext(context: { tools: unknown[] }): void;
-}
+import { failure, registerTools, searchSiteTool, text, type WebMcpTool } from "./webmcp-core";
 
 const REPLY_TIMEOUT_MS = 120_000;
-
-const text = (value: string): ToolResult => ({ content: [{ type: "text", text: value }] });
-const failure = (message: string): ToolResult => ({ content: [{ type: "text", text: message }], isError: true });
 
 function awaitTurn(): Promise<void> {
 	return new Promise((resolve, reject) => {
@@ -53,10 +42,7 @@ function toMarkdown(history: ChatMessage[]): string {
 }
 
 export function registerWebMcp(chat: ChatApi): void {
-	const ctx = (navigator as Navigator & { modelContext?: ModelContext }).modelContext;
-	if (!ctx || typeof ctx.provideContext !== "function") return;
-
-	const tools = [
+	const tools: WebMcpTool[] = [
 		{
 			name: "new_chat",
 			description: "Clear the current conversation and start a fresh one. Discards all messages in the transcript.",
@@ -124,11 +110,8 @@ export function registerWebMcp(chat: ChatApi): void {
 				return text(args?.format === "json" ? JSON.stringify(history, null, 2) : toMarkdown(history));
 			},
 		},
+		searchSiteTool(),
 	];
 
-	try {
-		ctx.provideContext({ tools });
-	} catch (error) {
-		console.warn("WebMCP registration failed:", error);
-	}
+	registerTools(tools);
 }

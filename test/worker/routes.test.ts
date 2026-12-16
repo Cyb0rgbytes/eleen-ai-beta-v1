@@ -196,6 +196,169 @@ describe("security.txt", () => {
 	});
 });
 
+describe("search for agents", () => {
+	const PATH = "/.well-known/search";
+
+	it("answers a query with markdown results and the search signals", async () => {
+		const response = await fetchWorker(`${PATH}?q=mcp`);
+		expect(response.status).toBe(200);
+		expect(response.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+		expect(response.headers.get("accept-query")).toBe("text/plain, application/json");
+		expect(response.headers.get("access-control-allow-origin")).toBe("*");
+		const text = await response.text();
+		expect(text.startsWith('# Search results for: "mcp"\n')).toBe(true);
+		expect(text).toMatch(/^## 1\. \[.+\]\(https:\/\/eleenai\.xyz\/[^)]+\)$/m);
+	});
+
+	it("ranks the section that names the query first", async () => {
+		const text = await (await fetchWorker(`${PATH}?q=${encodeURIComponent("image generation")}`)).text();
+		const first = /^## 1\. \[(.+?)\]\((.+?)\)$/m.exec(text);
+		expect(first?.[1]?.toLowerCase()).toContain("image");
+	});
+
+	it("says so when nothing matches", async () => {
+		const response = await fetchWorker(`${PATH}?q=zzqqxxnotaword`);
+		expect(response.status).toBe(200);
+		expect(await response.text()).toContain("No results.");
+	});
+
+	it("takes the query as a QUERY body, plain or JSON", async () => {
+		const get = await (await fetchWorker(`${PATH}?q=guest`)).text();
+		const plain = await fetchWorker(PATH, {
+			method: "QUERY",
+			headers: { "content-type": "text/plain" },
+			body: "guest",
+		});
+		expect(plain.status).toBe(200);
+		expect(plain.headers.get("cache-control")).toBe("no-store");
+		expect(await plain.text()).toBe(get);
+		const json = await fetchWorker(PATH, {
+			method: "QUERY",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ q: "guest" }),
+		});
+		expect(await json.text()).toBe(get);
+	});
+
+	it("refuses a missing query with 400, in markdown", async () => {
+		for (const path of [PATH, `${PATH}?q=`, `${PATH}?q=%20%20`]) {
+			const response = await fetchWorker(path);
+			expect(response.status).toBe(400);
+			expect(response.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+		}
+	});
+
+	it("answers HEAD without a body, a CORS preflight, and refuses POST", async () => {
+		const head = await fetchWorker(`${PATH}?q=mcp`, { method: "HEAD" });
+		expect(head.status).toBe(200);
+		expect(await head.text()).toBe("");
+		const preflight = await fetchWorker(PATH, {
+			method: "OPTIONS",
+			headers: { origin: "https://agent.example", "access-control-request-method": "QUERY" },
+		});
+		expect(preflight.status).toBe(204);
+		expect(preflight.headers.get("access-control-allow-origin")).toBe("*");
+		expect(preflight.headers.get("access-control-allow-methods")).toContain("QUERY");
+		const post = await fetchWorker(PATH, { method: "POST" });
+		expect(post.status).toBe(405);
+		expect(post.headers.get("allow")).toBe("GET, HEAD, QUERY, OPTIONS");
+	});
+
+	it("is advertised in the markdown renditions' front matter, but not in skills", async () => {
+		for (const path of ["/index.md", "/docs.md", "/auth.md"]) {
+			const text = await (await fetchWorker(path)).text();
+			expect(text.startsWith("---\nagent:\n")).toBe(true);
+			expect(text).toContain(`  endpoint: "${ORIGIN}${PATH}?q={query}"\n`);
+			expect(text).toContain('  method: "GET"\n');
+		}
+		const skill = await (await fetchWorker("/.well-known/agent-skills/eleenai-chat/SKILL.md")).text();
+		expect(skill).not.toContain("agent:\n  instructions");
+	});
+
+	it("is advertised in the docs page's head", async () => {
+		const html = await (await fetchWorker("/docs")).text();
+		expect(html).toContain(`<meta name="agent:endpoint" content="${ORIGIN}${PATH}?q={query}">`);
+		expect(html).toContain('<meta name="agent:method" content="GET">');
+		expect(html).toContain('<meta name="agent:instructions" content="');
+		expect(html).toContain('<meta name="agent:documentation" content="');
+	});
+});
+
+describe("ARD ai-catalog.json", () => {
+	const PATH = "/.well-known/ai-catalog.json";
+
+	it("serves the catalog as JSON to any origin", async () => {
+		const response = await fetchWorker(PATH);
+		expect(response.status).toBe(200);
+		expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8");
+		expect(response.headers.get("access-control-allow-origin")).toBe("*");
+		const catalog = (await response.json()) as {
+			specVersion: string;
+			host: { displayName: string; identifier: string };
+			entries: Record<string, unknown>[];
+		};
+		expect(catalog.specVersion).toBe("1.0");
+		expect(catalog.host.displayName).toBe("EleenAI");
+		expect(catalog.host.identifier).toBe("did:web:eleenai.xyz");
+		expect(catalog.entries.length).toBeGreaterThan(0);
+		const ids = new Set<string>();
+		for (const entry of catalog.entries) {
+			expect(entry.identifier).toMatch(/^urn:air:eleenai\.xyz:[a-z0-9-]+:[a-z0-9-]+$/);
+			ids.add(entry.identifier as string);
+			expect(typeof entry.displayName).toBe("string");
+			expect(entry.type).toMatch(/^[a-z]+\/[a-z0-9.+-]+$/);
+			// Exactly one of url or data (spec §3.4).
+			expect(("url" in entry ? 1 : 0) + ("data" in entry ? 1 : 0)).toBe(1);
+			expect(entry.url).toMatch(/^https:\/\/eleenai\.xyz\//);
+			const queries = entry.representativeQueries as string[];
+			expect(queries.length).toBeGreaterThanOrEqual(2);
+			expect(queries.length).toBeLessThanOrEqual(5);
+		}
+		expect(ids.size).toBe(catalog.entries.length);
+	});
+
+	it("points only at documents the Worker serves", async () => {
+		const catalog = (await (await fetchWorker(PATH)).json()) as { entries: { url: string }[] };
+		for (const { url } of catalog.entries) {
+			const response = await fetchWorker(new URL(url).pathname);
+			expect(response.status, url).toBe(200);
+		}
+	});
+
+	it("refuses POST", async () => {
+		const post = await fetchWorker(PATH, { method: "POST" });
+		expect(post.status).toBe(405);
+		expect(post.headers.get("allow")).toBe("GET, HEAD");
+	});
+});
+
+describe("Personal Agent Protocol poppy.json", () => {
+	const PATH = "/.well-known/poppy.json";
+
+	it("declares a website-only organization for the requested domain", async () => {
+		const response = await fetchWorker(PATH);
+		expect(response.status).toBe(200);
+		expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8");
+		expect(await response.json()).toEqual({
+			protocol_version: "0.1",
+			organization: { name: "EleenAI", domain: "eleenai.xyz" },
+			web: {},
+		});
+	});
+
+	it("names the app domain when asked there", async () => {
+		const response = await exports.default.fetch(new Request(`https://app.eleenai.xyz${PATH}`));
+		expect(response.status).toBe(200);
+		const poppy = (await response.json()) as { organization: { domain: string } };
+		expect(poppy.organization.domain).toBe("app.eleenai.xyz");
+	});
+
+	it("refuses POST", async () => {
+		const post = await fetchWorker(PATH, { method: "POST" });
+		expect(post.status).toBe(405);
+	});
+});
+
 describe("MCP rate limiting", () => {
 	// Regression for the audit finding: tools/call reached the handlers with
 	// no rate limit at all, so /mcp was an unmetered path to inference.

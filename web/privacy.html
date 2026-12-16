@@ -7,6 +7,12 @@
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <meta name="description" content="What EleenAI stores about you, where it is kept, who can see it, and how to delete it.">
+    <!-- Search for Agents (src/agent/search.ts): the site-wide search endpoint, and the ARD catalog. -->
+    <meta name="agent:instructions" content="Use this search API for keyword or natural-language queries across EleenAI's documentation instead of crawling its pages. Results are returned in Markdown.">
+    <meta name="agent:endpoint" content="https://eleenai.xyz/.well-known/search?q={query}">
+    <meta name="agent:method" content="GET">
+    <meta name="agent:documentation" content="https://eleenai.xyz/docs#search">
+    <link rel="ai-catalog" href="/.well-known/ai-catalog.json">
     <!-- A plain page: the site's fonts and tokens, and no script at all, so it
          works under the site CSP and with JavaScript off. -->
     <link rel="stylesheet" href="/src/styles/privacy-page.css">

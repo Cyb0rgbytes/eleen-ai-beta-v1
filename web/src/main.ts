@@ -38,7 +38,6 @@ import { icon } from "./ui/icons";
 import { planRose } from "./account/plan-change";
 import { showToast } from "./ui/toast";
 import { initCookieNotice } from "./privacy/cookie-notice";
-import { registerWebMcp } from "./webmcp";
 import { initWorkspace, type WorkspaceShell } from "./workspace/shell";
 
 declare global {
@@ -215,7 +214,11 @@ async function boot(): Promise<void> {
 	safely("Spoken replies", () => initVoiceOutToggle(chat.speaker));
 	window.chat = chat;
 	safely("Export", () => initExportControl(chat));
-	safely("WebMCP", () => registerWebMcp(chat));
+	// Its own chunk, off the initial bundle: it is for agents, not first paint,
+	// and still registers as the page loads.
+	void import("./webmcp")
+		.then(({ registerWebMcp }) => registerWebMcp(chat))
+		.catch((error: unknown) => console.error("WebMCP failed to start:", error));
 	// After the chat and privacy: the sidebar drives one and opens the other.
 	safely("Sidebar", () =>
 		initSidebar({

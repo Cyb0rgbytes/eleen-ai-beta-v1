@@ -22,7 +22,7 @@ export const ORIGIN = APEX_ORIGIN;
  * changes constantly" and learn to distrust. Bump it by hand when the public
  * surface actually changes.
  */
-export const SITE_LASTMOD = "2026-07-30";
+export const SITE_LASTMOD = "2026-12-16";
 
 /** Version reported by /api/v1/health, the OpenAPI document and the MCP card. */
 export const API_VERSION = "1.0.0";

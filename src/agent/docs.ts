@@ -10,6 +10,7 @@
  * mirror of it. Keep them in step.
  */
 import { ORIGIN } from "./config";
+import { SEARCH_DOCUMENTATION, SEARCH_ENDPOINT, SEARCH_INSTRUCTIONS } from "./search";
 
 const STYLE = `
 :root { color-scheme: light dark; --fg:#16161d; --muted:#5b5b6b; --bg:#fff;
@@ -53,6 +54,11 @@ export const DOCS_HTML = `<!doctype html>
 <link rel="canonical" href="${ORIGIN}/docs">
 <link rel="alternate" type="text/markdown" href="${ORIGIN}/docs.md">
 <link rel="service-desc" type="application/json" href="${ORIGIN}/api/v1/openapi.json">
+<link rel="ai-catalog" href="/.well-known/ai-catalog.json">
+<meta name="agent:instructions" content="${SEARCH_INSTRUCTIONS}">
+<meta name="agent:endpoint" content="${SEARCH_ENDPOINT}">
+<meta name="agent:method" content="GET">
+<meta name="agent:documentation" content="${SEARCH_DOCUMENTATION}">
 <style>${STYLE}</style>
 </head>
 <body>
@@ -135,8 +141,21 @@ polling it costs nothing.</p>
 <tr><td><code>503</code></td><td>The provider backing this endpoint is not configured</td></tr>
 </table>
 
+<h2 id="search">Site search</h2>
+<p>Search EleenAI's documentation, the authentication guide and the agent skills
+with one request rather than crawling them. Results are markdown, ranked best first,
+each linking to the section it came from.</p>
+<pre><code>GET ${ORIGIN}/.well-known/search?q=image+generation</code></pre>
+<p>The same search takes the <code>QUERY</code> method, with the query as a
+<code>text/plain</code> body or as <code>{ "q": "&hellip;" }</code> in
+<code>application/json</code>. A missing query returns <code>400</code>. Responses
+carry <code>Access-Control-Allow-Origin: *</code>.</p>
+
 <h2>For agents</h2>
 <ul>
+<li><a href="/.well-known/ai-catalog.json">/.well-known/ai-catalog.json</a> is the
+Agentic Resource Discovery catalog: the MCP server, the OpenAPI description, the skills
+index and the API catalog, in one document.</li>
 <li>Every page here is available as markdown. Send <code>Accept: text/markdown</code>,
 or fetch the stable URL directly (<a href="/index.md">/index.md</a>,
 <a href="/docs.md">/docs.md</a>).</li>
