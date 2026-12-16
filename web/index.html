@@ -15,6 +15,12 @@
          because the module bundle below is deferred (web/public/prefs.js). -->
     <script src="/prefs.js"></script>
     <meta name="description" content="EleenAI, your gateway to the realm of artificial intelligence. Chat with an AI assistant powered by CSECNIX Technologies.">
+    <!-- Search for Agents (src/agent/search.ts): the site-wide search endpoint, and the ARD catalog. -->
+    <meta name="agent:instructions" content="Use this search API for keyword or natural-language queries across EleenAI's documentation instead of crawling its pages. Results are returned in Markdown.">
+    <meta name="agent:endpoint" content="https://eleenai.xyz/.well-known/search?q={query}">
+    <meta name="agent:method" content="GET">
+    <meta name="agent:documentation" content="https://eleenai.xyz/docs#search">
+    <link rel="ai-catalog" href="/.well-known/ai-catalog.json">
     <!-- The brand mark is fetched first; the wordmark beside it is live text, so it is a right-sized WebP fetched first (M5.5, scripts/gen-favicons.mjs). -->
     <link rel="preload" href="/favicon-192.png" as="image" fetchpriority="high">
     <link rel="preload" href="/scene-poster.webp" as="image" fetchpriority="high">

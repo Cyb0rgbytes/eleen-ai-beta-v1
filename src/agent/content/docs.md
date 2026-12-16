@@ -186,10 +186,27 @@ Errors are JSON objects of the form `{ "error": "…" }`.
 | `500` | Upstream model or provider failure |
 | `503` | The provider backing this endpoint is not configured |
 
+## Site search
+
+Search EleenAI's documentation, the authentication guide and the agent skills
+with one request rather than crawling them. Results are markdown, ranked best
+first, each linking to the section it came from.
+
+```
+GET https://eleenai.xyz/.well-known/search?q=image+generation
+```
+
+The same search takes the `QUERY` method, with the query as a `text/plain`
+body or as `{ "q": "…" }` in `application/json`. A missing query returns
+`400`. Responses carry `Access-Control-Allow-Origin: *`.
+
 ## For agents
 
 - Every page here is available as markdown. Send `Accept: text/markdown`, or
   fetch the stable `.md` URL directly (`/index.md`, `/docs.md`).
+- `/.well-known/ai-catalog.json` is the Agentic Resource Discovery catalog:
+  the MCP server, the OpenAPI description, the skills index and the API
+  catalog, in one document.
 - `/.well-known/api-catalog` returns an RFC 9727 linkset pointing at this
   document, the OpenAPI description and the health endpoint.
 - `/mcp` speaks Model Context Protocol over Streamable HTTP. Its card is at

@@ -240,6 +240,115 @@ export function openidConfigurationRedirect(env: Env): Response {
 	});
 }
 
+// ─── /.well-known/ai-catalog.json (Agentic Resource Discovery) ───────────────
+
+/**
+ * The ARD capability manifest: one entry per machine-readable surface, so a
+ * registry can index EleenAI's MCP server, HTTP API and skills from one fetch.
+ *
+ * https://agenticresourcediscovery.org/ · https://github.com/Agent-Card/ai-catalog
+ *
+ * Identifiers name the canonical domain whichever host served the document:
+ * they identify resources, and the resources live at eleenai.xyz. Each entry
+ * carries exactly one of `url` or `data` (spec §3.4), and 2-5
+ * representativeQueries for semantic indexing.
+ */
+export function buildAiCatalog(): unknown {
+	const urn = (namespace: string, name: string) => `urn:air:eleenai.xyz:${namespace}:${name}`;
+	return {
+		specVersion: "1.0",
+		host: {
+			displayName: "EleenAI",
+			identifier: "did:web:eleenai.xyz",
+			documentation: absolute("/docs"),
+		},
+		entries: [
+			{
+				identifier: urn("mcp", "eleenai"),
+				displayName: "EleenAI MCP Server",
+				description:
+					"Model Context Protocol server over Streamable HTTP with chat, image generation and web search tools. Works without credentials in the guest tier.",
+				type: "application/mcp-server-card+json",
+				url: absolute("/.well-known/mcp.json"),
+				representativeQueries: [
+					"MCP server for chatting with a multimodal AI assistant",
+					"Generate an image from a text prompt through MCP",
+					"Answer a question with live web search and cited sources",
+				],
+			},
+			{
+				identifier: urn("api", "http"),
+				displayName: "EleenAI HTTP API",
+				description:
+					"OpenAPI 3.1 description of EleenAI's HTTP API: streaming chat, text-to-image, image and document understanding, and search-grounded answers.",
+				type: "application/vnd.oai.openapi+json",
+				url: absolute("/api/v1/openapi.json"),
+				representativeQueries: [
+					"REST API for streaming AI chat completions",
+					"HTTP endpoint that turns a text prompt into an image",
+					"API to analyse an uploaded image or document",
+				],
+			},
+			{
+				identifier: urn("skills", "index"),
+				displayName: "EleenAI agent skills",
+				description:
+					"Index of agent skills describing how to drive EleenAI's chat, image generation and web search, each with a SHA-256 digest.",
+				type: "application/json",
+				url: absolute("/.well-known/agent-skills/index.json"),
+				representativeQueries: [
+					"Agent skill for calling the EleenAI chat API",
+					"How should an agent generate images with EleenAI",
+					"Skill for web search with sources through EleenAI",
+				],
+			},
+			{
+				identifier: urn("catalog", "api"),
+				displayName: "EleenAI API catalog",
+				description:
+					"RFC 9727 API catalog linking EleenAI's APIs to their descriptions, documentation, authentication metadata and health checks.",
+				type: "application/linkset+json",
+				url: absolute("/.well-known/api-catalog"),
+				representativeQueries: [
+					"List the APIs EleenAI publishes",
+					"Where is EleenAI's OAuth protected resource metadata",
+				],
+			},
+		],
+	};
+}
+
+// ─── /.well-known/poppy.json (Personal Agent Protocol) ───────────────────────
+
+/**
+ * Personal Agent Protocol discovery, website only.
+ *
+ * https://personalagentprotocol.org/docs/spec#3-discovery
+ *
+ * `organization.domain` must match the requested host, ignoring a leading
+ * "www.", so it follows the request: app.eleenai.xyz names itself, as
+ * publicOrigin does for the OAuth documents.
+ *
+ * Deliberately no `agent`, `apis` or `auth`. Declaring them requires
+ * `auth.issuer`, whose RFC 8414 metadata must carry an exactly matching
+ * `issuer` and a `poppy_domains` array naming this domain. EleenAI's issuer is
+ * Clerk, which publishes no `poppy_domains`, and the copy at
+ * /.well-known/oauth-authorization-server declares Clerk's issuer from
+ * eleenai.xyz (see buildAuthorizationServer), so it fails the exact match by
+ * design. A declaration a validator can only mark `invalid` is worse than the
+ * website-only one the spec allows.
+ */
+export function buildPoppy(url: URL): unknown {
+	return {
+		protocol_version: "0.1",
+		organization: {
+			name: "EleenAI",
+			domain: url.hostname.replace(/^www\./, ""),
+		},
+		web: {},
+	};
+}
+
 // ─── /.well-known/security.txt (RFC 9116) ────────────────────────────────────
 
 const SECURITY_TXT_TTL_DAYS = 180;

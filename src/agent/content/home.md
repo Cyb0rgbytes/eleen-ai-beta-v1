@@ -26,6 +26,9 @@ browser.
 | API catalog (RFC 9727) | `/.well-known/api-catalog` |
 | Health | `/api/v1/health` |
 | Authentication guide | `/auth.md` |
+| Site search (markdown results) | `/.well-known/search?q={query}` |
+| Agentic Resource Discovery catalog | `/.well-known/ai-catalog.json` |
+| Personal Agent Protocol | `/.well-known/poppy.json` |
 
 A minimal call needs no credentials:
 

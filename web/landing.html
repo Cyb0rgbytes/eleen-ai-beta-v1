@@ -9,6 +9,12 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <meta name="theme-color" content="#05041a">
     <meta name="description" content="EleenAI is an AI assistant that chats, reads your images and documents, searches the web with sources, and makes images. Use it as a guest or sign in to keep your conversations.">
+    <!-- Search for Agents (src/agent/search.ts): the site-wide search endpoint, and the ARD catalog. -->
+    <meta name="agent:instructions" content="Use this search API for keyword or natural-language queries across EleenAI's documentation instead of crawling its pages. Results are returned in Markdown.">
+    <meta name="agent:endpoint" content="https://eleenai.xyz/.well-known/search?q={query}">
+    <meta name="agent:method" content="GET">
+    <meta name="agent:documentation" content="https://eleenai.xyz/docs#search">
+    <link rel="ai-catalog" href="/.well-known/ai-catalog.json">
     <!-- Served at https://eleenai.xyz/ (src/lib/hosts.ts). /landing is only its internal path. -->
     <link rel="canonical" href="https://eleenai.xyz/">
     <link rel="alternate" type="text/markdown" href="https://eleenai.xyz/index.md">

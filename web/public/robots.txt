@@ -15,3 +15,6 @@ Crawl-delay: 2
 
 User-agent: Bingbot
 Crawl-delay: 1
+
+# Agentic Resource Discovery catalog (src/agent/wellknown.ts)
+Agentmap: https://eleenai.xyz/.well-known/ai-catalog.json

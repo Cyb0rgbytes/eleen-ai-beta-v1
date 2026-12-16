@@ -5,12 +5,14 @@
  *   - the demo conversation types itself and cycles through four examples,
  *   - the "What it does" rows reveal as they scroll in.
  *   - the English / Arabic toggle (words in ./landing-i18n.ts),
- *   - the cookie notice (./privacy/cookie-notice.ts).
+ *   - the cookie notice (./privacy/cookie-notice.ts),
+ *   - WebMCP tools for an agent driving the browser (./landing-webmcp.ts).
  * Under prefers-reduced-motion only the tabs work, and text appears at once.
  */
 
 import { AR, AR_ATTRS, COOKIES, DEMO_EXTRAS, EXAMPLES, HEADLINE, TOGGLE, type Example, type LandingLang } from "./landing-i18n";
 import { initCookieNotice, prefsAllowed } from "./privacy/cookie-notice";
+import { registerLandingWebMcp } from "./landing-webmcp";
 
 const LANG_KEY = "eleen.lang";
 const root = document.documentElement;
@@ -263,6 +265,13 @@ function reveal(): void {
 	});
 }
 
+// WebMCP first: it does not depend on the motion code below, and an agent
+// should find the tools even if something after it throws.
+try {
+	registerLandingWebMcp();
+} catch (error) {
+	console.warn("WebMCP:", error);
+}
 const cookies = initCookieNotice(() => COOKIES[lang]);
 tiltOrb();
 demo();

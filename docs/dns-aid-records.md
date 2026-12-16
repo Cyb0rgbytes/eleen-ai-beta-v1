@@ -1,151 +1,131 @@
 # DNS for AI Discovery (DNS-AID) — records to publish
 
-Item 3 of the agent-readiness work. This is the one item that cannot be done
-in code: it requires changes to the `eleenai.xyz` DNS zone and to the registrar.
+This part of the agent-readiness work cannot be done in code. It needs changes
+to the `eleenai.xyz` DNS zone in Cloudflare and to the registrar.
 
-> **Read the caveat first.** DNS-AID is an active IETF draft
+> **Caveat.** DNS-AID is an active IETF draft
 > ([draft-mozleywilliams-dnsop-dnsaid](https://datatracker.ietf.org/doc/draft-mozleywilliams-dnsop-dnsaid/)),
-> not a ratified standard. Its SvcParam key set is still moving. Check the
-> current draft revision before publishing, and expect to revise these records.
-> Nothing else in the project depends on them.
+> not a ratified standard. Check the current revision before you publish, and
+> expect to revise these records. Nothing else in the project depends on them.
 
-## Step 1 — Enable DNSSEC (required, do this first)
+Checked 2026-12-16 through `cloudflare-dns.com`: none of the records below
+exist, and `eleenai.xyz` has no DS record, so DNSSEC is off.
 
-DNS-AID's entire trust model rests on DNSSEC. Records served from an unsigned
-zone carry no authentication, and a validating resolver has no way to tell them
-apart from an on-path forgery — which defeats the purpose of publishing them.
+## Step 1 — Enable DNSSEC (do this first)
 
-1. Cloudflare dashboard → `eleenai.xyz` → **DNS** → **Settings** → **Enable DNSSEC**.
-2. Cloudflare shows a **DS record**. Add it at your domain registrar.
-3. Wait for the chain of trust to establish, then confirm:
+DNS-AID relies on DNSSEC for trust. A validating resolver cannot tell records
+from an unsigned zone apart from forged ones, and the scanner wants
+authenticated data (`AD: true`).
+
+1. In the Cloudflare dashboard, open `eleenai.xyz`, go to **DNS** →
+   **Settings**, and select **Enable DNSSEC**.
+2. Cloudflare shows a **DS record**. Add it at the domain registrar. If
+   Cloudflare is the registrar, this step is done for you.
+3. Wait for the chain of trust to be established, then check:
 
    ```bash
    dig +short DS eleenai.xyz @1.1.1.1     # must return a record
    delv @1.1.1.1 eleenai.xyz A            # must say "fully validated"
    ```
 
-Do not publish the records below until `delv` reports full validation.
+Wait until `delv` reports full validation before you rely on the records
+below.
 
-## Step 2 — SVCB records (primary)
+## Step 2 — SVCB records
 
-Two records. Scanners probe the `_agents` namespace for a well-known
-**entrypoint** label before they look for anything protocol-specific, so
-publishing only the `_mcp` record leaves the discovery check failing even
-though the record itself is valid.
+Publish both records as type **SVCB** with a TTL of 3600. They are ServiceMode
+records (priority 1) that use only the SvcParam keys RFC 9460 registers.
 
-### 2a. Entrypoint — `_index._agents.eleenai.xyz`
+### 2a. Entrypoint: `_index._agents.eleenai.xyz`
 
-Type **SVCB**, TTL 3600. This is the record the discovery check looks for:
-
-```
-_index._agents.eleenai.xyz. 3600 IN SVCB 1 eleenai.xyz. (
-    alpn="h2"
-    port=443
-    mandatory=alpn,port
-    cap="https://eleenai.xyz/.well-known/mcp.json"
-    cap-sha256="<see Step 4>"
-    policy="https://eleenai.xyz/auth.md" )
-```
-
-### 2b. Protocol-specific — `_eleenai._mcp._agents.eleenai.xyz`
-
-Type **SVCB**, TTL 3600. Describes the MCP binding in particular:
+The scanner looks for this well-known label first.
 
 ```
-_eleenai._mcp._agents.eleenai.xyz. 3600 IN SVCB 1 eleenai.xyz. (
-    alpn="h2"
-    port=443
-    mandatory=alpn,port
-    cap="https://eleenai.xyz/.well-known/mcp.json"
-    cap-sha256="<see Step 4>"
-    bap="mcp=2025-06-18"
-    policy="https://eleenai.xyz/auth.md"
-    realm="production" )
+_index._agents.eleenai.xyz. 3600 IN SVCB 1 eleenai.xyz. alpn="h2,h3" port=443 mandatory=alpn,port
 ```
 
-`mandatory=alpn,port` marks those two SvcParams as ones a client must
-understand or else ignore the record — per RFC 9460 §8, and present in the
-draft's own examples.
+### 2b. MCP: `_mcp._agents.eleenai.xyz`
 
-Both records carry the same `cap-sha256`, because both point `cap` at the same
-document. Update them together.
+```
+_mcp._agents.eleenai.xyz. 3600 IN SVCB 1 eleenai.xyz. alpn="h2,h3" port=443 mandatory=alpn,port
+```
 
-The Cloudflare dashboard supports SVCB, but multi-key SvcParams often have to
-be entered as a **generic/raw** record rather than through the guided form. If
-the form rejects the parameter list, switch to the raw entry mode.
+In the Cloudflare **Add record** form, choose type `SVCB` and fill in:
 
-## Step 3 — TXT record (fallback)
+| Field | 2a | 2b |
+|---|---|---|
+| Name | `_index._agents` | `_mcp._agents` |
+| Priority | `1` | `1` |
+| Target | `eleenai.xyz.` | `eleenai.xyz.` |
+| Value | `alpn="h2,h3" port=443 mandatory=alpn,port` | same |
 
-Widest client support, and useful while SVCB tooling remains patchy. Name
-`_agent.eleenai.xyz`, type **TXT**, TTL 900:
+`mandatory=alpn,port` tells a client that it must understand both parameters,
+or else ignore the record (RFC 9460 §8).
+
+No `_a2a._agents` record is published, because EleenAI has no A2A agent. A
+record must point at something that actually answers.
+
+### Why there are no `cap`, `bap` or `policy` parameters
+
+An earlier version of this file used named draft parameters (`cap=`,
+`cap-sha256=`, `bap=`, `policy=`, `realm=`). Those keys are not registered
+with IANA, for two consequences:
+
+- RFC 9460 requires an unregistered key to be written in numeric form,
+  `keyNNNNN`. The scanner rejects the named form.
+- Cloudflare's form refuses unknown named keys.
+
+When the draft's keys are registered, or once the draft assigns them numbers,
+they can be added to both records (in `keyNNNNN` form until then). Until that
+happens, the records above are what the scanner checks.
+
+## Step 3 — TXT records
+
+### 3a. AID fallback: `_agent.eleenai.xyz`
+
+Type **TXT**, TTL 900. This has the widest client support while SVCB tooling
+is patchy:
 
 ```
 "v=aid1;u=https://eleenai.xyz/mcp;p=mcp;d=EleenAI multimodal assistant;a=https://eleenai.xyz/.well-known/oauth-protected-resource;s=https://eleenai.xyz/.well-known/oauth-authorization-server"
 ```
 
-`a=` points at the RFC 9728 protected-resource document, which is the correct
-first hop for a client resolving credentials. `s=` points at the authorization
-server metadata, which is where the `agent_auth` block lives — an agent
-following the two-hop discovery in
-[auth.md](../src/agent/content/auth.md) needs both.
+- `a=` points at the RFC 9728 protected-resource document, which is a
+  client's first step when it resolves credentials.
+- `s=` points at the authorization server metadata, which holds the
+  `agent_auth` block.
 
-## Step 4 — Compute `cap-sha256`
+### 3b. ARD catalog: `_catalog._agents.eleenai.xyz`
 
-The digest covers the bytes actually served at
-`https://eleenai.xyz/.well-known/mcp.json`, so it must be computed against the
-deployed site, not a local build:
+Type **TXT**, TTL 3600. This points registries at the Agentic Resource
+Discovery manifest served by the Worker:
+
+```
+"url=https://eleenai.xyz/.well-known/ai-catalog.json"
+```
+
+## Step 4 — Verify
+
+The scanner queries over DNS-over-HTTPS, through `cloudflare-dns.com` first
+and then `dns.google`. Check through the same resolver rather than trusting
+the dashboard. Each answer must contain the record and `"AD":true`:
 
 ```bash
-node scripts/gen-skill-digests.mjs --print-card-digest
+for name in _index._agents _mcp._agents; do
+  curl -s "https://cloudflare-dns.com/dns-query?name=$name.eleenai.xyz&type=SVCB" \
+    -H 'accept: application/dns-json'; echo
+done
+curl -s 'https://cloudflare-dns.com/dns-query?name=_agent.eleenai.xyz&type=TXT' \
+  -H 'accept: application/dns-json'; echo
+curl -s 'https://cloudflare-dns.com/dns-query?name=_catalog._agents.eleenai.xyz&type=TXT' \
+  -H 'accept: application/dns-json'; echo
 ```
 
-Or against a local dev server:
+Then run the scan:
 
 ```bash
-node scripts/gen-skill-digests.mjs --print-card-digest http://127.0.0.1:8787/.well-known/mcp.json
+curl -s -X POST https://isitagentready.com/api/scan \
+  -H 'content-type: application/json' -d '{"url":"https://eleenai.xyz"}'
 ```
 
-### Which form goes in the record
-
-The script prints the digest **prefixed**, as `sha256:<hex>`. `sha256sum`
-prints **bare hex** followed by a filename field. Put the **bare hex only** in
-the `cap-sha256` SvcParam — the parameter name already states the algorithm, so
-the prefix would be carried twice:
-
-```
-# script output
-sha256:9f2c…                 ← strip the "sha256:" prefix
-
-# what goes in the record
-cap-sha256="9f2c…"
-```
-
-**Recompute and update both records whenever the server card changes** — that
-means any edit to `MCP_SERVER_CARD` in [src/agent/mcp.ts](../src/agent/mcp.ts),
-including a version bump, since `version` reads from `API_VERSION` in
-[src/agent/config.ts](../src/agent/config.ts). The digest covers the served
-bytes exactly: `JSON.stringify(card, null, 2)` plus a trailing newline. A stale
-`cap-sha256` makes a validating client reject the card entirely, which is worse
-than publishing no digest — and nothing in `npm run check` catches the drift.
-
-## Step 5 — Verify
-
-```bash
-dig +dnssec SVCB _index._agents.eleenai.xyz
-dig +dnssec SVCB _eleenai._mcp._agents.eleenai.xyz
-dig +dnssec TXT  _agent.eleenai.xyz
-delv @1.1.1.1 _agent.eleenai.xyz TXT          # expect "fully validated"
-
-# Confirm the digest still matches what is served
-curl -s https://eleenai.xyz/.well-known/mcp.json | sha256sum
-```
-
-The `sha256sum` hex must equal the `cap-sha256` value in both SVCB records.
-
-Public resolvers are what the scanners actually query, so check through one
-rather than trusting the dashboard:
-
-```bash
-curl -s 'https://cloudflare-dns.com/dns-query?name=_index._agents.eleenai.xyz&type=SVCB' \
-  -H 'accept: application/dns-json'
-```
+The result should have `checks.discoverability.dnsAid.status` set to `"pass"`.
