@@ -78,6 +78,13 @@ export default defineConfig({
 					/\.(woff2?|ttf|otf)$/.test(asset.names[0] ?? "")
 						? "fonts/[name]-[hash][extname]"
 						: "assets/[name]-[hash][extname]",
+				// Brave Shields and uBlock's cookie/annoyance lists block files by name
+				// (cookie-notice-*.js was blocked), and the app's entry imports that
+				// chunk, so the whole bundle failed to start.
+				chunkFileNames: (chunk) =>
+					/cookie|consent|gdpr|analytic|track|advert|banner/i.test(chunk.name)
+						? "assets/p-[hash].js"
+						: "assets/[name]-[hash].js",
 			},
 		},
 	},
