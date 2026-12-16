@@ -36,6 +36,7 @@ import {
 	buildApiCatalog,
 	buildAuthorizationServer,
 	buildProtectedResource,
+	buildSecurityTxt,
 	openidConfigurationRedirect,
 } from "./wellknown";
 import AUTH_MD from "./content/auth.md";
@@ -231,6 +232,11 @@ export async function handleAgentRoutes(
 		// No Vary here: the digest is over these exact bytes, so this URL must
 		// return one representation and only one.
 		return markdown(request, skill.content, { vary: "" });
+	}
+
+	if (path === "/.well-known/security.txt") {
+		if (!isRead(request)) return methodNotAllowed(READ_ONLY);
+		return body(request, buildSecurityTxt(publicOrigin(url)), "text/plain; charset=utf-8");
 	}
 
 	// ── Item 6: OIDC discovery (redirected — see wellknown.ts) ───────────

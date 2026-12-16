@@ -165,6 +165,37 @@ describe("health", () => {
 	});
 });
 
+describe("security.txt", () => {
+	const PATH = "/.well-known/security.txt";
+
+	it("serves RFC 9116 fields as plain text", async () => {
+		const response = await fetchWorker(PATH);
+		expect(response.status).toBe(200);
+		expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+		const text = await response.text();
+		expect(text).toContain("Contact: mailto:security@eleenai.xyz\n");
+		expect(text).toContain(`Canonical: ${ORIGIN}${PATH}\n`);
+		const expires = Date.parse(/^Expires: (.+)$/m.exec(text)?.[1] ?? "");
+		expect(expires).toBeGreaterThan(Date.now());
+		expect(expires).toBeLessThan(Date.now() + 365 * 86_400_000);
+	});
+
+	it("names the app domain when asked there", async () => {
+		const response = await exports.default.fetch(new Request(`https://app.eleenai.xyz${PATH}`));
+		expect(response.status).toBe(200);
+		expect(await response.text()).toContain(`Canonical: https://app.eleenai.xyz${PATH}\n`);
+	});
+
+	it("answers HEAD without a body and refuses POST", async () => {
+		const head = await fetchWorker(PATH, { method: "HEAD" });
+		expect(head.status).toBe(200);
+		expect(await head.text()).toBe("");
+		const post = await fetchWorker(PATH, { method: "POST" });
+		expect(post.status).toBe(405);
+		expect(post.headers.get("allow")).toBe("GET, HEAD");
+	});
+});
+
 describe("MCP rate limiting", () => {
 	// Regression for the audit finding: tools/call reached the handlers with
 	// no rate limit at all, so /mcp was an unmetered path to inference.
