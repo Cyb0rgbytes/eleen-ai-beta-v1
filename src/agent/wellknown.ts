@@ -239,3 +239,24 @@ export function openidConfigurationRedirect(env: Env): Response {
 		},
 	});
 }
+
+// ─── /.well-known/security.txt (RFC 9116) ────────────────────────────────────
+
+const SECURITY_TXT_TTL_DAYS = 180;
+
+/**
+ * Built per request: RFC 9116 requires an Expires field, kept under a year
+ * ahead, and a fixed file would go stale. The contact is the one the terms
+ * page names.
+ */
+export function buildSecurityTxt(origin: string, now: Date = new Date()): string {
+	const expires = new Date(now.getTime() + SECURITY_TXT_TTL_DAYS * 86_400_000);
+	expires.setUTCHours(0, 0, 0, 0);
+	return [
+		"Contact: mailto:security@eleenai.xyz",
+		`Expires: ${expires.toISOString().replace(".000Z", "Z")}`,
+		"Preferred-Languages: en, ar",
+		`Canonical: ${origin}/.well-known/security.txt`,
+		"",
+	].join("\n");
+}
