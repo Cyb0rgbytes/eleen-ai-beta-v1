@@ -6,6 +6,7 @@
  * Only an exact whole-transcript command ("send", "new chat") acts instead;
  * see web/src/chat/voice.ts. The reply can be read back with speak.ts.
  */
+import { readCapped, TooLarge } from "../lib/body";
 import { Env } from "../types";
 import { gatewayOptions } from "./gateway";
 
@@ -61,18 +62,15 @@ function toBase64(bytes: Uint8Array): string {
 }
 
 export async function handleTranscribe(request: Request, env: Env): Promise<Response> {
-	// Refuse an oversized upload before reading it, when the client says how
-	// big it is. A chunked body has no length, so the read below checks too.
-	const declared = Number(request.headers.get("content-length") || "0");
-	if (declared > MAX_AUDIO_BYTES) {
-		return json({ error: "Recording is too long. Keep it under a minute." }, 413);
+	// Counted while streaming: a chunked body does not say how big it is.
+	let bytes: Uint8Array;
+	try {
+		bytes = await readCapped(request, MAX_AUDIO_BYTES);
+	} catch (error) {
+		if (error instanceof TooLarge) return json({ error: "Recording is too long. Keep it under a minute." }, 413);
+		throw error;
 	}
-
-	const bytes = new Uint8Array(await request.arrayBuffer());
 	if (bytes.length === 0) return json({ error: "No audio received." }, 422);
-	if (bytes.length > MAX_AUDIO_BYTES) {
-		return json({ error: "Recording is too long. Keep it under a minute." }, 413);
-	}
 	if (!detectAudioFormat(bytes)) {
 		return json({ error: "Unsupported audio format." }, 415);
 	}

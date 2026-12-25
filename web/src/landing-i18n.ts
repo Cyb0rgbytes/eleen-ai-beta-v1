@@ -52,7 +52,7 @@ export const AR: Record<string, string> = {
 	devsOr: "أو",
 	devsAuth: "دليل تسجيل الدخول للوكلاء",
 	closerTitle: "اطرح سؤالك الأول",
-	footOwner: "EleenAI © 2026، بدعم من CSECNIX Technologies",
+	footOwner: "EleenAI © 2026",
 	footPrivacy: "سياسة الخصوصية",
 	footTerms: "شروط الاستخدام",
 	footCookies: "سياسة ملفات تعريف الارتباط",

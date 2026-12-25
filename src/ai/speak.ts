@@ -8,6 +8,7 @@
  * Aura is billed per character ($0.015 per 1,000 on the owner's account), so
  * the text is capped here and the route has its own rate-limit bucket.
  */
+import { readJson, SMALL_JSON_BYTES, TooLarge } from "../lib/body";
 import { Env } from "../types";
 import { gatewayOptions } from "./gateway";
 
@@ -31,8 +32,9 @@ export async function readSpeakText(request: Request): Promise<string | Response
 	}
 	let body: unknown;
 	try {
-		body = await request.json();
-	} catch {
+		body = await readJson(request, SMALL_JSON_BYTES);
+	} catch (error) {
+		if (error instanceof TooLarge) return json({ error: "Request body is too large." }, 413);
 		return json({ error: "Malformed JSON." }, 400);
 	}
 	const text = (body as { text?: unknown } | null)?.text;

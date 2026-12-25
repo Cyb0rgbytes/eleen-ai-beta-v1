@@ -12,6 +12,7 @@
  * polls; sweepMediaJobs does the same for jobs nobody is watching.
  */
 import { Env } from "../types";
+import { readJson, SMALL_JSON_BYTES, TooLarge } from "../lib/body";
 import { isUuid, validatePrompt, ValidationError, validationResponse } from "../lib/validate";
 import { balance, hold, release, settle } from "../lib/credits";
 import { parseCeiling, releaseSpend, reserveSpend, spendDay } from "../lib/spend";
@@ -147,10 +148,11 @@ export async function handleVideo(request: Request, env: Env, _ctx: ExecutionCon
 	let prompt: string;
 	let body: Record<string, unknown>;
 	try {
-		body = ((await request.json()) ?? {}) as Record<string, unknown>;
+		body = ((await readJson(request, SMALL_JSON_BYTES)) ?? {}) as Record<string, unknown>;
 		prompt = validatePrompt(body);
 	} catch (error) {
 		if (error instanceof ValidationError) return validationResponse(error);
+		if (error instanceof TooLarge) return reply(413, { error: "Request body is too large." });
 		return reply(400, { error: "Invalid JSON." });
 	}
 
@@ -184,11 +186,18 @@ export async function handleVideo(request: Request, env: Env, _ctx: ExecutionCon
 		return reply(402, { error: "Not enough credits.", reason: "insufficient-credits" });
 	}
 
-	await env.DB.prepare(
-		"INSERT INTO media_jobs (id, user_id, model, prompt, status, credits, cost_micros, spend_day, created_at) VALUES (?1, ?2, ?3, ?4, 'running', ?5, ?6, ?7, ?8)",
-	)
-		.bind(id, userId, model.id, prompt, model.credits, model.costMicros, day, Date.now())
-		.run();
+	try {
+		await env.DB.prepare(
+			"INSERT INTO media_jobs (id, user_id, model, prompt, status, credits, cost_micros, spend_day, created_at) VALUES (?1, ?2, ?3, ?4, 'running', ?5, ?6, ?7, ?8)",
+		)
+			.bind(id, userId, model.id, prompt, model.credits, model.costMicros, day, Date.now())
+			.run();
+	} catch (error) {
+		// No job row means the sweep can't find this hold: give both back now.
+		await release(env.DB, id);
+		await releaseSpend(env.DB, model.costMicros, day);
+		throw error;
+	}
 	const job = (await getJob(env.DB, id, userId)) as JobRow;
 
 	try {

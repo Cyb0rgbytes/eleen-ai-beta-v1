@@ -29,6 +29,7 @@ import { createFolder, deleteFolder, folderExists, listFolders, updateFolder } f
 import { deleteAllMemory, deleteMemoryEntry, listMemory } from "../db/memory";
 import { getMessageRef, searchMessages } from "../db/messages";
 import { deleteAllFiles } from "../files/store";
+import { readCapped, SMALL_JSON_BYTES, TooLarge } from "../lib/body";
 import { ValidationError, ValidationFailure, isUuid, validationResponse } from "../lib/validate";
 import { POLICY_VERSION } from "../shared/history";
 import type { ConversationPatch } from "../db/conversations";
@@ -50,7 +51,7 @@ class BadJson extends Error {}
 
 /** The JSON object body. `optional` lets an empty body stand for {}. */
 export async function readBody(request: Request, optional = false): Promise<Record<string, unknown>> {
-	const raw = await request.text();
+	const raw = new TextDecoder().decode(await readCapped(request, SMALL_JSON_BYTES));
 	if (optional && !raw.trim()) return {};
 	let parsed: unknown;
 	try {
@@ -98,6 +99,7 @@ export function historyRoute(handler: Handler): Handler {
 			await ensureAccount(env, ctx, userId);
 			return await handler(request, env, ctx, userId, params);
 		} catch (error) {
+			if (error instanceof TooLarge) return reply(413, { error: "Request body is too large." });
 			if (error instanceof BadJson) return reply(400, { error: "Body must be a JSON object." });
 			if (error instanceof ValidationError) return validationResponse(error);
 			console.error("History route failed:", error instanceof Error ? error.message : "unknown");

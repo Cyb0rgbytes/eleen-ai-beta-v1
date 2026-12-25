@@ -2,7 +2,7 @@
 	"id": "/",
 	"name": "EleenAI",
 	"short_name": "EleenAI",
-	"description": "EleenAI, your gateway to the realm of artificial intelligence. Chat with an AI assistant powered by CSECNIX Technologies.",
+	"description": "EleenAI, your gateway to the realm of artificial intelligence. Chat with an AI assistant.",
 	"start_url": "/",
 	"scope": "/",
 	"display": "standalone",
