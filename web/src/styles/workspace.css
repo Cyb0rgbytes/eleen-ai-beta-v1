@@ -87,6 +87,16 @@
 	}
 }
 
+/* Phones: the auth row is in the flow above, so the page takes what is left
+   of the viewport and is the only thing that scrolls. */
+@media (max-width: 768px) {
+	.workspace {
+		flex: 1;
+		block-size: auto;
+		min-block-size: 0;
+	}
+}
+
 /* The corner toggle sits over the page on smaller screens. */
 @media (max-width: 1023px) {
 	:root[data-sidebar] .workspace {
