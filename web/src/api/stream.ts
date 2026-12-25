@@ -11,7 +11,7 @@
  * malformed JSON are skipped rather than thrown, because one bad frame
  * should not cost the rest of the reply.
  */
-import type { SearchMeta, StreamEvent, StreamEventName, WebSource } from "../../../src/shared/stream";
+import type { ErrorPayload, SearchMeta, StreamEvent, StreamEventName, WebSource } from "../../../src/shared/stream";
 import { MAX_COMPARE_LANES, STREAM_EVENT_NAMES } from "../../../src/shared/stream";
 
 export type { StreamEvent } from "../../../src/shared/stream";
@@ -53,7 +53,14 @@ export function parseFrame(eventName: string | null, data: string): StreamEvent 
 		case "reasoning":
 			return typeof parsed.text === "string" ? { type: name, data: { text: parsed.text, ...lane } } : null;
 		case "error":
-			return typeof parsed.message === "string" ? { type: "error", data: { message: parsed.message, ...lane } } : null;
+			// With `activity`, a refusal after the stream opened carries its HTTP status and fields.
+			return typeof parsed.message === "string"
+				? { type: "error", data: { ...(typeof parsed.status === "number" ? (parsed as unknown as ErrorPayload) : {}), message: parsed.message, ...lane } }
+				: null;
+		case "plan":
+		case "activity":
+			// Checked where they are shown (chat/activity.ts), which loads apart from the page.
+			return { type: name, data: parsed } as unknown as StreamEvent;
 		case "usage":
 			return {
 				type: "usage",

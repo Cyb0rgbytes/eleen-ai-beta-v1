@@ -537,7 +537,8 @@ header {
 	color: var(--text-dim);
 }
 
-.message-body > :first-child {
+.message-body > :first-child,
+.activity-host:empty + * {
 	margin-block-start: 0;
 }
 

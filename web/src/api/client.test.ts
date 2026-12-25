@@ -96,7 +96,19 @@ describe("streamChat", () => {
 		for await (const e of streamChat({ messages: [{ role: "user", content: "q" }] }, { authenticated: false })) {
 			types.push(e.type);
 		}
-		expect(sent).toEqual({ url: "/api/chat/guest", body: { messages: [{ role: "user", content: "q" }], protocol: 2 } });
+		expect(sent).toEqual({ url: "/api/chat/guest", body: { messages: [{ role: "user", content: "q" }], protocol: 2, activity: true } });
 		expect(types).toEqual(["meta", "token", "done"]);
+	});
+
+	it("throws a refusal that came after the stream opened as it would one before it", async () => {
+		const refuse = async (frame: string) => {
+			vi.stubGlobal("fetch", async () => new Response(frame, { headers: { "content-type": "text/event-stream" } }));
+			for await (const _ of streamChat({ messages: [{ role: "user", content: "q" }] }, { authenticated: true })) void _;
+		};
+		const v2 = createEncoder(2);
+		await expect(refuse(v2.error("no", { status: 402, reason: "insufficient-credits" }))).rejects.toMatchObject({ kind: "forbidden", status: 402, reason: "insufficient-credits" });
+		await expect(refuse(v2.error("slow", { status: 429, retryAfter: 30 }))).rejects.toMatchObject({ kind: "rate-limited", retryAfter: 30 });
+		// Without a status it is the reply that failed, shown in its place.
+		await expect(refuse(v2.error("withheld") + v2.done())).resolves.toBeUndefined();
 	});
 });

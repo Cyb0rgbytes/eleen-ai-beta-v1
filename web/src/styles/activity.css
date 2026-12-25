@@ -1,0 +1,146 @@
+/* The live activity list at the top of a reply (DESIGN.md section 7). */
+
+.activity {
+	margin-block-end: var(--sp-2);
+	font-size: var(--fs-sm);
+	color: var(--text-dim);
+}
+
+.activity-head {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	max-inline-size: 100%;
+	min-block-size: 1.5rem;
+	cursor: pointer;
+	list-style: none;
+	border-radius: var(--r-xs);
+}
+
+.activity-head::-webkit-details-marker {
+	display: none;
+}
+
+.activity-head .icon {
+	flex: none;
+	inline-size: 0.9em;
+	block-size: 0.9em;
+}
+
+.activity:not([open]) .activity-head .icon {
+	transform: rotate(calc(-90deg * var(--dir-sign)));
+}
+
+.activity-label {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.activity-body {
+	display: grid;
+	gap: var(--sp-1);
+	margin-block-start: var(--sp-1);
+	padding-inline-start: var(--sp-2);
+	border-inline-start: 2px solid var(--line);
+}
+
+/* .message p and .message ol space and indent prose; these are rows. */
+.message .activity-goal,
+.compare-turn .activity-goal {
+	margin: 0;
+	color: var(--text);
+	overflow-wrap: anywhere;
+}
+
+.message .activity :is(ol, ul),
+.compare-turn .activity :is(ol, ul) {
+	display: grid;
+	gap: 0.25rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.activity [hidden] {
+	display: none !important;
+}
+
+.activity-row {
+	display: grid;
+	grid-template-columns: 1rem auto minmax(0, 1fr) auto;
+	align-items: baseline;
+	column-gap: 0.45rem;
+	line-height: 1.5;
+}
+
+.message .activity .activity-row,
+.compare-turn .activity .activity-row {
+	margin: 0;
+}
+
+.activity-tasks .activity-row {
+	grid-template-columns: 1rem minmax(0, 1fr) 0 auto;
+}
+
+.activity-mark {
+	align-self: center;
+	display: grid;
+	place-items: center;
+	inline-size: 1rem;
+	block-size: 1rem;
+}
+
+.activity-mark .icon {
+	inline-size: 0.9rem;
+	block-size: 0.9rem;
+}
+
+/* A task not reached yet, or one the reply never marked. */
+.activity-row:is([data-state="waiting"], [data-state="plain"]) .activity-mark::before {
+	content: "";
+	inline-size: 0.4rem;
+	block-size: 0.4rem;
+	border: 1px solid var(--text-faint);
+	border-radius: var(--r-pill);
+}
+
+.activity-row[data-state="running"] {
+	color: var(--text);
+}
+
+.activity-row[data-state="running"] .activity-mark {
+	color: var(--accent-text);
+}
+
+.activity-row[data-state="done"] .activity-mark {
+	color: var(--ok);
+}
+
+.activity-row[data-state="failed"] .activity-mark {
+	color: var(--danger);
+}
+
+.activity-row[data-state="waiting"] {
+	color: var(--text-faint);
+}
+
+.activity-text {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.activity-detail {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-faint);
+}
+
+.activity-time {
+	font-size: var(--fs-xs);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-faint);
+}
