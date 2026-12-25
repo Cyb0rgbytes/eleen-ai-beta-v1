@@ -172,7 +172,7 @@ export const ar: Partial<Record<MessageKey, string>> = {
 	langToggleLabel: "التبديل إلى الإنجليزية",
 	langSwitchConfirm: "تغيير اللغة يعيد تحميل الصفحة ويمسح هذه المحادثة. هل تريد المتابعة؟",
 	logoAlt: "EleenAI، بوابتك إلى عالم الذكاء الاصطناعي",
-	footer: "EleenAI © 2026، بدعم من CSECNIX Technologies",
+	footer: "EleenAI © 2026",
 	footerPrivacy: "الخصوصية",
 	footerTerms: "الشروط",
 	footerCookies: "ملفات تعريف الارتباط",

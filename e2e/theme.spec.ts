@@ -102,7 +102,7 @@ for (const theme of ["dark", "light"] as const) {
 			await expect(page.locator("#theme-toggle")).toHaveAttribute("data-pref", theme);
 			await expect(page.locator("#lang-toggle .lang-toggle-text")).toHaveText(dir === "rtl" ? "English" : "العربية");
 			// Static text from the HTML follows the language.
-			await expect(page.locator("footer p")).toContainText(dir === "rtl" ? "بدعم من" : "by CSECNIX");
+			await expect(page.locator("footer p")).toContainText(dir === "rtl" ? "الخصوصية" : "Privacy");
 
 			const input = page.locator("#user-input");
 			await expect(input).toBeEnabled();

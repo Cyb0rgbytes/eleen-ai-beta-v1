@@ -191,7 +191,7 @@ export const en = {
 	langToggleLabel: "Switch to Arabic",
 	langSwitchConfirm: "Switching language reloads the page and clears this conversation. Continue?",
 	logoAlt: "EleenAI, your gateway to the realm of AI",
-	footer: "EleenAI © 2026, by CSECNIX Technologies",
+	footer: "EleenAI © 2026",
 	footerPrivacy: "Privacy",
 	footerTerms: "Terms",
 	footerCookies: "Cookies",

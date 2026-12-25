@@ -10,6 +10,7 @@
  * /.well-known/mcp.json with a registry-derived shape. Both paths are served
  * with the same body so either generation of client can discover us.
  */
+import { readJson, SMALL_JSON_BYTES, TooLarge } from "../lib/body";
 import { createClerkClient } from "@clerk/backend";
 import { Env } from "../types";
 import { API_VERSION, ORIGIN, absolute } from "./config";
@@ -353,8 +354,9 @@ export async function handleMcp(
 
 	let message: JsonRpcRequest;
 	try {
-		message = (await request.json()) as JsonRpcRequest;
-	} catch {
+		message = (await readJson(request, SMALL_JSON_BYTES)) as JsonRpcRequest;
+	} catch (error) {
+		if (error instanceof TooLarge) return rpcError(null, RpcError.InvalidRequest, "Request too large.", 413);
 		return rpcError(null, RpcError.ParseError, "Invalid JSON.", 400);
 	}
 
@@ -415,7 +417,7 @@ export async function handleMcp(
 			// path to every inference endpoint. Metered against the same
 			// bucket as the matching REST route, and keyed on the original
 			// request so a guest's IP is what is counted.
-			const bucket = TOOL_BUCKETS[name];
+			const bucket = Object.prototype.hasOwnProperty.call(TOOL_BUCKETS, name) ? TOOL_BUCKETS[name] : undefined;
 			if (bucket) {
 				const limit = await checkRateLimit(request, env, ctx, bucket, tier.userId);
 				if (!limit.allowed) {

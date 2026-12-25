@@ -2,6 +2,14 @@
 
 export class TooLarge extends Error {}
 
+/** The body is not JSON. */
+export class MalformedJson extends Error {}
+
+/** Most JSON a route reads: chat's 40 messages of 8,000 characters, however they are escaped. */
+export const MAX_JSON_BYTES = 3 * 1024 * 1024;
+/** For routes whose fields are all short. */
+export const SMALL_JSON_BYTES = 256 * 1024;
+
 /**
  * The body, read with a hard cap. Content-Length is checked first as a fast
  * path, but a chunked body has none, so the stream itself is counted too.
@@ -30,4 +38,21 @@ export async function readCapped(request: Request, max: number): Promise<Uint8Ar
 		offset += chunk.byteLength;
 	}
 	return out;
+}
+
+/** The body as JSON, read with a hard cap: `request.json()` would buffer any size. */
+export async function readJson(request: Request, max = MAX_JSON_BYTES): Promise<unknown> {
+	const bytes = await readCapped(request, max);
+	try {
+		return JSON.parse(new TextDecoder().decode(bytes));
+	} catch {
+		throw new MalformedJson();
+	}
+}
+
+/** The answer to a body that could not be read (413 or 400), or null for any other error. */
+export function bodyErrorResponse(error: unknown): Response | null {
+	const [status, message] =
+		error instanceof TooLarge ? [413, "Request body is too large."] : error instanceof MalformedJson ? [400, "Malformed JSON."] : [0, ""];
+	return status ? new Response(JSON.stringify({ error: message }), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } }) : null;
 }

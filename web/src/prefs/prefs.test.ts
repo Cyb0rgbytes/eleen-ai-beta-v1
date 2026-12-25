@@ -113,7 +113,7 @@ describe("initPrefs", () => {
 		localStorage.setItem(LANG_KEY, "ar");
 		initPrefs();
 		expect(document.documentElement.dir).toBe("rtl");
-		expect(document.querySelector("footer p")?.textContent).toContain("بدعم من");
+		expect(document.querySelector("footer p")?.textContent).toContain("EleenAI © 2026");
 		expect(document.querySelector("#lang-toggle .lang-toggle-text")?.textContent).toBe("English");
 	});
 
@@ -125,7 +125,7 @@ describe("initPrefs", () => {
 		const link = document.querySelector<HTMLAnchorElement>("footer p a");
 		expect(link?.getAttribute("href")).toBe("https://eleenai.xyz/privacy");
 		expect(link?.textContent).toBe("الخصوصية");
-		expect(document.querySelector("footer p")?.textContent).toContain("بدعم من");
+		expect(document.querySelector("footer p")?.textContent).toContain("EleenAI © 2026");
 		expect(document.querySelector('footer a[href$="/terms"]')?.textContent).toBe("الشروط");
 	});
 });

@@ -26,12 +26,14 @@ import { ASSETS_HOST, hostRoute, isProductionHost } from "./lib/hosts";
 import { prefersMarkdown } from "./agent/negotiate";
 import { CACHE_NEGOTIATED } from "./agent/http";
 import { LINK_HEADER_HOME } from "./agent/links";
+import { bodyErrorResponse, readJson, SMALL_JSON_BYTES } from "./lib/body";
 import {
 	ValidationError,
 	validateChatBody,
 	validatePrompt,
 	validateVisionBody,
 	validationResponse,
+	MAX_ATTACHMENT_B64,
 	MAX_QUERY_CHARS,
 } from "./lib/validate";
 import { Bucket, checkRateLimit, rateLimitHeaders, tooManyRequests } from "./lib/ratelimit";
@@ -166,7 +168,7 @@ function base64ToBytes(base64: string): Uint8Array {
 
 // ─── System Prompt ───────────────────────────────────────────────────────────
 
-const SYSTEM_PROMPT = `You are EleenAI, a warm, curious and genuinely helpful AI assistant made by CSECNIX Technologies.
+const SYSTEM_PROMPT = `You are EleenAI, a warm, curious and genuinely helpful AI assistant.
 
 CORE IDENTITY:
 You are a multimodal assistant. You understand text, analyze images and documents, generate images, and search the web for current information when needed. You enjoy explaining things and want the user to leave the conversation knowing more than when they arrived.
@@ -240,7 +242,7 @@ const VOICE_PREFIX =
 	"VOICE REPLY: The user is speaking to you and will hear your answer read aloud. Answer in two to four short, natural spoken sentences. Avoid tables, code blocks, headings and long lists unless the user asks for them. Still end with follow-up suggestions.\n\n";
 
 function resolveMode(mode: unknown): string {
-	return typeof mode === "string" && mode in MODE_PREFIX ? mode : "balanced";
+	return typeof mode === "string" && Object.prototype.hasOwnProperty.call(MODE_PREFIX, mode) ? mode : "balanced";
 }
 
 // ─── Main Worker Handler ─────────────────────────────────────────────────────
@@ -928,7 +930,7 @@ export async function handleChatRequest(
 	let encoder: SseEncoder = createEncoder(1);
 
 	try {
-		const body = validateChatBody(await request.json());
+		const body = validateChatBody(await readJson(request));
 		let messages = body.messages;
 		const mode = resolveMode(body.mode);
 		encoder = createEncoder(body.protocol ?? 1);
@@ -1274,6 +1276,8 @@ export async function handleChatRequest(
 		return new Response(filtered, { headers: SSE_HEADERS });
 	} catch (error) {
 		if (error instanceof ValidationError) return validationResponse(error);
+		const badBody = bodyErrorResponse(error);
+		if (badBody) return badBody;
 		if (error instanceof HistoryNotFound || error instanceof FileNotFound) {
 			return new Response(JSON.stringify({ error: "Not found." }), {
 				status: 404,
@@ -1319,7 +1323,7 @@ async function handleEnhancePrompt(
 	env: Env,
 ): Promise<Response> {
 	try {
-		const clipped = validatePrompt(await request.json());
+		const clipped = validatePrompt(await readJson(request, SMALL_JSON_BYTES));
 
 		const result = (await env.AI.run(MODEL_ID, {
 			messages: [
@@ -1341,6 +1345,9 @@ async function handleEnhancePrompt(
 			{ headers: { "content-type": "application/json" } },
 		);
 	} catch (error) {
+		if (error instanceof ValidationError) return validationResponse(error);
+		const badBody = bodyErrorResponse(error);
+		if (badBody) return badBody;
 		console.error("Prompt enhancement error:", errorMessage(error));
 		return new Response(
 			JSON.stringify({ error: "Failed to enhance prompt" }),
@@ -1358,7 +1365,7 @@ export async function handleImageGenerate(
 	userId = "guest",
 ): Promise<Response> {
 	try {
-		const prompt = validatePrompt(await request.json());
+		const prompt = validatePrompt(await readJson(request, SMALL_JSON_BYTES));
 
 		// A signed-in user's image also goes to their Images library
 		// (src/db/media-items.ts), after the response so the chat isn't kept waiting.
@@ -1422,6 +1429,8 @@ export async function handleImageGenerate(
 		return deliver(base64ToBytes(fluxImage), "image/png", FALLBACK_IMAGE_MODEL);
 	} catch (error) {
 		if (error instanceof ValidationError) return validationResponse(error);
+		const badBody = bodyErrorResponse(error);
+		if (badBody) return badBody;
 		console.error("Error generating image:", errorMessage(error));
 		return new Response(
 			JSON.stringify({ error: "Failed to generate image" }),
@@ -1444,7 +1453,7 @@ export async function handleVisionAnalysis(
 			);
 		}
 
-		const { image, mimeType, question } = validateVisionBody(await request.json());
+		const { image, mimeType, question } = validateVisionBody(await readJson(request, MAX_ATTACHMENT_B64 + SMALL_JSON_BYTES));
 
 		const prompt = question || "Analyze this image in detail. Describe everything you see.";
 		const geminiUrl = `${GEMINI_API_BASE}/models/${GEMINI_TEXT_MODEL}:generateContent`;
@@ -1477,6 +1486,8 @@ export async function handleVisionAnalysis(
 		);
 	} catch (error) {
 		if (error instanceof ValidationError) return validationResponse(error);
+		const badBody = bodyErrorResponse(error);
+		if (badBody) return badBody;
 		console.error("Vision analysis error:", errorMessage(error));
 		return new Response(
 			JSON.stringify({ error: "Vision analysis failed" }),
@@ -1499,7 +1510,7 @@ export async function handleWebSearch(
 			);
 		}
 
-		const query = validatePrompt(await request.json(), "query", MAX_QUERY_CHARS);
+		const query = validatePrompt(await readJson(request, SMALL_JSON_BYTES), "query", MAX_QUERY_CHARS);
 
 		const { answer: text, sources } = await groundedSearch(env, query);
 		const answer = text || "No results found.";
@@ -1510,6 +1521,8 @@ export async function handleWebSearch(
 		);
 	} catch (error) {
 		if (error instanceof ValidationError) return validationResponse(error);
+		const badBody = bodyErrorResponse(error);
+		if (badBody) return badBody;
 		console.error("Web search error:", errorMessage(error));
 		return new Response(
 			JSON.stringify({ error: "Web search failed" }),
