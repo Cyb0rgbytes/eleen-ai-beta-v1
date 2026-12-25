@@ -12,6 +12,7 @@ import { GEMINI_TEXT_MODEL } from "../ai/gemini";
 import { extractUrls, pagesContext, readPage } from "../ai/browse";
 import { MAX_QUERY_CHARS, MAX_SOURCES, SearchUnavailable, groundedSearch, needsSearch, searchContext, type WebContext } from "../ai/search";
 import { checkRateLimit } from "../lib/ratelimit";
+import { SILENT, type ActivityReporter } from "./activity";
 import { logUsage } from "../db/usage-logs";
 
 export interface WebTurn {
@@ -34,11 +35,13 @@ export interface WebTurnInput {
 	/** The utility model may decide to search. Off for artifact and file turns. */
 	auto: boolean;
 	nonce: string;
+	/** Live activity: a step for the search and one for the pages. */
+	report?: ActivityReporter;
 }
 
 /** Null when the turn needs nothing from the web. */
 export async function webForTurn(input: WebTurnInput): Promise<WebTurn | null> {
-	const { env, ctx, request, userId, text, nonce } = input;
+	const { env, ctx, request, userId, text, nonce, report = SILENT } = input;
 	const urls = extractUrls(text);
 	const query = input.forced
 		? text.trim().replace(/\s+/g, " ").slice(0, MAX_QUERY_CHARS)
@@ -52,14 +55,24 @@ export async function webForTurn(input: WebTurnInput): Promise<WebTurn | null> {
 		return { messages: [], harden: false, matched: [], meta: { status: "limited", ...(query ? { query } : {}) } };
 	}
 
+	const searching = query ? report.start("search", query) : null;
+	const reading = urls.length ? report.start("read", String(urls.length)) : null;
 	const [search, pages] = await Promise.all([
 		query
-			? groundedSearch(env, query).catch((error: unknown) => {
-					console.warn("Web search failed:", error instanceof SearchUnavailable ? error.message : "unknown");
-					return null;
-				})
+			? groundedSearch(env, query)
+					.catch((error: unknown) => {
+						console.warn("Web search failed:", error instanceof SearchUnavailable ? error.message : "unknown");
+						return null;
+					})
+					.then((result) => {
+						searching?.end(result ? "done" : "failed");
+						return result;
+					})
 			: Promise.resolve(null),
-		Promise.all(urls.map((url) => readPage(url))),
+		Promise.all(urls.map((url) => readPage(url))).then((read) => {
+			reading?.end(read.some((page) => page.text !== null) ? "done" : "failed");
+			return read;
+		}),
 	]);
 
 	if (query) {

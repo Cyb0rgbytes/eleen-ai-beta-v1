@@ -16,6 +16,8 @@ describe("shared stream contract", () => {
 			v2.usage({ completionTokens: 1 }),
 			v2.credits({ charged: 2, balance: 98 }),
 			v2.error("e"),
+			v2.plan({ summary: "s", tasks: ["a", "b"] }),
+			v2.activity({ id: "write-1", kind: "write", state: "running" }),
 			v2.done(),
 		].join("");
 		const written = [...frames.matchAll(/^event: (\w+)$/gm)].map((m) => m[1]);

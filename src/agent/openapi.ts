@@ -360,6 +360,14 @@ export const OPENAPI_DOCUMENT = {
 							"Stream encoding. 1 is the `response`/`[DONE]` framing; 2 uses named " +
 							"events and carries reasoning and usage.",
 					},
+					activity: {
+						type: "boolean",
+						default: false,
+						description:
+							"Protocol 2 only: also stream `plan` and `activity` events, what the server is " +
+							"doing for the turn. The stream then opens before the reply is ready, so a later " +
+							"refusal is an `error` event carrying the HTTP `status` it would have had.",
+					},
 					voice: {
 						type: "boolean",
 						description:
@@ -508,6 +516,17 @@ export const OPENAPI_DOCUMENT = {
 					compareGroup: { type: ["string", "null"] },
 					completionTokens: { type: ["integer", "null"] },
 					createdAt: { type: "integer" },
+					activity: {
+						type: "object",
+						description: "What the server did for this reply. Absent when it was not recorded.",
+						properties: {
+							plan: {
+								type: "object",
+								properties: { summary: { type: "string" }, tasks: { type: "array", items: { type: "string" } } },
+							},
+							steps: { type: "array", items: { type: "object" } },
+						},
+					},
 				},
 				required: ["id", "parentId", "seq", "role", "content", "status", "createdAt"],
 			},

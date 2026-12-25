@@ -233,7 +233,8 @@
 		color: #ffffff;
 	}
 
-	.reasoning {
+	.reasoning,
+	.activity-host {
 		display: none;
 	}
 

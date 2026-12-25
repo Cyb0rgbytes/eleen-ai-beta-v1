@@ -114,6 +114,8 @@ export function validateChatBody(raw: unknown): {
 	artifact?: ArtifactKind;
 	/** The user pressed Search: search the web for this turn (src/ai/search.ts). */
 	search?: boolean;
+	/** Stream plan and activity events (src/shared/activity.ts). Protocol 2 only. */
+	activity?: boolean;
 } {
 	const failures: ValidationFailure[] = [];
 	const body = (raw ?? {}) as Record<string, unknown>;
@@ -253,6 +255,11 @@ export function validateChatBody(raw: unknown): {
 		failures.push({ field: "search", message: "must be a boolean" });
 	}
 
+	if (body.activity !== undefined) {
+		if (typeof body.activity !== "boolean") failures.push({ field: "activity", message: "must be a boolean" });
+		else if (body.activity && body.protocol !== 2) failures.push({ field: "activity", message: "requires protocol 2" });
+	}
+
 	if (failures.length) throw new ValidationError(failures);
 	if (!messages.length && !regenerate) {
 		throw new ValidationError([
@@ -274,6 +281,7 @@ export function validateChatBody(raw: unknown): {
 		files: files?.length ? files : undefined,
 		artifact: isArtifactKind(body.artifact) ? body.artifact : undefined,
 		search: body.search === true ? true : undefined,
+		activity: body.activity === true ? true : undefined,
 	};
 }
 

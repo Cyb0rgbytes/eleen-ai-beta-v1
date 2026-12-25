@@ -8,6 +8,7 @@
  */
 import { MessageStatus, SearchHit, StoredMessage } from "../shared/history";
 import type { FileRef } from "../shared/files";
+import { readActivity, type StoredActivity } from "../shared/activity";
 import { normalizeForSearch, toMatchQuery } from "./search";
 
 interface MessageRow {
@@ -23,6 +24,7 @@ interface MessageRow {
 	completion_tokens: number | null;
 	created_at: number;
 	files: string | null;
+	activity: string | null;
 }
 
 /** The files column (migrations/0004): a JSON FileRef[] or NULL. Anything unreadable is no files. */
@@ -54,14 +56,25 @@ function toStored(row: MessageRow): StoredMessage {
 		completionTokens: row.completion_tokens,
 		createdAt: row.created_at,
 		...(parseFiles(row.files).length ? { files: parseFiles(row.files) } : {}),
+		...activityOf(row.activity),
 	};
+}
+
+function activityOf(raw: string | null): { activity?: StoredActivity } {
+	if (!raw) return {};
+	try {
+		const activity = readActivity(JSON.parse(raw));
+		return activity ? { activity } : {};
+	} catch {
+		return {};
+	}
 }
 
 /** The whole tree, in creation order. */
 export async function listMessages(db: D1Database, userId: string, conversationId: string): Promise<StoredMessage[]> {
 	const { results } = await db
 		.prepare(
-			`SELECT id, parent_id, seq, role, content, reasoning, model, status, compare_group, completion_tokens, created_at, files
+			`SELECT id, parent_id, seq, role, content, reasoning, model, status, compare_group, completion_tokens, created_at, files, activity
 			FROM messages WHERE conversation_id = ? AND user_id = ? ORDER BY seq`,
 		)
 		.bind(conversationId, userId)
@@ -218,6 +231,8 @@ export interface ReplyOutcome {
 	reasoning: string;
 	status: Exclude<MessageStatus, "streaming">;
 	completionTokens: number | null;
+	/** What the server did for the turn, when the client asked to see it. */
+	activity?: StoredActivity | null;
 }
 
 /**
@@ -241,7 +256,7 @@ export async function finishReply(
 	await db.batch([
 		db
 			.prepare(
-				`UPDATE messages SET content = ?3, search_text = ?4, reasoning = ?5, status = ?6, completion_tokens = ?7
+				`UPDATE messages SET content = ?3, search_text = ?4, reasoning = ?5, status = ?6, completion_tokens = ?7, activity = ?8
 				WHERE id = ?1 AND user_id = ?2 AND status = 'streaming'`,
 			)
 			.bind(
@@ -252,6 +267,7 @@ export async function finishReply(
 				outcome.reasoning || null,
 				outcome.status,
 				outcome.completionTokens,
+				outcome.activity ? JSON.stringify(outcome.activity) : null,
 			),
 		activate
 			? db

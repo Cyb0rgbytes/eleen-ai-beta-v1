@@ -58,6 +58,8 @@ import { handlePaymentWebhook, WEBHOOK_PREFIX } from "./billing/webhook";
 import { FileNotFound, loadTurnFiles } from "./files/chat";
 import { buildFileContext } from "./files/context";
 import { webForTurn } from "./chat/web";
+import { SILENT, TurnStopped, activityResponse, createStepReader, type ActivityReporter } from "./chat/activity";
+import { planCandidate, planPrompt, planTurn } from "./chat/plan";
 import { groundedSearch } from "./ai/search";
 import { ensureAccount, memoryProfile, rememberFromTurn } from "./chat/memory";
 import {
@@ -1039,257 +1041,296 @@ export async function handleChatRequest(
 			(m) => m.role === "assistant" && assessInjection(m.content).harden,
 		);
 
-		const nonce = newNonce();
-		const canary = newCanary();
+		// From here on the turn may be slow. A client that asked to watch gets
+		// its stream now, with each step reported as it happens; any other
+		// waits for the response as before, byte for byte.
+		const answer = async (report: ActivityReporter, signal?: AbortSignal): Promise<Response> => {
+			const nonce = newNonce();
+			const canary = newCanary();
 
-		// 1b. Uploaded files (M5.2): this turn's, checked to be the caller's,
-		//     and in a saved chat those of earlier turns in the thread. Their
-		//     contents are screened like a user turn and wrapped as untrusted
-		//     (src/files/context.ts).
-		const fileIds = body.files ?? [];
-		if (fileIds.length && userId === "guest") {
-			throw new ValidationError([{ field: "files", message: "require sign-in" }]);
-		}
-		// Compare lanes share one context, and the image parts go only to a
-		// single model's call: every lane gets the images' descriptions instead.
-		const fileSpec = body.compare ? { ...spec, vision: false } : spec;
-		const turnFiles =
-			fileIds.length || plan?.threadFiles.length
-				? await loadTurnFiles(env, userId, fileSpec, fileIds, plan?.threadFiles ?? [])
+			// 1b. Uploaded files (M5.2): this turn's, checked to be the caller's,
+			//     and in a saved chat those of earlier turns in the thread. Their
+			//     contents are screened like a user turn and wrapped as untrusted
+			//     (src/files/context.ts).
+			const fileIds = body.files ?? [];
+			if (fileIds.length && userId === "guest") {
+				throw new ValidationError([{ field: "files", message: "require sign-in" }]);
+			}
+			// Compare lanes share one context, and the image parts go only to a
+			// single model's call: every lane gets the images' descriptions instead.
+			const fileSpec = body.compare ? { ...spec, vision: false } : spec;
+			const fileCount = fileIds.length + (plan?.threadFiles.length ?? 0);
+			const readingFiles = fileCount ? report.start("files") : null;
+			const turnFiles = fileCount ? await loadTurnFiles(env, userId, fileSpec, fileIds, plan?.threadFiles ?? []) : null;
+			readingFiles?.end("done", String(turnFiles?.loaded.length ?? 0));
+			const fileContext = turnFiles ? buildFileContext(turnFiles.loaded, nonce) : null;
+			if (fileContext?.withheld.length) {
+				console.warn("Withheld file contents that looked like injection", { user: await logUser(userId), matched: fileContext.matched });
+			}
+
+			// 1c. The web (src/chat/web.ts): a search when the user pressed Search
+			//     or the message needs current facts, and the pages it links to.
+			//     Screened and wrapped like file contents. Artifact and file turns
+			//     search only on request.
+			const webWork = latestUser
+				? webForTurn({
+						env,
+						ctx,
+						request,
+						userId,
+						text: latestUser.content,
+						forced: body.search === true,
+						auto: !body.artifact && !fileIds.length,
+						nonce,
+						report,
+					})
 				: null;
-		const fileContext = turnFiles ? buildFileContext(turnFiles.loaded, nonce) : null;
-		if (fileContext?.withheld.length) {
-			console.warn("Withheld file contents that looked like injection", { user: await logUser(userId), matched: fileContext.matched });
-		}
 
-		// 1c. The web (src/chat/web.ts): a search when the user pressed Search
-		//     or the message needs current facts, and the pages it links to.
-		//     Screened and wrapped like file contents. Artifact and file turns
-		//     search only on request.
-		const web = latestUser
-			? await webForTurn({
-					env,
-					ctx,
-					request,
-					userId,
-					text: latestUser.content,
-					forced: body.search === true,
-					auto: !body.artifact && !fileIds.length,
+			// 1d. The checklist (src/chat/plan.ts), for a turn someone is watching.
+			//     It runs beside the web work, so it rarely adds to the wait.
+			const planning =
+				report.enabled && latestUser && !body.compare && !body.artifact && !body.voice && !assessment.harden && planCandidate(latestUser.content)
+					? report.start("plan")
+					: null;
+			const planWork =
+				planning && latestUser
+					? planTurn(env, latestUser.content, nonce, canary).then((value) => {
+							planning.end(value ? "done" : "skipped");
+							if (value) report.plan(value);
+							return value;
+						})
+					: null;
+			const [web, checklist] = await Promise.all([webWork, planWork]);
+			// Nothing is held, saved or charged yet, so a stop here costs nothing.
+			if (signal?.aborted) throw new TurnStopped();
+			if (web?.matched.length) {
+				console.warn("Web content that looked like injection", { user: await logUser(userId), matched: web.matched });
+			}
+
+			const harden = assessment.harden || forgedPriming || (fileContext?.harden ?? false) || (web?.harden ?? false);
+			// S2: a turn with file or web context, or hardened: no memory extraction, and the client asks before an [IMG_GEN].
+			const contained = harden || Boolean(fileContext?.messages.length) || Boolean(web?.messages.length);
+
+			if (harden) {
+				console.warn("Hardened response for suspicious input", {
+					user: await logUser(userId),
+					score: assessment.score,
+					forgedPriming,
+					files: fileContext?.harden ?? false,
+				});
+			}
+
+			// 2. Long-term memory, only with consent: the stored facts become the
+			//    profile block, which buildSystemPrompt wraps as untrusted.
+			let facts: string[] = [];
+			if (consent.memory) {
+				try {
+					facts = (await listMemory(env.DB, userId)).map((entry) => entry.fact);
+				} catch (error) {
+					console.warn("Could not load memory:", error instanceof Error ? error.message : "unknown");
+				}
+			}
+			const rawMemory = memoryProfile(facts);
+
+			// The turns as written, before attachments and wrapping change them,
+			// for the background memory update.
+			const recentTurns = messages.slice(-4).map((m) => ({ ...m }));
+
+			// 3. (Inline base64 attachments were retired in the final audit; files
+			//    arrive only as uploads, below.)
+
+			// 3b. Uploaded files and web results, just before the newest user turn.
+			const context = [...(fileContext?.messages ?? []), ...(web?.messages ?? [])];
+			if (context.length) {
+				let lastUser = messages.length - 1;
+				while (lastUser > 0 && messages[lastUser]?.role !== "user") lastUser--;
+				messages.splice(Math.max(lastUser, 0), 0, ...context);
+			}
+
+			// 4. Wrap each user turn so the model can tell data from instruction.
+			for (const message of messages) {
+				if (message.role === "user") {
+					message.content = wrapUntrusted(message.content, nonce);
+				}
+			}
+
+			// 4b. An artifact turn: the kind asked for, or the one this chat is
+			//     already making, so "make the title bigger" still edits it.
+			const artifactKind =
+				userId === "guest"
+					? null
+					: (body.artifact ?? kindInThread(messages.filter((m) => m.role === "assistant").map((m) => m.content)));
+
+			// 5. Prepend the assembled system prompt.
+			messages.unshift({
+				role: "system",
+				content: buildSystemPrompt({
+					basePrompt: SYSTEM_PROMPT,
+					modePrefix: (MODE_PREFIX[mode] ?? "") + (body.voice ? VOICE_PREFIX : ""),
+					memory: rawMemory,
+					...(project?.instructions ? { projectInstructions: project.instructions } : {}),
+					...(artifactKind ? { artifact: artifactPrompt(artifactKind) } : checklist ? { artifact: planPrompt(checklist, nonce) } : {}),
+					canary,
 					nonce,
-				})
-			: null;
-		if (web?.matched.length) {
-			console.warn("Web content that looked like injection", { user: await logUser(userId), matched: web.matched });
-		}
-
-		const harden = assessment.harden || forgedPriming || (fileContext?.harden ?? false) || (web?.harden ?? false);
-		// S2: a turn with file or web context, or hardened: no memory extraction, and the client asks before an [IMG_GEN].
-		const contained = harden || Boolean(fileContext?.messages.length) || Boolean(web?.messages.length);
-
-		if (harden) {
-			console.warn("Hardened response for suspicious input", {
-				user: await logUser(userId),
-				score: assessment.score,
-				forgedPriming,
-				files: fileContext?.harden ?? false,
+					harden,
+				}),
 			});
-		}
 
-		// 2. Long-term memory, only with consent: the stored facts become the
-		//    profile block, which buildSystemPrompt wraps as untrusted.
-		let facts: string[] = [];
-		if (consent.memory) {
+			// 5b. Metering (src/ai/meter.ts). The oldest turns are left out until
+			//     the conversation fits the plan's context cap and every lane's
+			//     window, then each lane holds its worst case in credits. A hold
+			//     that can't be covered is a 402 and no model runs.
+			const capFor = (lane: ModelSpec) =>
+				artifactKind && !body.compare ? artifactCap(lane, userId, maxTokens) : outputCap(lane, userId, maxTokens);
+			const budget = Math.min(...specs.map((lane) => contextBudget(lane, userPlan.tier, capFor(lane))));
+			const trimmed = trimContext(messages, budget);
+			messages = trimmed.messages;
+			const meters: Meter[] = [];
 			try {
-				facts = (await listMemory(env.DB, userId)).map((entry) => entry.fact);
+				if (userId !== "guest") await refreshAllowance(env.DB, userId);
+				for (const lane of specs) {
+					meters.push(await startMeter({ env, userId, spec: lane, messages, maxOutput: capFor(lane), reference: `chat:${crypto.randomUUID()}` }));
+				}
 			} catch (error) {
-				console.warn("Could not load memory:", error instanceof Error ? error.message : "unknown");
-			}
-		}
-		const rawMemory = memoryProfile(facts);
-
-		// The turns as written, before attachments and wrapping change them,
-		// for the background memory update.
-		const recentTurns = messages.slice(-4).map((m) => ({ ...m }));
-
-		// 3. (Inline base64 attachments were retired in the final audit; files
-		//    arrive only as uploads, below.)
-
-		// 3b. Uploaded files and web results, just before the newest user turn.
-		const context = [...(fileContext?.messages ?? []), ...(web?.messages ?? [])];
-		if (context.length) {
-			let lastUser = messages.length - 1;
-			while (lastUser > 0 && messages[lastUser]?.role !== "user") lastUser--;
-			messages.splice(Math.max(lastUser, 0), 0, ...context);
-		}
-
-		// 4. Wrap each user turn so the model can tell data from instruction.
-		for (const message of messages) {
-			if (message.role === "user") {
-				message.content = wrapUntrusted(message.content, nonce);
-			}
-		}
-
-		// 4b. An artifact turn: the kind asked for, or the one this chat is
-		//     already making, so "make the title bigger" still edits it.
-		const artifactKind =
-			userId === "guest"
-				? null
-				: (body.artifact ?? kindInThread(messages.filter((m) => m.role === "assistant").map((m) => m.content)));
-
-		// 5. Prepend the assembled system prompt.
-		messages.unshift({
-			role: "system",
-			content: buildSystemPrompt({
-				basePrompt: SYSTEM_PROMPT,
-				modePrefix: (MODE_PREFIX[mode] ?? "") + (body.voice ? VOICE_PREFIX : ""),
-				memory: rawMemory,
-				...(project?.instructions ? { projectInstructions: project.instructions } : {}),
-				...(artifactKind ? { artifact: artifactPrompt(artifactKind) } : {}),
-				canary,
-				nonce,
-				harden,
-			}),
-		});
-
-		// 5b. Metering (src/ai/meter.ts). The oldest turns are left out until
-		//     the conversation fits the plan's context cap and every lane's
-		//     window, then each lane holds its worst case in credits. A hold
-		//     that can't be covered is a 402 and no model runs.
-		const capFor = (lane: ModelSpec) =>
-			artifactKind && !body.compare ? artifactCap(lane, userId, maxTokens) : outputCap(lane, userId, maxTokens);
-		const budget = Math.min(...specs.map((lane) => contextBudget(lane, userPlan.tier, capFor(lane))));
-		const trimmed = trimContext(messages, budget);
-		messages = trimmed.messages;
-		const meters: Meter[] = [];
-		try {
-			if (userId !== "guest") await refreshAllowance(env.DB, userId);
-			for (const lane of specs) {
-				meters.push(await startMeter({ env, userId, spec: lane, messages, maxOutput: capFor(lane), reference: `chat:${crypto.randomUUID()}` }));
-			}
-		} catch (error) {
-			await Promise.all(meters.map((m) => m.end({ text: "", status: "error" })));
-			if (error instanceof InsufficientCredits) return insufficientCreditsResponse(error, specs[meters.length]?.id ?? spec.id);
-			throw error;
-		}
-		const meter = meters[0]!;
-
-		// 6. Compare (M5.4): every lane runs at once on one multiplexed stream,
-		//    each screened and, for a saved turn, recorded on its own
-		//    (src/chat/compare.ts). Steps 7 to 9 happen inside, per lane.
-		if (body.compare) {
-			const compared = await runCompare({
-				env,
-				ctx,
-				userId,
-				specs,
-				meters,
-				tier: userPlan.tier,
-				messages,
-				canary,
-				maxTokens,
-				plan,
-				...(trimmed.dropped ? { trimmed: trimmed.dropped } : {}),
-				...(turnFiles?.refs.length ? { files: turnFiles.refs } : {}),
-				...(web ? { search: web.meta } : {}),
-			});
-			if (consent.memory && !plan?.replyTo && !contained) {
-				ctx.waitUntil(rememberFromTurn(env, userId, recentTurns, facts, compared.saved?.userMessageId ?? null));
-			}
-			return new Response(compared.body, { headers: SSE_HEADERS });
-		}
-
-		// 6. Run the model through its provider.
-		let run: Awaited<ReturnType<typeof runChat>>;
-		try {
-			run = await runChat(env, spec, {
-				messages,
-				maxTokens: capFor(spec),
-				route: "chat",
-				...(userId !== "guest" ? { userId, plan: userPlan.tier } : {}),
-				...(turnFiles?.images.length ? { images: turnFiles.images } : {}),
-			});
-		} catch (error) {
-			// Nothing ran, so nothing is charged: the hold goes back.
-			await meter.end({ text: "", status: "error" });
-			// The provider refused before a token came back: most often a model
-			// retired from the catalog (2026-12). Say which, so the user can switch.
-			console.error("Model call failed:", spec.id, errorMessage(error));
-			return new Response(
-				JSON.stringify({ error: "This model is unavailable right now.", model: spec.id, reason: "model-unavailable" }),
-				{ status: 502, headers: { "content-type": "application/json" } },
-			);
-		}
-
-		// 7. Save the turn: the user message and an empty assistant row the
-		//    reply fills in when it ends. Only now that the model has started,
-		//    so a refused or failed request leaves nothing behind.
-		let saved: SavedTurnMeta | null = null;
-		if (plan) {
-			try {
-				saved = await commitSavedTurn(env.DB, userId, plan, spec.id, turnFiles?.refs);
-			} catch (error) {
-				await run.stream.cancel().catch(() => {});
-				await meter.end({ text: "", status: "error" });
+				await Promise.all(meters.map((m) => m.end({ text: "", status: "error" })));
+				if (error instanceof InsufficientCredits) return insufficientCreditsResponse(error, specs[meters.length]?.id ?? spec.id);
 				throw error;
 			}
-		}
+			const meter = meters[0]!;
 
-		// 8. Background memory update, with consent. A regenerate repeats a
-		//    turn that was already read.
-		if (consent.memory && !plan?.replyTo && !contained) {
-			ctx.waitUntil(rememberFromTurn(env, userId, recentTurns, facts, saved?.userMessageId ?? null));
-		}
-
-		// 9. Filter the outbound stream. Nothing reaches the client until it
-		//    has been checked for the canary and for infrastructure leakage;
-		//    a reasoning model's thinking is screened the same way. A saved
-		//    turn's ids ride in the v2 meta event.
-		const collector = plan ? createReplyCollector() : null;
-		const tracker = trackMeter(meter, ctx);
-		const filtered = tracker.watch(
-			filterModelStream(run.stream, {
-				canary,
-				parser: createChunkParser(spec.reasoning),
-				encoder,
-				meta: {
-					model: spec.id,
-					tier: spec.tier,
-					...(saved ?? {}),
-					...(contained ? { contained: true } : {}),
+			// 6. Compare (M5.4): every lane runs at once on one multiplexed stream,
+			//    each screened and, for a saved turn, recorded on its own
+			//    (src/chat/compare.ts). Steps 7 to 9 happen inside, per lane.
+			if (body.compare) {
+				const compared = await runCompare({
+					env,
+					ctx,
+					userId,
+					specs,
+					meters,
+					tier: userPlan.tier,
+					messages,
+					canary,
+					maxTokens,
+					plan,
 					...(trimmed.dropped ? { trimmed: trimmed.dropped } : {}),
+					...(turnFiles?.refs.length ? { files: turnFiles.refs } : {}),
 					...(web ? { search: web.meta } : {}),
-				},
-				observer: combineObservers(collector?.observer, tracker.observer),
-				finish: tracker.finish,
-			}),
-		);
+				});
+				if (consent.memory && !plan?.replyTo && !contained) {
+					ctx.waitUntil(rememberFromTurn(env, userId, recentTurns, facts, compared.saved?.userMessageId ?? null));
+				}
+				return new Response(compared.body, { headers: SSE_HEADERS });
+			}
 
-		if (plan && saved && collector) {
-			const savedPlan = plan;
-			const ids = saved;
-			const recorded = recordReply(filtered, collector, ctx, (outcome) =>
-				finishSavedTurn(env, userId, savedPlan, ids, outcome),
+			// 6. Run the model through its provider.
+			report.start("write");
+			let run: Awaited<ReturnType<typeof runChat>>;
+			try {
+				run = await runChat(env, spec, {
+					messages,
+					maxTokens: capFor(spec),
+					route: "chat",
+					...(userId !== "guest" ? { userId, plan: userPlan.tier } : {}),
+					...(turnFiles?.images.length ? { images: turnFiles.images } : {}),
+				});
+			} catch (error) {
+				// Nothing ran, so nothing is charged: the hold goes back.
+				await meter.end({ text: "", status: "error" });
+				// The provider refused before a token came back: most often a model
+				// retired from the catalog (2026-12). Say which, so the user can switch.
+				console.error("Model call failed:", spec.id, errorMessage(error));
+				return new Response(
+					JSON.stringify({ error: "This model is unavailable right now.", model: spec.id, reason: "model-unavailable" }),
+					{ status: 502, headers: { "content-type": "application/json" } },
+				);
+			}
+
+			// 7. Save the turn: the user message and an empty assistant row the
+			//    reply fills in when it ends. Only now that the model has started,
+			//    so a refused or failed request leaves nothing behind.
+			let saved: SavedTurnMeta | null = null;
+			if (plan) {
+				try {
+					saved = await commitSavedTurn(env.DB, userId, plan, spec.id, turnFiles?.refs);
+				} catch (error) {
+					await run.stream.cancel().catch(() => {});
+					await meter.end({ text: "", status: "error" });
+					throw error;
+				}
+			}
+
+			// 8. Background memory update, with consent. A regenerate repeats a
+			//    turn that was already read.
+			if (consent.memory && !plan?.replyTo && !contained) {
+				ctx.waitUntil(rememberFromTurn(env, userId, recentTurns, facts, saved?.userMessageId ?? null));
+			}
+
+			// 9. Filter the outbound stream. Nothing reaches the client until it
+			//    has been checked for the canary and for infrastructure leakage;
+			//    a reasoning model's thinking is screened the same way. A saved
+			//    turn's ids ride in the v2 meta event.
+			const collector = plan ? createReplyCollector() : null;
+			const tracker = trackMeter(meter, ctx);
+			const filtered = tracker.watch(
+				filterModelStream(run.stream, {
+					canary,
+					parser: createChunkParser(spec.reasoning),
+					encoder,
+					meta: {
+						model: spec.id,
+						tier: spec.tier,
+						...(saved ?? {}),
+						...(contained ? { contained: true } : {}),
+						...(trimmed.dropped ? { trimmed: trimmed.dropped } : {}),
+						...(web ? { search: web.meta } : {}),
+					},
+					observer: combineObservers(collector?.observer, tracker.observer),
+					finish: tracker.finish,
+					...(checklist ? { rewrite: createStepReader((n) => report.task(n)) } : {}),
+				}),
 			);
-			return new Response(recorded, { headers: SSE_HEADERS });
-		}
 
-		return new Response(filtered, { headers: SSE_HEADERS });
+			if (plan && saved && collector) {
+				const savedPlan = plan;
+				const ids = saved;
+				const recorded = recordReply(filtered, collector, ctx, (outcome) =>
+					finishSavedTurn(env, userId, savedPlan, ids, {
+						...outcome,
+						activity: report.snapshot(outcome.status === "complete" ? "done" : outcome.status === "error" ? "failed" : "skipped"),
+					}),
+				);
+				return new Response(recorded, { headers: SSE_HEADERS });
+			}
+
+			return new Response(filtered, { headers: SSE_HEADERS });
+		};
+
+		if (!body.activity) return await answer(SILENT);
+		return activityResponse(encoder, ctx, (report, signal) => answer(report, signal).catch(chatFailure));
 	} catch (error) {
-		if (error instanceof ValidationError) return validationResponse(error);
-		const badBody = bodyErrorResponse(error);
-		if (badBody) return badBody;
-		if (error instanceof HistoryNotFound || error instanceof FileNotFound) {
-			return new Response(JSON.stringify({ error: "Not found." }), {
-				status: 404,
-				headers: { "content-type": "application/json" },
-			});
-		}
-		console.error("Error processing chat request:", errorMessage(error));
-		return new Response(
-			JSON.stringify({ error: "Failed to process request" }),
-			{ status: 500, headers: { "content-type": "application/json" } },
-		);
+		return chatFailure(error);
 	}
+}
+
+/** What a chat request that threw is answered with. */
+function chatFailure(error: unknown): Response {
+	if (error instanceof ValidationError) return validationResponse(error);
+	const badBody = bodyErrorResponse(error);
+	if (badBody) return badBody;
+	if (error instanceof HistoryNotFound || error instanceof FileNotFound) {
+		return new Response(JSON.stringify({ error: "Not found." }), {
+			status: 404,
+			headers: { "content-type": "application/json" },
+		});
+	}
+	// The client has gone: nobody reads this answer.
+	if (error instanceof TurnStopped) return new Response(null, { status: 499 });
+	console.error("Error processing chat request:", errorMessage(error));
+	return new Response(
+		JSON.stringify({ error: "Failed to process request" }),
+		{ status: 500, headers: { "content-type": "application/json" } },
+	);
 }
 
 /** 403 for a model this caller may not use; the body is a ModelForbiddenBody. */
