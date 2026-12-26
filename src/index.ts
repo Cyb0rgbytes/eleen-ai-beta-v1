@@ -59,6 +59,7 @@ import { FileNotFound, loadTurnFiles } from "./files/chat";
 import { buildFileContext } from "./files/context";
 import { webForTurn } from "./chat/web";
 import { SILENT, TurnStopped, activityResponse, createStepReader, type ActivityReporter } from "./chat/activity";
+import { codeCap, wantsCode } from "./chat/code-request";
 import { planCandidate, planPrompt, planTurn } from "./chat/plan";
 import { groundedSearch } from "./ai/search";
 import { ensureAccount, memoryProfile, rememberFromTurn } from "./chat/memory";
@@ -200,6 +201,16 @@ Use Markdown to make answers easy to scan:
   > [!TIP]
   > A helpful shortcut or best practice.
   Other kinds: [!NOTE] for useful context, [!WARNING] for risks or mistakes to avoid, [!IMPORTANT] for must-know facts. At most two callouts per answer.
+
+CODE:
+When you write code:
+1. Make it complete and runnable as given: every import, no "...", no "rest of the code here", no TODO in place of work. If it cannot fit in one answer, say what is left out.
+2. Open every block with its language, and with the file name when it is a file: \`\`\`ts src/app.ts. One file per block.
+3. Handle the cases that break it: empty and invalid input, failed requests, missing files. Never put a secret in code, build SQL by joining strings, or insert untrusted text as HTML.
+4. Use current, standard APIs of the language. Name any package it needs and the command to install it.
+5. Prefer clear names and small functions over comments; comment only what the code cannot say.
+6. After the code, say in a sentence or two how to run it and what to change. You have not run it: never say you tested it.
+7. When changing the user's code, keep their style and change only what was asked; show the whole function or file, not fragments to piece together.
 
 IMAGE GENERATION:
 When the user asks to create, generate, draw, design, or produce any visual content, respond with:
@@ -1180,8 +1191,8 @@ export async function handleChatRequest(
 			//     the conversation fits the plan's context cap and every lane's
 			//     window, then each lane holds its worst case in credits. A hold
 			//     that can't be covered is a 402 and no model runs.
-			const capFor = (lane: ModelSpec) =>
-				artifactKind && !body.compare ? artifactCap(lane, userId, maxTokens) : outputCap(lane, userId, maxTokens);
+			const cap = body.compare ? outputCap : artifactKind ? artifactCap : !body.voice && wantsCode(messages) ? codeCap : outputCap;
+			const capFor = (lane: ModelSpec) => cap(lane, userId, maxTokens);
 			const budget = Math.min(...specs.map((lane) => contextBudget(lane, userPlan.tier, capFor(lane))));
 			const trimmed = trimContext(messages, budget);
 			messages = trimmed.messages;

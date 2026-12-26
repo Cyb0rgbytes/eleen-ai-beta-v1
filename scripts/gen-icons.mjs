@@ -89,6 +89,7 @@ const ICONS = {
 	"chalkboard-simple": { mirror: false }, // Create: Whiteboard
 	"arrows-out": { mirror: false }, // artifact: full screen
 	eye: { mirror: false }, // artifact: preview
+	"arrow-elbow-down-left": { mirror: false }, // code block: wrap long lines
 };
 
 const SOURCE = "node_modules/@phosphor-icons/core/assets/regular";

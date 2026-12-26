@@ -36,4 +36,20 @@ describe("highlight", () => {
 		expect(node.children).toHaveLength(0);
 		expect(node.textContent).toBe("+++[>++<-]");
 	});
+
+	it.each([
+		["tsx", "const A = () => <p className=\"x\">hi</p>;"],
+		["php", "$a = strlen('x');"],
+		["rb", "def hi; puts 'x'; end"],
+		["kt", "fun main() { println(\"x\") }"],
+		["swift", "let a = \"x\""],
+		["dockerfile", "FROM node:22"],
+		["toml", "a = \"x\""],
+		["diff", "+added\n-removed"],
+	])("colours %s, keeping the text exactly", (lang, source) => {
+		const node = code(lang, source);
+		highlight(node);
+		expect(node.querySelector(".tok")).not.toBeNull();
+		expect(node.textContent).toBe(source);
+	});
 });
