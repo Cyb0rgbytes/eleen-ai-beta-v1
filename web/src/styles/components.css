@@ -1703,7 +1703,7 @@ header {
 	margin-inline-start: auto;
 }
 
-@media (max-width: 400px) {
+@media (max-width: 480px) {
 	.voice-out-label {
 		position: absolute;
 		inline-size: 1px;
@@ -1981,8 +1981,13 @@ footer .link-button:hover {
 /* ── Small screens ──────────────────────────────────────────────────────── */
 
 @media (max-width: 768px) {
-	/* The auth row and the shell share the viewport instead of overlapping. */
+	/* The auth row and the shell share the viewport instead of overlapping.
+	   A definite height, not the min-height from base.css: without it the
+	   shell grows with the conversation, #chat-messages never scrolls, and
+	   its overscroll-behavior swallows every drag (e2e/mobile-scroll.spec.ts). */
 	body {
+		block-size: 100vh;
+		block-size: 100dvh;
 		padding: 0;
 		display: flex;
 		flex-direction: column;
