@@ -92,6 +92,29 @@ An `error` event replaces the reply when a request is refused mid-stream.
 balance left. `meta` carries `trimmed` when the oldest turns were left out to
 fit the plan's context cap.
 
+Send `"activity": true` as well (protocol 2 only) to watch the turn being
+worked on. The stream then opens at once and also carries:
+
+```
+event: plan
+data: {"summary":"A small todo app.","tasks":["Write the markup","Write the script"]}
+
+event: activity
+data: {"id":"search-1","kind":"search","state":"running","detail":"todo apps"}
+
+event: activity
+data: {"id":"search-1","kind":"search","state":"done","detail":"todo apps","ms":2100}
+```
+
+`plan` comes at most once, and only for a request that takes several steps.
+An `activity` event with a known `id` updates that step: `kind` is `plan`,
+`search`, `read`, `files`, `write` or `task` (`task-2` is the plan's second
+task), and `state` is `running`, `done`, `failed` or `skipped`. The `write`
+step and the last task end with the stream. Because the stream is already
+open, a refusal found later arrives as an `error` event with the `status` the
+HTTP response would have had, plus `reason`, `needed`, `balance` and
+`retryAfter` where they apply. A saved reply keeps its list in `activity`.
+
 Authenticated callers may send `"compare": ["fast", "smart"]` (2 or 3
 distinct model ids or tier names, with `"protocol": 2` and no `model`) to have
 every listed model answer the same turn. Each costs one unit of the `compare`

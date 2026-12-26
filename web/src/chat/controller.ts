@@ -51,6 +51,7 @@ import {
 	setBranchNav,
 	setTurnId,
 } from "./render";
+import { createActivityHost, loadActivity } from "./activity-host";
 import { openEditor } from "./edit";
 import { follow } from "./scroll";
 import { createSpeaker, shouldAutoSpeak, type Speaker } from "./speak";
@@ -250,6 +251,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 			view.fail(t("errorGeneric"));
 			return;
 		}
+		if (message.activity) view.pin(createActivityHost(message.activity, message.status === "complete" ? "complete" : "stopped").root);
 		if (message.reasoning) view.restoreReasoning(message.reasoning);
 		view.finish(message.content, {
 			...(message.completionTokens !== null ? { completionTokens: message.completionTokens } : {}),
@@ -753,10 +755,12 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 		// S2: a turn that carried a file or was hardened (meta `contained`).
 		let contained = false;
 		if (save) dropSwitch();
+		void loadActivity();
+		const activity = createActivityHost();
+		const view = createAssistantMessage();
 
 		try {
 			controller = new AbortController();
-			const view = createAssistantMessage();
 			let failed: string | null = null;
 			let started = false;
 
@@ -767,6 +771,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 				view.root.querySelector(".message-body")?.classList.add("reveal");
 				thinking.replaceWith(view.root);
 			};
+			view.pin(activity.root);
 
 			try {
 				for await (const event of streamChat(requestBody(save, voice, files ?? save?.files, search), {
@@ -784,6 +789,14 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 							setTurnId(view.root, ids.assistantId);
 							if (ids.userId && save.userNode) setTurnId(save.userNode, ids.userId);
 						}
+						continue;
+					}
+					if (event.type === "plan" || event.type === "activity") {
+						// The list takes the skeleton's place once it is on screen.
+						void activity.push(event).then((shown) => {
+							if (shown) begin();
+							if (shown) follow(messages);
+						});
 						continue;
 					}
 					if (event.type === "reasoning") reasoningText += event.data.text;
@@ -810,6 +823,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 
 			const stopped = controller.signal.aborted;
 			if (stopped) status = "stopped";
+			activity.end(failed !== null ? "error" : stopped ? "stopped" : "complete");
 			begin();
 			if (failed !== null) {
 				status = "error";
@@ -840,15 +854,18 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 			requestAnimationFrame(() => follow(messages));
 		} catch (error) {
 			status = "error";
+			activity.end("error");
 			thinking.remove();
+			// Refused before a word arrived: only the notice stays. A reply cut off part-way keeps its text.
+			if (!raw && !reasoningText) view.root.remove();
 			options.onSendFailed?.();
 			const notice = failureNotice(error);
 			if (notice) {
 				append(notice, { force: true });
 			} else {
-				const view = createAssistantMessage();
-				append(view.root);
-				view.fail(errorText(error));
+				const failure = createAssistantMessage();
+				append(failure.root);
+				failure.fail(errorText(error));
 			}
 		} finally {
 			const wasStopped = controller?.signal.aborted ?? false;
@@ -870,7 +887,9 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 		}
 
 		function reply() {
+			const steps = activity.stored();
 			return {
+				...(steps ? { activity: steps } : {}),
 				content: raw,
 				reasoning: reasoningText || null,
 				model: replyModel,
@@ -889,6 +908,10 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 		const choices = compare ?? [];
 		const view = createCompareTurn(choices.map((c) => c.label));
 		append(view.root, { force: true });
+		void loadActivity();
+		// The steps every lane shares (web, files), above the lanes.
+		const activity = createActivityHost();
+		view.root.querySelector(".compare-head")?.after(activity.root);
 		messages.querySelectorAll(".regenerate-button").forEach((b) => b.remove());
 
 		const at = epoch;
@@ -943,6 +966,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 					// A frame without a lane in a compare stream: an error is everyone's.
 					if (index === undefined) {
 						if (event.type === "error") lanes.forEach((lane) => (lane.failed = event.data.message));
+						else if (event.type === "plan" || event.type === "activity") void activity.push(event);
 						continue;
 					}
 					const lane = lanes[index];
@@ -981,6 +1005,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 				if (!(error instanceof ApiError && error.kind === "aborted")) throw error;
 			}
 			stopped = controller.signal.aborted;
+			activity.end(stopped ? "stopped" : "complete");
 			lanes.forEach((_, index) => finishLane(index));
 		} catch (error) {
 			if (lanes.some((lane) => lane.model !== null)) {

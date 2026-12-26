@@ -412,6 +412,8 @@ function createReasoning(): ReasoningPanel {
 
 export interface AssistantView {
 	readonly root: HTMLElement;
+	/** Keep a node at the top of the reply, above the reasoning (the activity list). */
+	pin(node: HTMLElement): void;
 	/** Append chain-of-thought text (v2 `reasoning` events). */
 	reason(text: string): void;
 	/** A saved reply's reasoning, shown collapsed and settled: its duration is not stored. */
@@ -452,6 +454,7 @@ export function createAssistantMessage(): AssistantView {
 	}
 
 	let reasoning: ReasoningPanel | null = null;
+	let pinned: HTMLElement | null = null;
 	const arrivals: Arrival[] = [];
 	const fade = !prefersReducedMotion();
 
@@ -466,10 +469,11 @@ export function createAssistantMessage(): AssistantView {
 		const extracted = extractMarkers(split.text, { streaming });
 		const blocks = renderMarkdown(extracted.text);
 		if (streaming && fade) markFresh(blocks, arrivals, performance.now());
-		if (reasoning) {
-			// The panel stays put: re-inserting it would restart its
-			// animation and lose the reader's open or closed choice.
-			while (reasoning.root.nextSibling) reasoning.root.nextSibling.remove();
+		const top = reasoning?.root ?? pinned;
+		if (top) {
+			// What is above the answer stays put: re-inserting it would restart
+			// its animation and lose the reader's open or closed choice.
+			while (top.nextSibling) top.nextSibling.remove();
 			body.append(blocks);
 		} else {
 			body.replaceChildren(blocks);
@@ -478,12 +482,21 @@ export function createAssistantMessage(): AssistantView {
 		return extracted;
 	}
 
+	function placeReasoning(panel: ReasoningPanel) {
+		if (pinned) pinned.after(panel.root);
+		else body.prepend(panel.root);
+	}
+
 	return {
 		root,
+		pin(node) {
+			pinned = node;
+			body.prepend(node);
+		},
 		reason(chunk) {
 			if (!reasoning) {
 				reasoning = createReasoning();
-				body.prepend(reasoning.root);
+				placeReasoning(reasoning);
 			}
 			reasoning.push(chunk);
 			markReceiving();
@@ -493,7 +506,7 @@ export function createAssistantMessage(): AssistantView {
 			reasoning = createReasoning();
 			reasoning.push(text);
 			reasoning.settle(t("reasoningSaved"));
-			body.prepend(reasoning.root);
+			placeReasoning(reasoning);
 		},
 		update(raw) {
 			reasoning?.settle();
@@ -568,6 +581,7 @@ export function createAssistantMessage(): AssistantView {
 			frame = 0;
 			reasoning?.settle();
 			reasoning = null;
+			pinned = null;
 			stopReceiving();
 			root.classList.remove("is-streaming");
 			root.classList.add("is-error");

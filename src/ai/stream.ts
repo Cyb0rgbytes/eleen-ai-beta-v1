@@ -40,6 +40,12 @@ export interface StreamOptions {
 	 * event. Not called when the stream is cut, cancelled or fails.
 	 */
 	finish?: () => Promise<{ charged: number; balance: number } | null>;
+	/**
+	 * Takes markers out of the visible text once it has passed the filter
+	 * (createStepReader in src/chat/activity.ts). The observer and the client
+	 * both see the result.
+	 */
+	rewrite?: { push(text: string): string; flush(): string };
 }
 
 export interface StreamObserver {
@@ -103,11 +109,12 @@ export function filterModelStream(
 			return true;
 		}
 
-		const safe = textFilter.push(event.text);
-		if (safe === null) {
+		const passed = textFilter.push(event.text);
+		if (passed === null) {
 			block(controller, textFilter.reason);
 			return false;
 		}
+		const safe = options.rewrite ? options.rewrite.push(passed) : passed;
 		if (safe) observer?.text(safe);
 		send(controller, encoder.token(safe));
 		return true;
@@ -162,7 +169,8 @@ export function filterModelStream(
 				send(controller, encoder.reasoning(reasoningTail));
 			}
 
-			const textTail = textFilter.flush();
+			const passedTail = textFilter.flush();
+			const textTail = options.rewrite ? options.rewrite.push(passedTail ?? "") + options.rewrite.flush() : passedTail;
 			if (textTail) {
 				observer?.text(textTail);
 				send(controller, encoder.token(textTail));

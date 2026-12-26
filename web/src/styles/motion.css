@@ -2,7 +2,7 @@
  * Motion (DESIGN.md section 8). Every animation in the frontend is assigned
  * here, on --ease, animating only transform and opacity. The only loops are
  * live-state indicators: the scene loader while it downloads, the skeleton
- * sheen while a reply or image is pending, the streaming rule while tokens
+ * sheen while a reply or image is pending, a running step's spinner, the streaming rule while tokens
  * arrive, and the recording ring. The micro-interactions (tilt, swaps,
  * shake, dissolve, the menu morph, toast stack and the rest) are in
  * effects.css, which is imported just before this file.
@@ -243,6 +243,11 @@
 }
 
 /* ── Live-state loops ───────────────────────────────────────────────────── */
+
+/* A step of the activity list that is under way (orb.css has the keyframes). */
+.activity-row[data-state="running"] .activity-mark .icon {
+	animation: spin 900ms linear infinite;
+}
 
 @keyframes dot-pulse {
 	0%,

@@ -216,6 +216,12 @@ Keyboard: arrow keys move, Enter selects, Escape closes, focus returns to the tr
 
 Only on the v2 stream, only when a `reasoning` event arrives. A collapsible row at the top of the assistant panel: a small disclosure chevron, the label "Thinking", and a live duration in `--fs-xs` while reasoning streams. Collapsed by default once the answer begins; expands to show the thinking in `--text-dim` at `--fs-sm` with `--line` to its inline-start. The label changes to "Thought for 12s" when done. Never shown for the v1 stream.
 
+### Activity list (2026-12)
+
+What the server is doing for a turn, at the top of the assistant panel and above the reasoning panel. It takes the skeleton's place as soon as there is a step worth showing; a turn that only writes an answer has none. A disclosure like the reasoning panel's: the line reads what is happening now ("Task 2 of 4: Write the script"), and under it, behind a `--line` rule, the request as it was understood, the tasks, then the steps, each with its time once it passes a second. A running row has a turning notch in `--accent-text`, a finished one a tick in `--ok`, a failed one a cross in `--danger`, one not reached an empty ring.
+
+Only real work is listed: a task ticks when the model reaches it, and when a reply never marked its tasks they are listed without a claim. When the turn ends the list folds to "Done, 4 steps in 12s" unless the reader has touched it. Changes are announced through one status line, not row by row. Its code and strings load on first send (`chat/activity.ts`, `i18n/activity.ts`), outside the initial JavaScript.
+
 ### Assistant and user turns
 
 Assistant: `--assistant-bubble`, `--r-lg`, a small "E" avatar at the inline-start, actions (copy, regenerate, feedback) revealed on hover or focus in a row under the text. User: `--user-bubble`, `--on-user-bubble`, `--r-lg` with the trailing corner at `--r-sm`, aligned to `inset-inline-end`, max 75% of the column.
