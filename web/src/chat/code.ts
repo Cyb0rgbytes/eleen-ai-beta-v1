@@ -1,55 +1,101 @@
 /**
- * Finished code blocks get a header (the language and a Copy button) and,
- * once the highlighter has loaded, syntax colours.
+ * Code blocks in a reply: a frame with the language, the file name and a
+ * Copy button from the first line on, so nothing moves when the reply ends.
  *
- * This runs on a reply's final render only: while it streams, the body is
- * rebuilt every frame and a code block may still be half written.
+ * The body is rebuilt on every frame of a stream. A block that has closed
+ * will not change again, so its finished element is kept and put back
+ * instead of being made anew. What a reader can do with a block beyond
+ * copying it (code-tools.ts: colours, line numbers, download, wrap, show
+ * all) loads on first use, apart from the page.
  */
 import { t } from "../i18n";
 import { icon } from "../ui/icons";
 
-let highlighter: Promise<typeof import("./highlight")> | null = null;
+/** Longer blocks show this much until the reader asks for the rest. */
+export const LONG_BLOCK_LINES = 30;
 
-function codeHeader(lang: string): HTMLElement {
+type Tools = typeof import("./code-tools");
+let tools: Tools | null = null;
+let loading: Promise<Tools> | null = null;
+
+function loadTools(): Promise<Tools> {
+	loading ??= import("./code-tools").then(
+		(module) => (tools = module),
+		(error: unknown) => {
+			loading = null;
+			throw error;
+		},
+	);
+	return loading;
+}
+
+function span(className: string, text: string): HTMLElement {
+	const node = document.createElement("span");
+	node.className = className;
+	node.textContent = text;
+	return node;
+}
+
+function frame(code: HTMLElement | null): HTMLElement {
+	const block = document.createElement("div");
+	block.className = "code-block";
 	const head = document.createElement("div");
 	head.className = "code-head";
-	const label = document.createElement("span");
-	label.className = "code-lang";
-	label.textContent = lang || t("code");
+	const lang = code?.dataset.lang ?? "";
+	head.append(span("code-lang", tools?.languageName(lang) || lang || t("code")));
+	if (code?.dataset.file) head.append(span("code-file", code.dataset.file));
 	const copy = document.createElement("button");
 	copy.type = "button";
 	copy.className = "message-action code-copy";
 	copy.dataset.action = "copy-code";
 	copy.title = t("copyCode");
-	const sr = document.createElement("span");
-	sr.className = "sr-only";
-	sr.textContent = t("copyCode");
-	copy.append(icon("copy"), sr);
-	head.append(label, copy);
-	return head;
+	copy.append(icon("copy"), span("sr-only", t("copyCode")));
+	head.append(copy);
+	block.append(head);
+	return block;
 }
 
-export function enhanceCode(body: HTMLElement): void {
-	const blocks = [...body.querySelectorAll<HTMLPreElement>("pre")].filter((pre) => !pre.closest(".code-block"));
-	if (!blocks.length) return;
+/** Frames the code blocks of one reply, each time its body is painted. */
+export function createCodeFrames(): (body: HTMLElement, streaming: boolean) => void {
+	const kept = new Map<string, HTMLElement>();
 
-	for (const pre of blocks) {
-		const code = pre.querySelector("code");
-		const wrap = document.createElement("div");
-		wrap.className = "code-block";
-		pre.replaceWith(wrap);
-		wrap.append(codeHeader(code?.dataset.lang ?? ""), pre);
-	}
+	return (body, streaming) => {
+		const blocks = [...body.querySelectorAll<HTMLPreElement>("pre")];
+		blocks.forEach((pre, index) => {
+			const code = pre.querySelector("code");
+			const source = code?.textContent ?? "";
+			const writing = streaming && index === blocks.length - 1 && (body.textContent ?? "").trimEnd().endsWith(source.trimEnd());
+			const key = [index, code?.dataset.lang, code?.dataset.file, source].join("\n");
+			const finished = kept.get(key);
+			if (finished && !writing) {
+				pre.replaceWith(finished);
+				return;
+			}
 
-	const coded = blocks.map((pre) => pre.querySelector<HTMLElement>("code[data-lang]")).filter((c): c is HTMLElement => !!c);
-	if (!coded.length) return;
-	highlighter ??= import("./highlight");
-	highlighter
-		.then(({ highlight }) => coded.forEach(highlight))
-		.catch(() => {
-			// Plain code is still readable; try again on the next reply.
-			highlighter = null;
+			const block = frame(code);
+			const long = source.split("\n").length > LONG_BLOCK_LINES;
+			block.classList.toggle("is-collapsed", long);
+			pre.replaceWith(block);
+			block.append(pre);
+			if (writing) {
+				// A long block being written shows its newest lines.
+				if (long) pre.scrollTop = pre.scrollHeight;
+				void loadTools().catch(() => {});
+				return;
+			}
+			// Drops the fade-in spans of text that had just arrived.
+			if (code) code.textContent = source;
+			kept.set(key, block);
+			if (tools) tools.finishBlock(block);
+			else {
+				loadTools().then(
+					(module) => module.finishBlock(block),
+					// Plain code is still readable, as long as all of it shows.
+					() => block.classList.remove("is-collapsed"),
+				);
+			}
 		});
+	};
 }
 
 /** The text a code block's Copy button copies. */

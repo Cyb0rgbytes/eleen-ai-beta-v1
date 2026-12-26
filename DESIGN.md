@@ -216,6 +216,12 @@ Keyboard: arrow keys move, Enter selects, Escape closes, focus returns to the tr
 
 Only on the v2 stream, only when a `reasoning` event arrives. A collapsible row at the top of the assistant panel: a small disclosure chevron, the label "Thinking", and a live duration in `--fs-xs` while reasoning streams. Collapsed by default once the answer begins; expands to show the thinking in `--text-dim` at `--fs-sm` with `--line` to its inline-start. The label changes to "Thought for 12s" when done. Never shown for the v1 stream.
 
+### Activity list (2026-12)
+
+What the server is doing for a turn, at the top of the assistant panel and above the reasoning panel. It takes the skeleton's place as soon as there is a step worth showing; a turn that only writes an answer has none. A disclosure like the reasoning panel's: the line reads what is happening now ("Task 2 of 4: Write the script"), and under it, behind a `--line` rule, the request as it was understood, the tasks, then the steps, each with its time once it passes a second. A running row has a turning notch in `--accent-text`, a finished one a tick in `--ok`, a failed one a cross in `--danger`, one not reached an empty ring.
+
+Only real work is listed: a task ticks when the model reaches it, and when a reply never marked its tasks they are listed without a claim. When the turn ends the list folds to "Done, 4 steps in 12s" unless the reader has touched it. Changes are announced through one status line, not row by row. Its code and strings load on first send (`chat/activity.ts`, `i18n/activity.ts`), outside the initial JavaScript.
+
 ### Assistant and user turns
 
 Assistant: `--assistant-bubble`, `--r-lg`, a small "E" avatar at the inline-start, actions (copy, regenerate, feedback) revealed on hover or focus in a row under the text. User: `--user-bubble`, `--on-user-bubble`, `--r-lg` with the trailing corner at `--r-sm`, aligned to `inset-inline-end`, max 75% of the column.
@@ -283,7 +289,8 @@ Model output is attacker-influenced: a prompt injection in a document or search 
 - Links pass a scheme allowlist (`http`, `https`, `mailto`) and open with `rel="noopener noreferrer nofollow"` and `target="_blank"`.
 - Markdown images never render as `<img>`. A model-written image URL is the classic exfiltration channel; it is shown as a link instead.
 - GitHub-style alerts (`> [!TIP]`, `[!NOTE]`, `[!IMPORTANT]`, `[!WARNING]`) render as `aside.callout`. The kind comes from that fixed list, and each takes one status or brand token.
-- A finished code block gets a header with its language and a Copy button. Syntax colours come from Prism, loaded on first use in its own chunk and used only as a tokenizer: tokens become `span.tok-*` elements whose text is set with `textContent`.
+- A code block has a header from its first line: the language, the file name when the fence gives one (```` ```ts src/app.ts ````), and Copy. Once the block closes, `chat/code-tools.ts` (its own chunk, loaded on first use) adds syntax colours, line numbers from four lines up, Download and Wrap. A block over 30 lines shows its first 24rem with "Show all N lines" over its end; while it is being written it shows its newest lines. The numbers are generated content, so they are never selected or copied. A sideways drag stays in the block.
+- Syntax colours come from Prism, used only as a tokenizer: tokens become `span.tok-*` elements whose text is set with `textContent`.
 - While a reply streams, newly arrived text fades in (opacity only, 350 ms). The finished reply carries no fade spans.
 - Trusted Types runs in a Report-Only header. Our code would pass enforcement; Clerk and the Spline viewer may not, and enforcing on their behalf would mean a permissive default policy.
 

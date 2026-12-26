@@ -4,6 +4,7 @@
  * src/ai/sse.ts encodes these; web/src/api/stream.ts decodes them. Each
  * event is one SSE frame, `event: <name>` then `data: <json>`.
  */
+import type { ActivityPayload, PlanPayload } from "./activity";
 import type { ModelTier } from "./models";
 
 export type Protocol = 1 | 2;
@@ -89,6 +90,16 @@ export interface CreditsPayload extends Laned {
 
 export interface ErrorPayload extends Laned {
 	message: string;
+	/**
+	 * With `activity` on, a refusal can come after the stream has opened. It
+	 * then carries what the HTTP answer would have: its status and the fields
+	 * of its body (ModelForbiddenBody), and Retry-After in seconds.
+	 */
+	status?: number;
+	reason?: string;
+	needed?: number;
+	balance?: number;
+	retryAfter?: number;
 }
 
 export type StreamEvent =
@@ -98,6 +109,8 @@ export type StreamEvent =
 	| { type: "usage"; data: UsagePayload }
 	| { type: "credits"; data: CreditsPayload }
 	| { type: "error"; data: ErrorPayload }
+	| { type: "plan"; data: PlanPayload & Laned }
+	| { type: "activity"; data: ActivityPayload & Laned }
 	| { type: "done"; data: Laned };
 
 export type StreamEventName = StreamEvent["type"];
@@ -109,5 +122,7 @@ export const STREAM_EVENT_NAMES: readonly StreamEventName[] = [
 	"usage",
 	"credits",
 	"error",
+	"plan",
+	"activity",
 	"done",
 ];

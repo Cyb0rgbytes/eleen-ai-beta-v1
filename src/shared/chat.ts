@@ -66,6 +66,12 @@ export interface ChatRequestBody {
 	artifact?: ArtifactKind;
 	/** Search the web for this turn (the composer's Search button). */
 	search?: boolean;
+	/**
+	 * Protocol 2: also stream what the server is doing for the turn, as `plan`
+	 * and `activity` events (src/shared/activity.ts). The stream then opens
+	 * before the reply is ready, so a late refusal is an `error` event.
+	 */
+	activity?: boolean;
 }
 
 /** 403 body when the requested model is not available to this caller. */

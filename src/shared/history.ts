@@ -31,6 +31,7 @@
  * answer must not reveal that the row exists.
  */
 
+import type { StoredActivity } from "./activity";
 import type { FileRef } from "./files";
 
 /** The privacy policy version the consent dialog asks about. Bump to ask again. */
@@ -118,6 +119,8 @@ export interface StoredMessage {
 	createdAt: number;
 	/** Files attached to a user turn (M5.2). Absent when there were none. */
 	files?: FileRef[];
+	/** What the server did for this reply (src/shared/activity.ts). Absent when it was not recorded. */
+	activity?: StoredActivity;
 }
 
 export interface ConversationDetail {

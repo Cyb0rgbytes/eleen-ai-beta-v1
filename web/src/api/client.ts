@@ -109,19 +109,17 @@ async function readErrorBody(response: Response): Promise<Record<string, unknown
 export async function errorFromResponse(response: Response): Promise<ApiError> {
 	const body = await readErrorBody(response);
 	const message = typeof body.error === "string" ? body.error : `Request failed (${response.status})`;
-	const status = response.status;
+	return errorFrom(response.status, message, body.reason, Number(response.headers.get("retry-after")));
+}
 
+function errorFrom(status: number, message: string, given: unknown, retryAfter: number): ApiError {
 	if (status === 429) {
-		const header = Number(response.headers.get("retry-after"));
-		return new ApiError("rate-limited", message, {
-			status,
-			retryAfter: Number.isFinite(header) && header > 0 ? header : null,
-		});
+		return new ApiError("rate-limited", message, { status, retryAfter: retryAfter > 0 ? retryAfter : null });
 	}
 	if (status === 401) return new ApiError("unauthorized", message, { status });
 	if (status === 403 || status === 402) {
 		const reasons: readonly unknown[] = ["sign-in", "upgrade", "unavailable", "insufficient-credits"];
-		const reason = reasons.includes(body.reason) ? (body.reason as ModelForbiddenBody["reason"]) : null;
+		const reason = reasons.includes(given) ? (given as ModelForbiddenBody["reason"]) : null;
 		return new ApiError("forbidden", message, { status, reason });
 	}
 	if (status === 400 || status === 413 || status === 415 || status === 422) {
@@ -175,12 +173,18 @@ export async function* streamChat(
 ): AsyncGenerator<StreamEvent, void, undefined> {
 	const response = await request(options.authenticated ? "/api/chat" : "/api/chat/guest", {
 		method: "POST",
-		body: { ...body, protocol: 2 },
+		body: { ...body, protocol: 2, activity: true },
 		auth: options.authenticated,
 		signal: options.signal,
 	});
 	if (!response.body) throw new ApiError("server", "The reply had no body.");
-	yield* readEvents(response.body, options.signal);
+	for await (const event of readEvents(response.body, options.signal)) {
+		// Refused after the stream had opened: the same failure, to the caller, as a refusal before it.
+		if (event.type === "error" && event.data.status) {
+			throw errorFrom(event.data.status, event.data.message, event.data.reason, Number(event.data.retryAfter));
+		}
+		yield event;
+	}
 }
 
 /** The model listing for the picker. Public, inference-free. */

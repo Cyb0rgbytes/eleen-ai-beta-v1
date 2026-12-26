@@ -6,7 +6,7 @@
  * text is set with textContent. No HTML sink is involved (DESIGN.md,
  * "Rendering model output").
  *
- * This module is imported dynamically by code.ts, so Prism and its grammars
+ * This module is loaded with code-tools.ts, on demand, so Prism and its grammars
  * ship in their own chunk and cost nothing until a reply contains code.
  */
 
@@ -31,14 +31,25 @@ import "prismjs/components/prism-csharp";
 import "prismjs/components/prism-java";
 import "prismjs/components/prism-go";
 import "prismjs/components/prism-rust";
+import "prismjs/components/prism-jsx";
+import "prismjs/components/prism-tsx";
+import "prismjs/components/prism-markup-templating";
+import "prismjs/components/prism-php";
+import "prismjs/components/prism-ruby";
+import "prismjs/components/prism-kotlin";
+import "prismjs/components/prism-swift";
+import "prismjs/components/prism-docker";
+import "prismjs/components/prism-toml";
+import "prismjs/components/prism-diff";
 
 const ALIASES: Record<string, string> = {
 	js: "javascript",
-	jsx: "javascript",
 	mjs: "javascript",
+	cjs: "javascript",
+	node: "javascript",
 	ts: "typescript",
-	tsx: "typescript",
 	py: "python",
+	python3: "python",
 	sh: "bash",
 	shell: "bash",
 	zsh: "bash",
@@ -54,6 +65,10 @@ const ALIASES: Record<string, string> = {
 	"c#": "csharp",
 	golang: "go",
 	rs: "rust",
+	rb: "ruby",
+	kt: "kotlin",
+	dockerfile: "docker",
+	patch: "diff",
 };
 
 /** Token types become class names; anything unexpected is dropped. */

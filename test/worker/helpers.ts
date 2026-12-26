@@ -33,6 +33,8 @@ export interface FakeAiOptions {
 	title?: string;
 	/** What the memory call answers. */
 	facts?: string;
+	/** What the plan call answers (src/chat/plan.ts); by default, no plan. */
+	plan?: string;
 	/** Token counts sent on the last chunk, as Workers AI does with include_usage. */
 	usage?: { prompt_tokens: number; completion_tokens: number };
 	/** Compare (M5.4): a reply and an ending per model id, over `reply` and `end`. */
@@ -61,6 +63,9 @@ function modelStream(chunks: string[], end: StreamEnd, usage?: FakeAiOptions["us
 	});
 }
 
+/** Words only the plan prompt has. */
+const PLAN_CALL = "Another assistant is about to answer";
+
 export function fakeAi(options: FakeAiOptions = {}) {
 	const calls: AiCall[] = [];
 	const ai = {
@@ -74,6 +79,7 @@ export function fakeAi(options: FakeAiOptions = {}) {
 			}
 			const text = JSON.stringify(input.messages ?? []);
 			if (text.includes("You name chat conversations")) return { response: options.title ?? "A Generated Title" };
+			if (text.includes(PLAN_CALL)) return { response: options.plan ?? "" };
 			return { response: options.facts ?? "[]" };
 		},
 	};
@@ -81,9 +87,12 @@ export function fakeAi(options: FakeAiOptions = {}) {
 	return { ai, calls, chatCalls };
 }
 
-/** The memory extraction calls among `calls`: not the chat stream, not the web-search classifier. */
+/** The memory extraction calls among `calls`: not the chat stream, not the web-search classifier or the plan. */
 export function memoryCalls(calls: readonly AiCall[]): AiCall[] {
-	return calls.filter((c) => !c.input.stream && !JSON.stringify(c.input.messages ?? []).includes("needs a web search"));
+	return calls.filter((c) => {
+		const text = JSON.stringify(c.input.messages ?? []);
+		return !c.input.stream && !text.includes("needs a web search") && !text.includes(PLAN_CALL);
+	});
 }
 
 export interface Sent {
