@@ -20,7 +20,7 @@ import { popNumber } from "../ui/effects";
 import { icon } from "../ui/icons";
 import { t } from "../i18n";
 import { prefersReducedMotion } from "../ui/motion";
-import { enhanceCode } from "./code";
+import { createCodeFrames } from "./code";
 import { extractMarkers, type Extracted } from "./markers";
 import { renderMarkdown } from "./markdown";
 import { splitArtifacts, type ParsedArtifact } from "../../../src/shared/artifacts";
@@ -457,6 +457,7 @@ export function createAssistantMessage(): AssistantView {
 	let pinned: HTMLElement | null = null;
 	const arrivals: Arrival[] = [];
 	const fade = !prefersReducedMotion();
+	const frameCode = createCodeFrames();
 
 	/** The reply's artifacts at the last paint (2026-12). */
 	let artifacts: ParsedArtifact[] = [];
@@ -478,6 +479,7 @@ export function createAssistantMessage(): AssistantView {
 		} else {
 			body.replaceChildren(blocks);
 		}
+		frameCode(body, streaming);
 		if (artifacts.length) body.append(artifactCards(artifacts, { stopped: !streaming && stopped }));
 		return extracted;
 	}
@@ -545,7 +547,6 @@ export function createAssistantMessage(): AssistantView {
 				note.textContent = options.stoppedNote ?? t("stopped");
 				body.append(note);
 			}
-			enhanceCode(body);
 			const web = options.search ? webSources(options.search) : null;
 			if (web) body.append(web);
 			const row = chips(extracted.suggestions);

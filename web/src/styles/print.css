@@ -214,6 +214,16 @@
 		overflow: visible;
 	}
 
+	/* All of a long block, without its buttons; wrapped lines drop the numbers. */
+	.message .code-block.is-collapsed pre {
+		max-block-size: none;
+		overflow: visible;
+	}
+
+	.message :is(.code-gutter, .code-more, .code-tool, .code-copy) {
+		display: none;
+	}
+
 	.message-body,
 	.message-body * {
 		box-shadow: none !important;

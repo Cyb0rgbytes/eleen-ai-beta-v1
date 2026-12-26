@@ -31,6 +31,8 @@ export function safeHref(raw: string): string | null {
 }
 
 const LANG = /^[A-Za-z0-9_+#.-]{1,24}$/;
+/** A path or file name after the language; anything else there is ignored. */
+const FILE = /^(?:(?=.*[./])[\w@()[\]./-]{1,80}|Dockerfile|Makefile)$/;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, children: Node[] = []): HTMLElementTagNameMap[K] {
 	const node = document.createElement(tag);
@@ -110,8 +112,11 @@ function block(token: Token): Node[] {
 		case "code": {
 			const t = token as Tokens.Code;
 			const code = el("code", [text(t.text)]);
-			const lang = (t.lang ?? "").split(/\s/)[0] ?? "";
+			// ```ts src/app.ts, ```ts:src/app.ts or ```ts title="src/app.ts"
+			const [, lang = "", rest = ""] = /^([^\s:]*)[\s:]*(.*)$/.exec(t.lang ?? "") ?? [];
 			if (LANG.test(lang)) code.dataset.lang = lang;
+			const file = rest.replace(/^(?:title|file(?:name)?)=/i, "").replace(/^["']|["']$/g, "");
+			if (FILE.test(file) && !file.includes("..")) code.dataset.file = file;
 			const pre = el("pre", [code]);
 			pre.dir = "ltr";
 			return [pre];
@@ -217,7 +222,7 @@ export const ALLOWED_ATTRIBUTES: Record<string, ReadonlySet<string>> = {
 	A: new Set(["href", "target", "rel"]),
 	OL: new Set(["start"]),
 	PRE: new Set(["dir"]),
-	CODE: new Set(["data-lang"]),
+	CODE: new Set(["data-lang", "data-file"]),
 	DIV: new Set(["class"]),
 	ASIDE: new Set(["class", "data-kind"]),
 };
