@@ -598,23 +598,51 @@ header {
 	background: var(--surface-code);
 }
 
+.message .code-block {
+	position: relative;
+}
+
 .message .code-head {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	gap: 0.15rem;
+	min-block-size: 2.25rem;
 	padding: 0.2rem 0.4rem 0.2rem 1rem;
 	border-block-end: 1px solid var(--line);
 	direction: ltr;
 }
 
-.message .code-lang {
+.message .code-lang,
+.message .code-file {
 	font-family: var(--font-mono);
 	font-size: 0.72rem;
 	color: var(--text-faint);
-	text-transform: lowercase;
+	white-space: nowrap;
 }
 
-.message .code-copy {
+.message .code-file {
+	min-inline-size: 0;
+	margin-inline-start: 0.6rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--text-dim);
+}
+
+/* The buttons sit together at the far end. */
+.message .code-lang {
+	margin-inline-end: auto;
+}
+
+.message .code-lang:has(+ .code-file) {
+	margin-inline-end: 0;
+}
+
+.message .code-file + * {
+	margin-inline-start: auto;
+}
+
+.message :is(.code-copy, .code-tool) {
+	flex: none;
 	padding: 0.25rem 0.4rem;
 	font-size: 0.8rem;
 	color: var(--text-faint);
@@ -623,9 +651,14 @@ header {
 	border-radius: 6px;
 }
 
-.message .code-copy:hover {
+.message :is(.code-copy, .code-tool):hover {
 	color: var(--text);
 	background: var(--field);
+}
+
+.message .code-tool[aria-pressed="true"] {
+	color: var(--accent-text);
+	background: var(--accent-soft);
 }
 
 .message .code-copy.is-done {
@@ -637,6 +670,90 @@ header {
 	border: none;
 	border-radius: 0;
 	background: none;
+	/* A sideways drag stays in the block: it never moves the page or goes back. */
+	overscroll-behavior-x: contain;
+}
+
+/* Line numbers: generated content, so they are never selected or copied. */
+.message .code-gutter {
+	position: sticky;
+	inset-inline-start: -1rem;
+	/* Fills the block's own padding, so the column runs edge to edge. */
+	margin: -0.9rem 0.75rem -0.9rem -1rem;
+	padding: 0.9rem 0.5rem 0.9rem 0.75rem;
+	font-family: var(--font-mono);
+	font-size: 0.82rem;
+	line-height: 1.6;
+	text-align: end;
+	color: var(--text-faint);
+	background: var(--surface-solid);
+	border-inline-end: 1px solid var(--line);
+}
+
+.message .code-gutter::before {
+	content: attr(data-lines);
+	white-space: pre;
+}
+
+.message .code-block pre:has(.code-gutter) {
+	display: flex;
+}
+
+.message .code-block pre:has(.code-gutter) code {
+	flex: 1 0 auto;
+}
+
+.message .code-block.is-wrapped pre {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* A wrapped line is more than one row, so the numbers would no longer fit. */
+.message .code-block.is-wrapped .code-gutter {
+	display: none;
+}
+
+.message .code-block.is-wrapped pre code {
+	flex: 1 1 0;
+	min-inline-size: 0;
+}
+
+/* A long block shows its first lines until the reader asks for the rest. */
+.message .code-block.is-collapsed pre {
+	max-block-size: 24rem;
+	overflow-y: hidden;
+}
+
+.message .code-more {
+	display: block;
+	inline-size: 100%;
+	padding: 0.5rem 1rem;
+	font: inherit;
+	font-size: var(--fs-xs);
+	color: var(--accent-text);
+	background: var(--surface-solid);
+	border: none;
+	border-block-start: 1px solid var(--line);
+	cursor: pointer;
+}
+
+/* Over the block's last lines, so adding it does not move the reply. */
+.message .is-collapsed .code-more {
+	position: absolute;
+	inset-inline: 0;
+	inset-block-end: 0;
+}
+
+.message .code-more:hover {
+	background: linear-gradient(var(--field), var(--field)), var(--surface-solid);
+}
+
+.message .tok-inserted {
+	color: var(--ok);
+}
+
+.message .tok-deleted {
+	color: var(--danger);
 }
 
 /* Syntax colours (highlight.ts). */

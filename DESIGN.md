@@ -289,7 +289,8 @@ Model output is attacker-influenced: a prompt injection in a document or search 
 - Links pass a scheme allowlist (`http`, `https`, `mailto`) and open with `rel="noopener noreferrer nofollow"` and `target="_blank"`.
 - Markdown images never render as `<img>`. A model-written image URL is the classic exfiltration channel; it is shown as a link instead.
 - GitHub-style alerts (`> [!TIP]`, `[!NOTE]`, `[!IMPORTANT]`, `[!WARNING]`) render as `aside.callout`. The kind comes from that fixed list, and each takes one status or brand token.
-- A finished code block gets a header with its language and a Copy button. Syntax colours come from Prism, loaded on first use in its own chunk and used only as a tokenizer: tokens become `span.tok-*` elements whose text is set with `textContent`.
+- A code block has a header from its first line: the language, the file name when the fence gives one (```` ```ts src/app.ts ````), and Copy. Once the block closes, `chat/code-tools.ts` (its own chunk, loaded on first use) adds syntax colours, line numbers from four lines up, Download and Wrap. A block over 30 lines shows its first 24rem with "Show all N lines" over its end; while it is being written it shows its newest lines. The numbers are generated content, so they are never selected or copied. A sideways drag stays in the block.
+- Syntax colours come from Prism, used only as a tokenizer: tokens become `span.tok-*` elements whose text is set with `textContent`.
 - While a reply streams, newly arrived text fades in (opacity only, 350 ms). The finished reply carries no fade spans.
 - Trusted Types runs in a Report-Only header. Our code would pass enforcement; Clerk and the Spline viewer may not, and enforcing on their behalf would mean a permissive default policy.
 
