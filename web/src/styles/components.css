@@ -748,6 +748,67 @@ header {
 	background: linear-gradient(var(--field), var(--field)), var(--surface-solid);
 }
 
+/* Run (run.ts): the button says so in words, and the output sits under the code. */
+.message .code-run-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	color: var(--accent-text);
+}
+
+.message .code-run {
+	text-align: start;
+	padding: 0.6rem 1rem 0.75rem;
+	background: var(--surface-solid);
+	border-block-start: 1px solid var(--line);
+}
+
+.message .code-run-status {
+	margin: 0;
+	font-size: var(--fs-xs);
+	color: var(--text-dim);
+}
+
+.message .code-run[data-status="done"] .code-run-status {
+	color: var(--ok);
+}
+
+.message .code-run:is([data-status="failed"], [data-status="timeout"], [data-status="frozen"]) .code-run-status {
+	color: var(--danger);
+}
+
+.message .code-run-output {
+	max-block-size: 18rem;
+	margin-block-start: 0.4rem;
+	overflow-y: auto;
+	font-family: var(--font-mono);
+	font-size: 0.82rem;
+	line-height: 1.6;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	overscroll-behavior: contain;
+}
+
+.message .code-run-output .is-warn {
+	color: var(--text-dim);
+}
+
+.message .code-run-output .is-error {
+	color: var(--danger);
+}
+
+.message .code-fix {
+	margin-block-start: 0.4rem;
+	padding-inline: 0;
+	color: var(--accent-text);
+	cursor: pointer;
+}
+
+/* "Show all" lies over the end of a folded block, where the output would be. */
+.message .code-block.is-collapsed:has(.code-run) .code-more {
+	position: static;
+}
+
 .message .tok-inserted {
 	color: var(--ok);
 }

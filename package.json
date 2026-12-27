@@ -52,7 +52,8 @@
 		"@fontsource/noto-sans-arabic": "5.3.0",
 		"marked": "18.1.1",
 		"motion": "14.3.0",
-		"prismjs": "1.30.0"
+		"prismjs": "1.30.0",
+		"sucrase": "3.35.1"
 	},
 	"overrides": {
 		"zod": "4.6.6"

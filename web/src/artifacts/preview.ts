@@ -11,7 +11,9 @@
  * new frame, as each one writes exactly once.
  */
 import type { ParsedArtifact } from "../../../src/shared/artifacts";
+import { draftMessage } from "../chat/ask";
 import { t } from "../i18n";
+import { tc } from "../i18n/code";
 import { icon } from "../ui/icons";
 import { showToast } from "../ui/toast";
 import { KIND_ICON, KIND_LABEL } from "./card";
@@ -89,7 +91,9 @@ function createPanel(): Panel {
 	const codeText = el("code");
 	code.append(codeText);
 	code.tabIndex = 0;
-	root.append(head, stage);
+	const problem = el("div", "artifact-problem");
+	problem.setAttribute("role", "status");
+	root.append(head, problem, stage);
 	document.body.append(root);
 
 	let current: ParsedArtifact | null = null;
@@ -100,13 +104,32 @@ function createPanel(): Panel {
 	window.addEventListener("message", (event) => {
 		if (!frame || !current || event.source !== frame.contentWindow) return;
 		const data = event.data as { type?: unknown } | null;
+		if (data?.type === "eleen:artifact-error") {
+			showProblem((event.data as { message?: unknown }).message, current.title);
+			return;
+		}
 		if (data?.type !== "eleen:frame-ready") return;
 		// The frame's origin is opaque, so "*" is the only target that reaches
 		// it; the source check above makes sure it is our own frame.
 		frame.contentWindow?.postMessage({ type: "eleen:artifact", html: current.html }, "*");
 	});
 
+	/** The first error a preview reports; its text comes from the artifact. */
+	function showProblem(message: unknown, title: string) {
+		if (problem.childElementCount) return;
+		const error = String(message).replace(/^Uncaught /, "").slice(0, 300);
+		const text = tc("previewError", { error });
+		const fix = el("button", "artifact-view", tc("askFix"));
+		fix.type = "button";
+		fix.addEventListener("click", () => {
+			hide();
+			draftMessage(tc("fixPreview", { title, error }));
+		});
+		problem.append(el("span", undefined, text), fix);
+	}
+
 	function drawView() {
+		problem.replaceChildren();
 		previewTab.setAttribute("aria-pressed", String(view === "preview"));
 		codeTab.setAttribute("aria-pressed", String(view === "code"));
 		if (!current) return;
