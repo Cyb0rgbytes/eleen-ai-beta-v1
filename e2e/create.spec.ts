@@ -32,7 +32,7 @@ const ARTIFACT_HTML =
 	"try { parent.document.title = 'escaped'; } catch (e) { document.body.dataset.blocked = 'yes'; }</script>" +
 	"</body></html>";
 
-async function mockApi(page: Page): Promise<Record<string, unknown>[]> {
+async function mockApi(page: Page, html = ARTIFACT_HTML): Promise<Record<string, unknown>[]> {
 	const chats: Record<string, unknown>[] = [];
 	await page.route("https://clerk.eleenai.xyz/**", (route) =>
 		route.fulfill({ contentType: "application/javascript", body: fakeClerk() }),
@@ -55,7 +55,7 @@ async function mockApi(page: Page): Promise<Record<string, unknown>[]> {
 			body: v2([
 				["meta", { model: "m", protocol: 2, conversationId: "c1", userMessageId: "u1", assistantMessageId: "a1" }],
 				["token", { text: 'Here is your memo.\n\n<artifact kind="doc" title="Launch memo">\n' }],
-				["token", { text: `${ARTIFACT_HTML}\n</artifact>\n\nWant changes?` }],
+				["token", { text: `${html}\n</artifact>\n\nWant changes?` }],
 				["usage", { completionTokens: 30 }],
 				["done", {}],
 			]),
@@ -135,4 +135,23 @@ test("the Create menu is keyboard-driven, and More opens Whiteboard", async ({ p
 	await page.keyboard.press("Escape");
 	await expect(page.getByRole("menu")).toBeHidden();
 	await expect(create).toBeFocused();
+});
+
+test("a preview that fails says why, and offers to have it fixed", async ({ page }) => {
+	const chats = await mockApi(page, "<!doctype html><html><body><p>Hi</p>\n<script>missing.call();</script></body></html>");
+	await page.goto("/");
+	await expect(page.locator("html")).toHaveAttribute("data-auth", "signed-in");
+	await page.getByRole("button", { name: "Create" }).click();
+	await page.getByRole("menuitem", { name: /Doc/ }).click();
+	await page.locator("#user-input").fill("A memo");
+	await page.locator("#send-button").click();
+
+	const problem = page.locator(".artifact-problem");
+	await expect(problem).toContainText("missing is not defined");
+	await page.screenshot({ path: "test-results/preview-error.png" });
+	await problem.getByRole("button").click();
+	await expect(page.locator("#artifact-panel")).toBeHidden();
+	await expect(page.locator("#user-input")).toHaveValue(/missing is not defined[\s\S]*Fix it/);
+	// Drafted, not sent.
+	expect(chats).toHaveLength(1);
 });

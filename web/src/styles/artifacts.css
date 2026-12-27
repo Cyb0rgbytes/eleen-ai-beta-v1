@@ -257,6 +257,30 @@
 	outline-offset: 1px;
 }
 
+.artifact-problem {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.5rem 1rem;
+	font-size: var(--fs-xs);
+	color: var(--danger);
+	overflow-wrap: anywhere;
+	border-block-end: 1px solid var(--line);
+}
+
+.artifact-problem:empty {
+	display: none;
+}
+
+.artifact-problem > span {
+	flex: 1 1 auto;
+	min-inline-size: 0;
+}
+
+.artifact-problem > button {
+	flex: none;
+}
+
 .artifact-stage {
 	display: flex;
 	flex: 1;

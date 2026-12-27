@@ -222,6 +222,12 @@ What the server is doing for a turn, at the top of the assistant panel and above
 
 Only real work is listed: a task ticks when the model reaches it, and when a reply never marked its tasks they are listed without a claim. When the turn ends the list folds to "Done, 4 steps in 12s" unless the reader has touched it. Changes are announced through one status line, not row by row. Its code and strings load on first send (`chat/activity.ts`, `i18n/activity.ts`), outside the initial JavaScript.
 
+### Run (2026-12)
+
+JavaScript and TypeScript blocks carry a Run button, the one code tool with its word beside its icon. It becomes Stop while the code runs. The output opens under the code behind a `--line` rule: one status sentence (`--ok` when it finished, `--danger` when it failed), then what was printed, in mono, at most 18rem tall. A failure the code is to blame for offers "Ask EleenAI to fix this", which drafts a message in the composer and never sends it. When the sandbox lacks something the code needs (a package, a page, Node.js), the sentence says so and there is nothing to fix. A preview that reports an error shows the same offer in a line above it.
+
+The code runs in the reader's browser, in a worker inside a sealed frame (`src/sandbox/frame.ts`): no network, storage or page, five seconds. The runner and its compiler load on the first press.
+
 ### Assistant and user turns
 
 Assistant: `--assistant-bubble`, `--r-lg`, a small "E" avatar at the inline-start, actions (copy, regenerate, feedback) revealed on hover or focus in a row under the text. User: `--user-bubble`, `--on-user-bubble`, `--r-lg` with the trailing corner at `--r-sm`, aligned to `inset-inline-end`, max 75% of the column.

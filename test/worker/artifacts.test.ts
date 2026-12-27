@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
 import { FRAME_CSP } from "../../src/artifacts/frame";
+import { CODE_FRAME_CSP } from "../../src/sandbox/frame";
 import { ARTIFACT_MAX_TOKENS } from "../../src/artifacts/prompt";
 import { setTestAuthenticator } from "../../src/lib/auth";
 import { APP_ORIGIN } from "../../src/lib/hosts";
@@ -44,6 +45,21 @@ describe("GET /artifact-frame", () => {
 		const html = await response.text();
 		expect(html).toContain('event.source !== parent');
 		expect(html).toContain("eleen:frame-ready");
+	});
+});
+
+describe("GET /code-frame", () => {
+	it("is a sealed document: no network, no origin, frameable by this origin only", async () => {
+		const { response } = await send(`${APP_ORIGIN}/code-frame`, null);
+		expect(response.status).toBe(200);
+		const csp = response.headers.get("content-security-policy")!;
+		expect(csp).toBe(CODE_FRAME_CSP);
+		for (const rule of ["default-src 'none'", "connect-src 'none'", "frame-ancestors 'self'"]) expect(csp).toContain(rule);
+		expect(csp).toMatch(/sandbox allow-scripts$/);
+		expect(csp).not.toMatch(/https?:|unsafe-eval|allow-same-origin/);
+		const html = await response.text();
+		// The harness is a string in the script: it must not be able to close it.
+		expect(html.match(/<\/script>/g)).toHaveLength(1);
 	});
 });
 

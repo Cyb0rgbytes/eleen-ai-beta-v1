@@ -75,7 +75,7 @@ for (const [name, width, scheme] of [
 		expect(selected.trimStart().startsWith("export async")).toBe(true);
 
 		const download = page.waitForEvent("download");
-		await long.locator(".code-tool").nth(1).click();
+		await long.getByRole("button", { name: "Download" }).click();
 		expect((await download).suggestedFilename()).toBe("items.ts");
 	});
 }

@@ -1,6 +1,6 @@
 /**
  * What a finished code block offers beyond Copy: its language's proper name,
- * syntax colours, line numbers, Download, Wrap, and Show all on a long one.
+ * syntax colours, line numbers, Run, Download, Wrap, and Show all on a long one.
  * Loaded with Prism on the first reply that has code (code.ts).
  *
  * The line numbers are generated content (an attribute shown by the
@@ -91,6 +91,28 @@ function download(code: HTMLElement): void {
 	setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
+/** What run.ts can compile. */
+const RUNNABLE = new Set(["js", "jsx", "ts", "tsx"]);
+
+function runButton(block: HTMLElement, extension: string): HTMLButtonElement {
+	const button = document.createElement("button");
+	button.type = "button";
+	button.className = "message-action code-tool code-run-button";
+	button.title = tc("runTitle");
+	const label = document.createElement("span");
+	const draw = (busy: boolean) => {
+		label.textContent = tc(busy ? "stop" : "run");
+		button.replaceChildren(icon(busy ? "stop" : "play"), label);
+	};
+	draw(false);
+	button.addEventListener("click", () => {
+		void import("./run")
+			.then(({ toggleRun }) => toggleRun(block, extension, draw))
+			.catch((error: unknown) => console.error("The code runner failed to load:", error));
+	});
+	return button;
+}
+
 export function finishBlock(block: HTMLElement): void {
 	const pre = block.querySelector("pre");
 	const code = pre?.querySelector<HTMLElement>("code");
@@ -117,6 +139,9 @@ export function finishBlock(block: HTMLElement): void {
 	wrap.setAttribute("aria-pressed", "false");
 	block.querySelector(".code-copy")?.before(wrap, tool("download-simple", tc("download"), () => download(code)));
 
+	const extension = language(code.dataset.lang ?? "")?.[1] ?? "";
+	if (RUNNABLE.has(extension)) wrap.before(runButton(block, extension));
+
 	if (block.classList.contains("is-collapsed")) {
 		const more = document.createElement("button");
 		more.type = "button";
@@ -124,7 +149,7 @@ export function finishBlock(block: HTMLElement): void {
 		const show = (all: boolean) => {
 			block.classList.toggle("is-collapsed", !all);
 			more.setAttribute("aria-expanded", String(all));
-			more.textContent = all ? tc("showLess") : tc("showAll", lines);
+			more.textContent = all ? tc("showLess") : tc("showAll", { count: lines });
 		};
 		show(false);
 		more.addEventListener("click", () => {

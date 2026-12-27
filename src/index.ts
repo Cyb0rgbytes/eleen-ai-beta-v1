@@ -103,6 +103,7 @@ import {
 import { handleUsage } from "./api/usage";
 import { artifactFrameResponse } from "./artifacts/frame";
 import { artifactCap, artifactPrompt } from "./artifacts/prompt";
+import { codeFrameResponse } from "./sandbox/frame";
 import { kindInThread } from "./shared/artifacts";
 import {
 	assessInjection,
@@ -412,6 +413,11 @@ async function route(
 		// The sandboxed document artifact previews run in (src/artifacts/frame.ts).
 		if (url.pathname === "/artifact-frame" && (request.method === "GET" || request.method === "HEAD")) {
 			return artifactFrameResponse(request.method);
+		}
+
+		// The sandboxed document a reply's code runs in (src/sandbox/frame.ts).
+		if (url.pathname === "/code-frame" && (request.method === "GET" || request.method === "HEAD")) {
+			return codeFrameResponse(request.method);
 		}
 
 		// Serve static assets (frontend)

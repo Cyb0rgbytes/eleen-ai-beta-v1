@@ -61,7 +61,8 @@ describe("a block in a reply", () => {
 		view.finish(`${closed} more.`);
 		expect(view.root.querySelectorAll(".code-block")).toHaveLength(1);
 		expect(view.root.querySelector(".code-block")).toBe(block);
-		expect(block.querySelectorAll(".code-tool")).toHaveLength(2);
+		// Run, Wrap and Download.
+		expect(block.querySelectorAll(".code-tool")).toHaveLength(3);
 		view.root.remove();
 	});
 
@@ -92,7 +93,7 @@ describe("a block in a reply", () => {
 		const view = createAssistantMessage();
 		view.finish("```ts\nconst a = 1;\n```");
 		await settle();
-		const wrap = view.root.querySelector<HTMLButtonElement>(".code-tool")!;
+		const wrap = view.root.querySelector<HTMLButtonElement>(".code-tool[aria-pressed]")!;
 		expect(wrap.getAttribute("aria-pressed")).toBe("false");
 		wrap.click();
 		expect(wrap.getAttribute("aria-pressed")).toBe("true");

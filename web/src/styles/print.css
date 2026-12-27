@@ -215,6 +215,10 @@
 	}
 
 	/* All of a long block, without its buttons; wrapped lines drop the numbers. */
+	.message .code-run-output {
+		max-block-size: none;
+	}
+
 	.message .code-block.is-collapsed pre {
 		max-block-size: none;
 		overflow: visible;

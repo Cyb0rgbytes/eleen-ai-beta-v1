@@ -38,7 +38,9 @@ export const FRAME_CSP = [
 
 /**
  * Writes the first artifact its parent posts, once. document.open() also
- * drops this listener, so nothing can be written a second time.
+ * drops this listener, so nothing can be written a second time. The error
+ * listeners go on after it: they tell the panel why a preview is broken
+ * (without a line number, which a written document gets wrong).
  */
 const FRAME_HTML = `<!DOCTYPE html>
 <html lang="en">
@@ -52,13 +54,23 @@ const FRAME_HTML = `<!DOCTYPE html>
 <body>
 <script>
 (function () {
-	var written = false;
+	var written = false, told = 0;
+	function tell(message) {
+		if (told++ < 3) parent.postMessage({ type: "eleen:artifact-error", message: String(message).slice(0, 300) }, "*");
+	}
 	addEventListener("message", function (event) {
 		if (written || event.source !== parent) return;
 		var data = event.data;
 		if (!data || data.type !== "eleen:artifact" || typeof data.html !== "string") return;
 		written = true;
 		document.open();
+		addEventListener("error", function (event) {
+			if (event.message) tell(event.message);
+			else if (event.target && event.target.tagName === "SCRIPT") tell("Script not loaded: " + event.target.src);
+		}, true);
+		addEventListener("unhandledrejection", function (event) {
+			tell(event.reason && event.reason.message || event.reason);
+		});
 		document.write(data.html);
 		document.close();
 	});
