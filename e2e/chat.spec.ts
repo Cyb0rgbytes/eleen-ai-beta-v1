@@ -330,7 +330,7 @@ test("on production, the zone's two injected scripts carry this document's nonce
 
 	// The HTML as served, before Clerk or the viewer add scripts of their own.
 	const html = (await response?.text()) ?? "";
-	const tags = [...html.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1] ?? "");
+	const tags = [...html.matchAll(/<script\b([^>]*)>/gi)].map((m) => m[1] ?? "");
 	const attr = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1] ?? null;
 	// Clerk, the app bundle, and /prefs.js (theme and language before first paint, M4.5).
 	const ours = (src: string | null) => src !== null && /^(https:\/\/clerk\.eleenai\.xyz\/|\/assets\/|\/prefs\.js$)/.test(src);

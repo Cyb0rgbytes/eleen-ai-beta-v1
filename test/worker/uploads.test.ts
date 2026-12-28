@@ -31,7 +31,8 @@ beforeEach(async () => {
 
 const bytes = (...parts: (string | number[])[]) => {
 	const out: number[] = [];
-	for (const part of parts) out.push(...(typeof part === "string" ? Array.from(new TextEncoder().encode(part)) : part));
+	// One at a time: a long document spread into one call can overflow the stack.
+	for (const part of parts) for (const byte of typeof part === "string" ? Array.from(new TextEncoder().encode(part)) : part) out.push(byte);
 	return new Uint8Array(out);
 };
 
