@@ -215,3 +215,6 @@ dist/
 
 # Claude Code local state: agent worktrees, settings, scratch (final audit, Info)
 .claude/
+
+# npm run eval:code output
+evals/code/results/

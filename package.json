@@ -42,6 +42,7 @@
 		"test": "vitest",
 		"e2e": "playwright test",
 		"db:migrate:local": "wrangler d1 migrations apply eleen-db --local",
+		"eval:code": "node evals/code/run.mjs",
 		"db:migrate:remote": "wrangler d1 migrations apply eleen-db --remote"
 	},
 	"dependencies": {

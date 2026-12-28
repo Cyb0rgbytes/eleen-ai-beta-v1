@@ -1,0 +1,100 @@
+/* The code checker's line under a reply (DESIGN.md section 7). */
+
+.code-check {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 0.75rem;
+	margin-block-start: var(--sp-2);
+	font-size: var(--fs-sm);
+	color: var(--text-dim);
+}
+
+.message .code-check-status {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	margin: 0;
+}
+
+.code-check .icon {
+	flex: none;
+	inline-size: 0.95rem;
+	block-size: 0.95rem;
+}
+
+.code-check[data-state="running"] .code-check-status .icon {
+	color: var(--accent-text);
+}
+
+.code-check[data-state="ok"] .code-check-status .icon,
+.code-check-tests [data-ok="true"] .icon {
+	color: var(--ok);
+}
+
+.code-check[data-state="warn"] .code-check-status .icon,
+.code-check-tests [data-ok="false"] .icon {
+	color: var(--danger);
+}
+
+.code-check-skip {
+	padding: 0.25rem 0.4rem;
+	font: inherit;
+	color: var(--accent-text);
+	background: none;
+	border: none;
+	border-radius: var(--r-xs);
+	cursor: pointer;
+}
+
+.code-check-more,
+.message .code-check ul {
+	flex: 1 0 100%;
+	min-inline-size: 0;
+}
+
+.code-check-more summary {
+	inline-size: fit-content;
+	cursor: pointer;
+}
+
+.message .code-check ul {
+	display: grid;
+	gap: 0.2rem;
+	margin: 0;
+	padding-inline-start: 1.2rem;
+	overflow-wrap: anywhere;
+}
+
+.message .code-check ul.code-check-tests {
+	padding: 0.25rem 0 0;
+	list-style: none;
+}
+
+.code-check-tests li {
+	display: flex;
+	align-items: baseline;
+	gap: 0.4rem;
+}
+
+.code-check-tests .icon {
+	align-self: center;
+}
+
+.code-check-issues .is-serious {
+	color: var(--text);
+}
+
+.code-check-draft {
+	max-block-size: 24rem;
+	margin-block-start: 0.25rem;
+	padding: 0.75rem;
+	overflow: auto;
+	font-family: var(--font-mono);
+	font-size: 0.82rem;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	background: var(--surface-code);
+	border: 1px solid var(--line);
+	border-radius: var(--r-sm);
+}

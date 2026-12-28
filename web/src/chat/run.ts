@@ -105,10 +105,15 @@ export function describe(result: RunResult, printed: boolean): string {
 	return result.line ? tc("ranFailedLine", { line: result.line }) : tc("ranFailed");
 }
 
+/** Whether the code failed for want of something the sandbox does not have. */
+export function lacking(result: RunResult): boolean {
+	return !!result.missing || PAGE.test(result.message ?? "") || NODE.test(result.message ?? "");
+}
+
 /** Whether the code itself is at fault, rather than what the sandbox lacks. */
 function fixable(result: RunResult): boolean {
 	if (result.status === "timeout" || result.status === "frozen") return true;
-	return result.status === "failed" && !result.missing && !PAGE.test(result.message ?? "") && !NODE.test(result.message ?? "");
+	return result.status === "failed" && !lacking(result);
 }
 
 const running = new WeakMap<HTMLElement, AbortController>();

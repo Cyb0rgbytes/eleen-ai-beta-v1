@@ -59,6 +59,8 @@ import { FileNotFound, loadTurnFiles } from "./files/chat";
 import { buildFileContext } from "./files/context";
 import { webForTurn } from "./chat/web";
 import { SILENT, TurnStopped, activityResponse, createStepReader, type ActivityReporter } from "./chat/activity";
+import { handleCheckFinish, handleCheckFix, handleCheckReview, handleCheckStart } from "./api/check";
+import { checkingOn } from "./harness/model";
 import { codeCap, wantsCode } from "./chat/code-request";
 import { planCandidate, planPrompt, planTurn } from "./chat/plan";
 import { groundedSearch } from "./ai/search";
@@ -731,6 +733,12 @@ const ROUTES: Record<string, RouteDefinition> = {
 		bucket: "history",
 		handler: handleUsage,
 	},
+	// Checking a reply's code (src/api/check.ts). 404 while it is switched off.
+	"/api/v1/code/checks": {
+		guest: false,
+		bucket: "codecheck",
+		handler: handleCheckStart,
+	},
 	"/api/v1/artifacts": {
 		guest: false,
 		methods: ["GET"],
@@ -842,6 +850,13 @@ const PARAM_ROUTES: readonly (RouteDefinition & { pattern: RegExp })[] = [
 		bucket: "history",
 		handler: handleScheduledRead,
 	},
+	// The later steps of a check: each needs a row the first step made, and runs once.
+	...([["review", handleCheckReview], ["fix", handleCheckFix], ["finish", handleCheckFinish]] as const).map(([step, handler]) => ({
+		pattern: new RegExp(`^/api/v1/code/checks/([^/]+)/${step}$`),
+		guest: false,
+		bucket: "history" as const,
+		handler,
+	})),
 	// Runs the model once, so it has its own small allowance.
 	{
 		pattern: /^\/api\/v1\/scheduled\/([^/]+)\/run$/,
@@ -1197,7 +1212,10 @@ export async function handleChatRequest(
 			//     the conversation fits the plan's context cap and every lane's
 			//     window, then each lane holds its worst case in credits. A hold
 			//     that can't be covered is a 402 and no model runs.
-			const cap = body.compare ? outputCap : artifactKind ? artifactCap : !body.voice && wantsCode(messages) ? codeCap : outputCap;
+			const codeTurn = !body.compare && !artifactKind && !body.voice && wantsCode(messages);
+			const cap = codeTurn ? codeCap : artifactKind && !body.compare ? artifactCap : outputCap;
+			// A turn with files is left alone: the checker would not see them.
+			const codeCheck = codeTurn && userId !== "guest" && !contained && checkingOn(env);
 			const capFor = (lane: ModelSpec) => cap(lane, userId, maxTokens);
 			const budget = Math.min(...specs.map((lane) => contextBudget(lane, userPlan.tier, capFor(lane))));
 			const trimmed = trimContext(messages, budget);
@@ -1301,6 +1319,7 @@ export async function handleChatRequest(
 						...(contained ? { contained: true } : {}),
 						...(trimmed.dropped ? { trimmed: trimmed.dropped } : {}),
 						...(web ? { search: web.meta } : {}),
+						...(codeCheck ? { codeCheck: true as const } : {}),
 					},
 					observer: combineObservers(collector?.observer, tracker.observer),
 					finish: tracker.finish,

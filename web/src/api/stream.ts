@@ -93,6 +93,7 @@ export function parseFrame(eventName: string | null, data: string): StreamEvent 
 					...(parsed.contained === true ? { contained: true as const } : {}),
 					...(typeof parsed.trimmed === "number" && parsed.trimmed > 0 ? { trimmed: parsed.trimmed } : {}),
 					...searchMeta(parsed.search),
+					...(parsed.codeCheck === true ? { codeCheck: true as const } : {}),
 					...lane,
 				},
 			};

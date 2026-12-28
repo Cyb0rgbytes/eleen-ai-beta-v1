@@ -175,6 +175,8 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 	/** Unsaved compare turns on the page, with each lane's text, for Continue. */
 	const unsavedCompares = new WeakMap<HTMLElement, { view: CompareTurn; texts: string[] }>();
 	let controller: AbortController | null = null;
+	/** A check of the last reply's code still under way; the next turn ends it. */
+	let checking: AbortController | null = null;
 	const speaker = createSpeaker();
 	/** This chat saves to the account (decided when its first message is sent, or by opening one). */
 	let saved = false;
@@ -210,6 +212,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 	});
 
 	function setBusy(next: boolean) {
+		if (next) checking?.abort();
 		busy = next;
 		options.onBusyChange(next);
 		syncDisabled();
@@ -752,6 +755,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 		let status: MessageStatus = "complete";
 		let replyModel: string | null = null;
 		let searched: SearchMeta | undefined;
+		let codeCheck = false;
 		// S2: a turn that carried a file or was hardened (meta `contained`).
 		let contained = false;
 		if (save) dropSwitch();
@@ -782,6 +786,7 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 						replyModel = event.data.model ?? null;
 						if (event.data.contained) contained = true;
 						if (event.data.search) searched = event.data.search;
+						codeCheck = !!event.data.codeCheck;
 						if (save && at === epoch && event.data.conversationId && event.data.assistantMessageId) {
 							ids = { assistantId: event.data.assistantMessageId };
 							if (event.data.userMessageId) ids.userId = event.data.userMessageId;
@@ -830,19 +835,45 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 				view.fail(failed);
 				options.onSendFailed?.();
 			} else {
-				const extracted = view.finish(raw, {
+				const shown = {
 					completionTokens,
 					...(charged !== undefined ? { credits: charged } : {}),
 					...(searched ? { search: searched } : {}),
 					stopped,
 					...(save && ids ? { stoppedNote: t("replyStoppedSaved") } : {}),
-				});
+				};
+				const extracted = view.finish(raw, shown);
+				const messageId = ids?.assistantId;
 				if (!save && raw.trim()) history.push({ role: "assistant", content: raw });
 				if (!stopped && extracted.text && shouldAutoSpeak(voice)) speakReply(view.root);
 				// The tree must hold this turn before an image is shown under it.
 				if (save && ids && at === epoch) {
 					commitTurn(save, ids, reply());
 					ids = null;
+				}
+				if (codeCheck && !stopped && at === epoch) {
+					const { signal } = (checking = new AbortController());
+					const turns = save ? thread() : [...history];
+					void import("./check")
+						.then(({ checkReply }) =>
+							checkReply({
+								root: view.root,
+								answer: raw,
+								model: replyModel,
+								turns: turns.slice(0, -1),
+								conversationId: messageId ? getHistoryState().conversationId : null,
+								messageId,
+								signal,
+								replace(revision) {
+									if (at !== epoch || signal.aborted) return false;
+									view.finish(revision, shown);
+									if (messageId) setHistoryState({ messages: getHistoryState().messages.map((m) => (m.id === messageId ? { ...m, content: revision } : m)) });
+									else history = history.map((m) => (m === turns.at(-1) ? { ...m, content: revision } : m));
+									return true;
+								},
+							}),
+						)
+						.catch(() => {});
 				}
 				// A reply steered by a file or a likely injection may ask for an
 				// image nobody wanted, so that one waits for a click (S2).

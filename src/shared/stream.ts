@@ -40,6 +40,8 @@ export interface MetaPayload {
 	trimmed?: number;
 	/** Web search and pages read for this turn (src/ai/search.ts). Sent only when one was asked for. */
 	search?: SearchMeta;
+	/** The reply's code may be checked when it ends (src/shared/check.ts). Sent only when true. */
+	codeCheck?: true;
 }
 
 export interface WebSource {

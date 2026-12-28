@@ -245,6 +245,7 @@
 /* ── Live-state loops ───────────────────────────────────────────────────── */
 
 /* A step of the activity list that is under way (orb.css has the keyframes). */
+.code-check[data-state="running"] .code-check-status .icon,
 .activity-row[data-state="running"] .activity-mark .icon {
 	animation: spin 900ms linear infinite;
 }

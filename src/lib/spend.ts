@@ -1,5 +1,6 @@
 /**
- * The global daily ceiling on what Studio spends at providers.
+ * The global daily ceilings on what Studio spends at providers, and on what
+ * checking code costs (src/harness/model.ts), each in its own table.
  *
  * Paid generation reserves its provider cost here before it holds credits, so
  * a bug in pricing or a run of abuse stops at a known figure, even for traffic
@@ -10,8 +11,10 @@
  * ceiling, a refused reservation and a database error all mean no.
  */
 
-const RESERVE_SQL = `
-INSERT INTO studio_spend (day, micros)
+type SpendTable = "studio_spend" | "code_spend";
+
+const reserveSql = (table: SpendTable) => `
+INSERT INTO ${table} (day, micros)
 VALUES (?1, ?2)
 ON CONFLICT (day) DO UPDATE
 	SET micros = micros + excluded.micros
@@ -30,11 +33,11 @@ export function parseCeiling(value: string | undefined): number | null {
 }
 
 /** Reserve `micros` against today's ceiling. Never throws: any failure is a refusal. */
-export async function reserveSpend(db: D1Database, ceiling: number | null, micros: number, day: string): Promise<boolean> {
+export async function reserveSpend(db: D1Database, ceiling: number | null, micros: number, day: string, table: SpendTable = "studio_spend"): Promise<boolean> {
 	// The insert path has no WHERE clause, so a first request over the ceiling is refused here.
 	if (ceiling === null || micros > ceiling) return false;
 	try {
-		const row = await db.prepare(RESERVE_SQL).bind(day, micros, ceiling).first();
+		const row = await db.prepare(reserveSql(table)).bind(day, micros, ceiling).first();
 		return row !== null;
 	} catch (error) {
 		console.error("Spend store unavailable:", error instanceof Error ? error.message : "unknown");
@@ -43,9 +46,9 @@ export async function reserveSpend(db: D1Database, ceiling: number | null, micro
 }
 
 /** Hand back a reservation for work that never ran. */
-export async function releaseSpend(db: D1Database, micros: number, day: string): Promise<void> {
+export async function releaseSpend(db: D1Database, micros: number, day: string, table: SpendTable = "studio_spend"): Promise<void> {
 	await db
-		.prepare("UPDATE studio_spend SET micros = MAX(micros - ?2, 0) WHERE day = ?1")
+		.prepare(`UPDATE ${table} SET micros = MAX(micros - ?2, 0) WHERE day = ?1`)
 		.bind(day, micros)
 		.run();
 }
