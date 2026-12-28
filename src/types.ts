@@ -64,6 +64,9 @@ export interface Env {
 	/** Daily ceiling on provider spend, in millionths of a dollar (src/lib/spend.ts). */
 	STUDIO_DAILY_SPEND_MICROS?: string;
 
+	/** Daily ceiling on what checking code costs, in millionths of a dollar. Unset: no code is checked (src/harness/model.ts). */
+	CODE_DAILY_SPEND_MICROS?: string;
+
 	/**
 	 * AI Gateway name. Every Workers AI call is routed through it for logging
 	 * and the spend limit (src/ai/gateway.ts). Optional so a missing var

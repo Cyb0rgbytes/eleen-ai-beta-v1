@@ -114,6 +114,13 @@ export const RULES = {
 		user: { limit: 20, windowSeconds: HOUR },
 		failClosedForGuests: true,
 	},
+	// Checks of a reply's code, up to four model calls each on the owner's
+	// account. Only the first step is counted here; each step runs once.
+	codecheck: {
+		guest: { limit: 0, windowSeconds: HOUR },
+		user: { limit: 30, windowSeconds: HOUR },
+		failClosedForGuests: true,
+	},
 	// Conversation history, folders, search, consent and memory. Database
 	// reads and writes only, no inference, so the ceiling is generous: the
 	// sidebar alone makes several calls per page load. Guests have no history.
