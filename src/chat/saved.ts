@@ -380,8 +380,11 @@ export async function finishSavedTurn(
 /** Model output made safe to show as a one-line title, or "" if nothing usable is left. */
 export function cleanTitle(raw: string): string {
 	const line = raw
-		// Tags, then any bracket left over from a broken one.
-		.replace(/<[^>]*>|[<>]/g, "")
+		// Drop tags. Split rather than matched, so a broken one leaves no "<" behind.
+		.split("<")
+		.map((part, i) => (i ? part.slice(part.indexOf(">") + 1) : part))
+		.join("")
+		.replaceAll(">", "")
 		.split("\n")
 		.map((l) => l.trim())
 		.find(Boolean) ?? "";
