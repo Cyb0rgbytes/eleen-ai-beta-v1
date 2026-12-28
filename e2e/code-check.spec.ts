@@ -20,7 +20,12 @@ type Post = { step: string; body: Record<string, any> };
 async function open(page: Page, draft: string, options: { lang?: string; width?: number; replaced?: boolean; hang?: string } = {}) {
 	const posts: Post[] = [];
 	const errors: string[] = [];
-	page.on("console", (m) => m.type() === "error" && /Content.Security|Uncaught/i.test(m.text()) && errors.push(m.text()));
+	page.on("console", (m) => {
+		if (m.type() !== "error" || !/Content.Security|Uncaught/i.test(m.text())) return;
+		// In production the zone adds two scripts to every page, the sandbox's frame too, whose policy rightly blocks them.
+		if (/^Loading the script 'https:\/\/(?:[\w.-]+\/cdn-cgi\/challenge-platform\/|static\.cloudflareinsights\.com\/)/.test(m.text())) return;
+		errors.push(m.text());
+	});
 	await page.setViewportSize({ width: options.width ?? 1280, height: 900 });
 	await page.addInitScript((lang) => localStorage.setItem("eleen.lang", lang), options.lang ?? "en");
 	await page.route("**/api/chat/guest", (route) =>
