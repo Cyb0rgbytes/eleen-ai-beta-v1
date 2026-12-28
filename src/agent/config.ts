@@ -46,7 +46,8 @@ export function clerkIssuer(env: Env): string {
 	const encoded = key.replace(/^pk_(test|live)_/, "");
 
 	try {
-		const host = atob(encoded).replace(/\$+$/, "").trim();
+		const decoded = atob(encoded).trim();
+		const host = decoded.endsWith("$") ? decoded.slice(0, -1) : decoded;
 		// Guard against a truncated or placeholder key decoding to garbage.
 		if (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)) {
 			return `https://${host}`;
