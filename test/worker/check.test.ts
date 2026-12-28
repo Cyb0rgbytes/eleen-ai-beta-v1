@@ -11,6 +11,8 @@ afterAll(() => setTestAuthenticator(null));
 
 const ALICE = "user_check_alice";
 const BOB = "user_check_bob";
+/** wrangler.jsonc sets a ceiling, so off has to be said. */
+const OFF = { CODE_DAILY_SPEND_MICROS: undefined } as Partial<Env>;
 const ON = { CODE_DAILY_SPEND_MICROS: "1000000" } as Partial<Env>;
 const code = (word: string) => `Here:\n\`\`\`js\nfunction add(a, b) {\n  // ${word}\n  // 1\n  // 2\n  // 3\n  // 4\n  // 5\n  return a + b;\n}\n\`\`\``;
 const DRAFT = code("draft");
@@ -58,14 +60,14 @@ async function upToFix(replies: Reply[], user = ALICE, start: object = {}) {
 describe("checking a reply's code", () => {
 	it("is off until a ceiling is set, and for guests", async () => {
 		const { ai, calls } = models("x");
-		expect((await post("", ALICE, {}, ai, {})).status).toBe(404);
+		expect((await post("", ALICE, {}, ai, OFF)).status).toBe(404);
 		expect((await post("", null, {}, ai)).status).toBe(401);
 		expect(calls).toHaveLength(0);
 
 		const ask = { protocol: 2, messages: [{ role: "user", content: "Write a JavaScript function that adds" }] };
 		const flag = async (user: string | null, extra: Partial<Env>, more = {}) => (await chat(user, { ...ask, ...more }, fakeAi().ai, undefined, extra)).meta?.codeCheck;
 		expect(await flag(ALICE, ON)).toBe(true);
-		expect(await flag(ALICE, {})).toBeUndefined();
+		expect(await flag(ALICE, OFF)).toBeUndefined();
 		expect(await flag(null, ON)).toBeUndefined();
 		expect(await flag(ALICE, ON, { messages: [{ role: "user", content: "Hello there" }] })).toBeUndefined();
 	});
