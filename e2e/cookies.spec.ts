@@ -4,6 +4,7 @@
  * rest of the suite presets the cookie choice (playwright.config.ts).
  */
 import { expect, test } from "@playwright/test";
+import { ourScripts } from "./our-scripts";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -64,6 +65,7 @@ for (const [path, heading] of [
 		await page.goto(path);
 		await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
 		await expect(page.locator('section[lang="ar"][dir="rtl"] h1')).toBeVisible();
-		await expect(page.locator("script")).toHaveCount(0);
+		await page.waitForLoadState("load");
+		expect(await ourScripts(page)).toEqual([]);
 	});
 }
