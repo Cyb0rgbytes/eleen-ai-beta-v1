@@ -132,7 +132,7 @@ describe("Workers AI bodies", () => {
 		const gemma = workersAiBody(byId("@cf/google/gemma-4-26b-a4b-it"), request());
 		expect(gemma.stream_options).toEqual({ include_usage: true });
 		expect(gemma.chat_template_kwargs).toEqual({ enable_thinking: false });
-		const deepseek = workersAiBody(byId("@cf/deepseek-ai/deepseek-v4.1-flash-1017"), request());
+		const deepseek = workersAiBody(byId("@cf/deepseek-ai/deepseek-v4.1-flash-1214"), request());
 		expect(deepseek).not.toHaveProperty("chat_template_kwargs");
 	});
 });

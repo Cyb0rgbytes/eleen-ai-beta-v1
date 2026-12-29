@@ -15,7 +15,7 @@ import { TEST_USER_HEADER, chat, chatThenStop, fakeAi } from "./helpers";
 // The credit ledger is append-only, so each test gets a user of its own.
 let ALICE = "";
 let next = 0;
-const DEEPSEEK = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+const DEEPSEEK = "@cf/deepseek-ai/deepseek-v4.1-flash-1214";
 const SONNET = "anthropic/claude-sonnet-5.5";
 const BILLING_ON = { UNIFIED_BILLING: "on" };
 const spec = (id: string) => MODELS.find((m) => m.id === id)!;

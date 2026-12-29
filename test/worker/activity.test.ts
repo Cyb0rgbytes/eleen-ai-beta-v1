@@ -12,7 +12,7 @@ import { parsePlan, planCandidate } from "../../src/chat/plan";
 import type { ConversationDetail } from "../../src/shared/history";
 import { TEST_USER_HEADER, api, chat, chatThenStop, fakeAi, send } from "./helpers";
 
-const DEEPSEEK = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+const DEEPSEEK = "@cf/deepseek-ai/deepseek-v4.1-flash-1214";
 const BUILD = "Build a small todo app in JavaScript";
 const PLAN = JSON.stringify({ summary: "A small todo app.", tasks: ["Write the markup", "Write the script"] });
 const REPLY = ["[STEP:1]\nMarkup here. [ST", "EP:2]\nScript here."];

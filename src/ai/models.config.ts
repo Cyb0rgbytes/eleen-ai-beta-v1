@@ -130,7 +130,7 @@ export const MODELS: readonly ModelSpec[] = [
 	},
 	// ── Standard: a few credits a message, on every plan ────────────────────
 	{
-		id: "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+		id: "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
 		label: "DeepSeek V4.1 Flash",
 		provider: "workers-ai",
 		tier: "reasoning",
@@ -140,7 +140,7 @@ export const MODELS: readonly ModelSpec[] = [
 		guest: false,
 		free: false,
 		vision: false,
-		// Streams its thinking as delta.reasoning (checked 2026-12-14).
+		// Streams its thinking as delta.reasoning (checked 2026-12-29).
 		reasoning: "field",
 		maxTokens: { guest: 0, user: 4096 },
 		contextWindow: 1_048_576,
