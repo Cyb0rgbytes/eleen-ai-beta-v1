@@ -8,6 +8,7 @@
  * backend for them is built separately, and nothing here touches a database.
  */
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { ourScripts } from "./our-scripts";
 
 /** A stand-in for clerk-js: just the surface web/src/auth/clerk.ts uses. */
 function fakeClerk(signedIn: boolean): string {
@@ -200,15 +201,11 @@ test("the privacy page is linked from the footer and needs no script", async ({ 
 	for (const words of ["Cloudflare D1", "Voice recordings", "Spoken replies", "stays in your browser tab", "SecurityExile Technologies", "AI Gateway"]) {
 		await expect(page.locator("section#en")).toContainText(words);
 	}
-	// None of ours. On production the zone injects its two scripts (JavaScript
-	// Detections and the Web Analytics beacon), each with the document's nonce,
-	// and the Detections loader sometimes adds its own same-origin
-	// /cdn-cgi/challenge-platform/ script without one. None of those are ours.
-	expect(await page.locator('script:not([nonce]):not([src^="/cdn-cgi/"])').count()).toBe(0);
 	// The site stylesheet applied: the heading takes the token colour, not
 	// the browser's default black. After the click the URL commits before
 	// the stylesheet lands, so wait for the load (it flaked on production).
 	await page.waitForLoadState("load");
+	expect(await ourScripts(page)).toEqual([]);
 	const heading = await page.locator("section#en h1").evaluate((h) => getComputedStyle(h).color);
 	expect(heading).not.toBe("rgb(0, 0, 0)");
 	await expect.poll(() => page.locator(".policy-top img").evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
