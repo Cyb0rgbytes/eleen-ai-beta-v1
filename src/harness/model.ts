@@ -21,7 +21,7 @@ function catalog(id: string): ModelSpec {
 
 const JUDGE = catalog("@cf/openai/gpt-oss-120b");
 const OTHER_JUDGE = catalog("@cf/qwen/qwen3.8-27b");
-export const FIXER = catalog("@cf/deepseek-ai/deepseek-v4.1-flash-1017");
+export const FIXER = catalog("@cf/deepseek-ai/deepseek-v4.1-flash-1214");
 
 /** Who writes the tests and judges: never the model that wrote the answer. */
 export function judgeFor(author: string): ModelSpec {

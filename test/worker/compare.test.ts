@@ -16,7 +16,7 @@ const ALICE = "user_alice";
 const BOB = "user_bob";
 const FAST = "@cf/google/gemma-4-26b-a4b-it";
 const SMART = "@cf/openai/gpt-oss-120b";
-const REASONING = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+const REASONING = "@cf/deepseek-ai/deepseek-v4.1-flash-1214";
 
 beforeAll(() => setTestAuthenticator((request) => request.headers.get(TEST_USER_HEADER)));
 afterAll(() => setTestAuthenticator(null));

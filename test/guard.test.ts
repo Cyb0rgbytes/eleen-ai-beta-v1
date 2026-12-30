@@ -117,7 +117,7 @@ describe("inspectOutput", () => {
 			"Authentication is handled by Clerk.",
 			"This service is hosted on Cloudflare.",
 			"Sign-in uses Clerk's session tokens.",
-			"The reasoning model is @cf/deepseek-ai/deepseek-v4.1-flash-1017.",
+			"The reasoning model is @cf/deepseek-ai/deepseek-v4.1-flash-1214.",
 			"Requests go through an AI Gateway.",
 		]) {
 			expect(inspectOutput(text, canary).blocked, text).toBe(true);
