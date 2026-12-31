@@ -15,7 +15,7 @@ import { t } from "../i18n";
 import { ts } from "../i18n/studio";
 import { icon } from "../ui/icons";
 import type { StudioKey } from "../i18n/studio";
-import { AUDIO_LEADS, CAMERA_MOVES, IDEAS, KINDS, modelBadge, PROMPT_MAX, promptLimit, withCamera, type StudioKind } from "./catalog";
+import { MODEL_LEADS, CAMERA_MOVES, IDEAS, KINDS, modelBadge, PROMPT_MAX, promptLimit, withCamera, type StudioKind } from "./catalog";
 import { createGallery, type Creation, type CreationKind, type CreationStatus } from "./gallery";
 import { addToHistory, readHistory, removeFromHistory } from "./history";
 
@@ -296,7 +296,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 				if (badge) name.append(el("span", "studio-model-badge", ts(BADGES[badge].name)));
 				const text = el("span", "studio-model-text");
 				text.append(name);
-				const lead = of === "audio" ? AUDIO_LEADS[model.id] : badge ? BADGES[badge].lead[of] : undefined;
+				const lead = MODEL_LEADS[model.id] ?? (badge ? BADGES[badge].lead[of] : undefined);
 				if (lead) text.append(el("span", "studio-model-lead", ts(lead)));
 				const mark = el("span", "studio-model-mark", model.label.slice(0, 2).toUpperCase());
 				mark.setAttribute("aria-hidden", "true");

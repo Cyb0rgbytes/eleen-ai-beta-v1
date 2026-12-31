@@ -24,8 +24,13 @@ export const KINDS: readonly KindInfo[] = [
 	{ id: "audio", icon: "music-notes", label: "studioKindAudio", lead: "studioKindAudioLead" },
 ];
 
-/** What each audio model is for. A model the server adds later simply shows no line. */
-export const AUDIO_LEADS: Partial<Record<string, StudioKey>> = {
+/**
+ * A line on what a model is for, where its price badge doesn't say it. A
+ * model the server adds later simply shows its badge's line, or none.
+ */
+export const MODEL_LEADS: Partial<Record<string, StudioKey>> = {
+	"kling-4": "studioLeadKling",
+	"seedance-2-fast": "studioLeadSeedance",
 	"aura-voice": "studioLeadAura",
 	"eleven-voiceover": "studioLeadVoiceover",
 	"eleven-sound": "studioLeadSound",
