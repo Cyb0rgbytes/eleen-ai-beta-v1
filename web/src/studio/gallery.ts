@@ -3,15 +3,17 @@
  *
  * Everything here is built with DOM APIs and textContent: prompts are the
  * person's own text, but they come back from storage and the server, so they
- * are never parsed as markup. A clip's address is only ever the signed
- * /api/media/file/ URL the server returned for this job.
+ * are never parsed as markup. A clip's or an image's address is only ever the
+ * signed /api/media/file/ URL the server returned for this job.
  */
 import { ts } from "../i18n/studio";
 import { icon } from "../ui/icons";
-const prefersReducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 import { elapsed } from "./catalog";
 
+const prefersReducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
 export type CreationStatus = "running" | "succeeded" | "failed";
+export type CreationKind = "image" | "video";
 
 export interface Creation {
 	id: string;
@@ -19,12 +21,13 @@ export interface Creation {
 	model: string;
 	credits: number;
 	createdAt: number;
+	kind: CreationKind;
 	status: CreationStatus;
-	videoUrl: string | null;
+	mediaUrl: string | null;
 }
 
 export interface GalleryOptions {
-	onReuse(prompt: string): void;
+	onReuse(prompt: string, kind: CreationKind): void;
 	onRemove(id: string): void;
 }
 
@@ -42,7 +45,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
 }
 
 /**
- * Only our own signed media route can be a clip's source, in the exact shape
+ * Only our own signed media route can be a clip's or an image's source, in the exact shape
  * src/media/signed.ts makes: /api/media/file/<job id>?exp=<seconds>&sig=<hex>.
  * The whole string must match, so nothing else can ride along in it.
  */
@@ -58,6 +61,15 @@ function promptText(className: string, text: string): HTMLSpanElement {
 	const span = el("span", className, text);
 	span.dir = "auto";
 	return span;
+}
+
+function picture(url: string, className: string, alt: string): HTMLImageElement {
+	const img = el("img", className);
+	img.src = url;
+	img.alt = alt;
+	img.decoding = "async";
+	img.loading = "lazy";
+	return img;
 }
 
 function clip(url: string, className: string): HTMLVideoElement {
@@ -102,7 +114,8 @@ export function createGallery(options: GalleryOptions): Gallery {
 	const facts = el("dl", "studio-facts");
 	const actions = el("div", "studio-dialog-actions");
 	const download = el("a", "studio-primary");
-	download.append(icon("download-simple"), el("span", undefined, ts("studioDownload")));
+	const downloadText = el("span");
+	download.append(icon("download-simple"), downloadText);
 	download.setAttribute("download", "");
 	const reuse = el("button", "studio-secondary");
 	reuse.type = "button";
@@ -122,7 +135,7 @@ export function createGallery(options: GalleryOptions): Gallery {
 
 	let current: Creation | null = null;
 	reuse.addEventListener("click", () => {
-		if (current) options.onReuse(current.prompt);
+		if (current) options.onReuse(current.prompt, current.kind);
 		dialog.close();
 	});
 
@@ -132,12 +145,18 @@ export function createGallery(options: GalleryOptions): Gallery {
 
 	function openDetails(item: Creation, url: string, opener: HTMLElement) {
 		current = item;
-		const video = clip(url, "studio-dialog-video");
-		video.controls = true;
-		video.muted = false;
-		video.removeAttribute("aria-hidden");
-		video.setAttribute("aria-label", item.prompt);
-		stage.replaceChildren(video);
+		let video: HTMLVideoElement | null = null;
+		if (item.kind === "image") {
+			stage.replaceChildren(picture(url, "studio-dialog-image", item.prompt));
+		} else {
+			video = clip(url, "studio-dialog-video");
+			video.controls = true;
+			video.muted = false;
+			video.removeAttribute("aria-hidden");
+			video.setAttribute("aria-label", item.prompt);
+			stage.replaceChildren(video);
+		}
+		downloadText.textContent = ts(item.kind === "image" ? "studioDownloadImage" : "studioDownload");
 		dialogPrompt.textContent = item.prompt;
 		facts.replaceChildren();
 		if (item.model) fact(ts("studioDetailModel"), item.model);
@@ -145,7 +164,7 @@ export function createGallery(options: GalleryOptions): Gallery {
 		download.href = url;
 		dialog.addEventListener("close", () => opener.focus(), { once: true });
 		dialog.showModal();
-		if (!prefersReducedMotion()) void video.play().catch(() => undefined);
+		if (video && !prefersReducedMotion()) void video.play().catch(() => undefined);
 	}
 
 	// ── Cards ───────────────────────────────────────────────────────────
@@ -179,7 +198,26 @@ export function createGallery(options: GalleryOptions): Gallery {
 		return card;
 	}
 
+	function overlayFor(item: Creation): HTMLElement {
+		const overlay = el("span", "studio-card-overlay");
+		overlay.append(promptText("studio-card-prompt", item.prompt));
+		if (item.model) overlay.append(el("span", "studio-card-meta", item.model));
+		return overlay;
+	}
+
+	function doneImageCard(item: Creation, url: string): HTMLElement {
+		const card = el("button", "studio-card is-done is-image");
+		card.type = "button";
+		card.dataset.id = item.id;
+		card.setAttribute("aria-label", ts("studioOpen", { prompt: item.prompt || ts("studioKindImage") }));
+		const img = picture(url, "studio-card-image", "");
+		card.append(img, el("span", "studio-pill", ts("studioKindImage")), overlayFor(item));
+		card.addEventListener("click", () => openDetails(item, url, card));
+		return card;
+	}
+
 	function doneCard(item: Creation, url: string): HTMLElement {
+		if (item.kind === "image") return doneImageCard(item, url);
 		const card = el("button", "studio-card is-done");
 		card.type = "button";
 		card.dataset.id = item.id;
@@ -188,10 +226,7 @@ export function createGallery(options: GalleryOptions): Gallery {
 		preview.loop = true;
 		const play = el("span", "studio-card-play");
 		play.append(icon("play"));
-		const overlay = el("span", "studio-card-overlay");
-		overlay.append(promptText("studio-card-prompt", item.prompt));
-		if (item.model) overlay.append(el("span", "studio-card-meta", item.model));
-		card.append(preview, el("span", "studio-pill", ts("studioKindVideo")), play, overlay);
+		card.append(preview, el("span", "studio-pill", ts("studioKindVideo")), play, overlayFor(item));
 		// Hover previews play silently; a reduced-motion setting keeps them still.
 		card.addEventListener("pointerenter", () => {
 			if (!prefersReducedMotion()) void preview.play().catch(() => undefined);
@@ -205,7 +240,7 @@ export function createGallery(options: GalleryOptions): Gallery {
 	}
 
 	function card(item: Creation): HTMLElement {
-		const url = safeClipUrl(item.videoUrl);
+		const url = safeClipUrl(item.mediaUrl);
 		if (item.status === "running") return runningCard(item);
 		if (item.status === "succeeded" && url) return doneCard(item, url);
 		return failedCard(item);

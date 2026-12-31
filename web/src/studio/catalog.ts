@@ -22,7 +22,7 @@ export interface KindInfo {
 }
 
 export const KINDS: readonly KindInfo[] = [
-	{ id: "image", icon: "image", label: "studioKindImage", lead: "studioKindImageLead", live: false, soon: "studioSoonImage" },
+	{ id: "image", icon: "image", label: "studioKindImage", lead: "studioKindImageLead", live: true },
 	{ id: "video", icon: "video-camera", label: "studioKindVideo", lead: "studioKindVideoLead", live: true },
 	{ id: "audio", icon: "music-notes", label: "studioKindAudio", lead: "studioKindAudioLead", live: false, soon: "studioSoonAudio" },
 ];
@@ -65,10 +65,11 @@ export function promptLimit(): number {
 	return PROMPT_MAX - Math.max(...CAMERA_MOVES.map((m) => m.direction.length + 2));
 }
 
-/** A badge for the model cards: the cheapest is Fast, the dearest Best. */
-export function modelBadge(credits: number, all: readonly { credits: number }[]): "fast" | "best" | null {
-	if (all.length < 2) return null;
-	const prices = all.map((m) => m.credits);
+/** A badge for the model cards: free, the cheapest is Fast, the dearest Best. */
+export function modelBadge(credits: number, all: readonly { credits: number }[]): "free" | "fast" | "best" | null {
+	if (credits === 0) return "free";
+	const prices = all.map((m) => m.credits).filter((c) => c > 0);
+	if (prices.length < 2) return null;
 	if (credits === Math.min(...prices)) return "fast";
 	if (credits === Math.max(...prices)) return "best";
 	return null;
