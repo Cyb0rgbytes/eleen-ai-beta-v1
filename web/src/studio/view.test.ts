@@ -3,6 +3,7 @@ import { loadStudio, renderStudio, renderTeaser } from "./view";
 import { HISTORY_LIMIT, addToHistory, readHistory } from "./history";
 import { modelBadge, promptLimit, withCamera, PROMPT_MAX, elapsed } from "./catalog";
 import { safeClipUrl } from "./gallery";
+import { readProposal } from "./chat";
 
 const SIG = "a".repeat(64);
 const fileUrl = (id: string) => `/api/media/file/${id}?exp=1900000000&sig=${SIG}`;
@@ -379,5 +380,91 @@ describe("catalog and history", () => {
 		expect(safeClipUrl("javascript:alert(1)")).toBeNull();
 		expect(safeClipUrl("/elsewhere")).toBeNull();
 		expect(safeClipUrl(null)).toBeNull();
+	});
+});
+
+/** A v2 chat stream that says `text`, as the server frames it. */
+function sse(text: string) {
+	const frames = [
+		`event: meta\ndata: ${JSON.stringify({ protocol: 2, model: "@cf/x", tier: "fast" })}\n\n`,
+		`event: token\ndata: ${JSON.stringify({ text })}\n\n`,
+		"event: done\ndata: {}\n\n",
+	];
+	return new Response(frames.join(""), { headers: { "content-type": "text/event-stream" } });
+}
+
+const PROPOSAL = 'Kling 4 suits this, for 210 credits.\n```studio\n{"model":"nano-banana-2","prompt":"A red fox in snow","aspect":"9:16"}\n```';
+
+describe("the chat", () => {
+	async function talk(mock: ReturnType<typeof stubFetch>, text = "A fox") {
+		tab("chat").click();
+		const input = root.querySelector(".studio-chat-input") as HTMLTextAreaElement;
+		input.value = text;
+		root.querySelector(".studio-chat-form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+		await vi.waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("/api/chat"))).toBe(true));
+		await vi.waitFor(() => expect(root.querySelector(".studio-chat-msg.is-typing")).toBeNull());
+	}
+
+	it("sends the conversation with the Studio flag and shows a proposal card with the server's price", async () => {
+		const mock = stubFetch((url) => (url.includes("/api/chat") ? sse(PROPOSAL) : json({})));
+		stop = renderStudio(root, state);
+		await talk(mock);
+		const [, init] = mock.mock.calls.find(([url]) => String(url).includes("/api/chat"))!;
+		expect(JSON.parse(init?.body as string)).toMatchObject({ studio: true, messages: [{ role: "user", content: "A fox" }] });
+		const reply = root.querySelector(".studio-chat-msg.is-assistant") as HTMLElement;
+		expect(reply.querySelector(".studio-chat-text")?.textContent).toBe("Kling 4 suits this, for 210 credits.");
+		expect(reply.textContent).not.toContain("```");
+		const card = reply.querySelector(".studio-proposal") as HTMLElement;
+		expect(card.textContent).toContain("Nano Banana 2");
+		// The price comes from the server's list, not from the reply's words.
+		expect(card.querySelector(".studio-proposal-price")?.textContent).toBe("19 credits");
+		expect(card.textContent).toContain("9:16");
+		expect(posts(mock).filter(([url]) => String(url).includes("/api/media/generate"))).toHaveLength(0);
+	});
+
+	it("starts the creation only when Generate is pressed, at the listed price", async () => {
+		const mock = stubFetch((url) => {
+			if (url.includes("/api/chat")) return sse(PROPOSAL);
+			if (url.includes("/api/media/generate")) return json({ id: "x", kind: "image", status: "running", mediaUrl: null }, 202);
+			return json({});
+		});
+		stop = renderStudio(root, state);
+		await talk(mock);
+		(root.querySelector(".studio-proposal .studio-primary") as HTMLButtonElement).click();
+		await vi.waitFor(() => expect(root.querySelector(".studio-proposal-note")?.textContent).toContain("Started"));
+		const [, init] = mock.mock.calls.find(([url]) => String(url).includes("/api/media/generate"))!;
+		expect(JSON.parse(init?.body as string)).toMatchObject({ model: "nano-banana-2", quotedCredits: 19, prompt: "A red fox in snow", options: { aspect: "9:16" } });
+		expect(root.querySelector(".studio-card.is-running")).not.toBeNull();
+	});
+
+	it("opens a proposal in the panel to change it first", async () => {
+		const mock = stubFetch((url) => (url.includes("/api/chat") ? sse(PROPOSAL) : json({})));
+		stop = renderStudio(root, state);
+		await talk(mock);
+		(root.querySelector(".studio-proposal .studio-secondary") as HTMLButtonElement).click();
+		expect(tab("image").getAttribute("aria-selected")).toBe("true");
+		expect((root.querySelector('input[name="model"][value="nano-banana-2"]') as HTMLInputElement).checked).toBe(true);
+		expect((root.querySelector('input[name="aspect"][value="9:16"]') as HTMLInputElement).checked).toBe(true);
+		expect((root.querySelector("#studio-prompt") as HTMLTextAreaElement).value).toBe("A red fox in snow");
+	});
+
+	it("shows replies as text, never markup", async () => {
+		const mock = stubFetch((url) => (url.includes("/api/chat") ? sse("<img src=x onerror=alert(1)>") : json({})));
+		stop = renderStudio(root, state);
+		await talk(mock);
+		expect(root.querySelector(".studio-chat img")).toBeNull();
+		expect(root.querySelector(".studio-chat-msg.is-assistant")?.textContent).toContain("<img");
+	});
+
+	it("keeps a proposal only for a listed model, and only the options that model allows", () => {
+		const models = state.models;
+		expect(readProposal("Just chatting.", models)).toEqual({ text: "Just chatting.", proposal: null });
+		expect(readProposal('Hi\n```studio\n{"model":"made-up","prompt":"x"}\n```', models).proposal).toBeNull();
+		expect(readProposal("Hi\n```studio\nnot json\n```", models)).toEqual({ text: "Hi", proposal: null });
+		const odd = readProposal('```studio\n{"model":"nano-banana-pro","prompt":"x","aspect":"21:9","voice":"zz"}\n```', models).proposal!;
+		expect(odd.aspect).toBe("1:1");
+		expect(odd.voice).toBeUndefined();
+		const voiced = readProposal('```studio\n{"model":"aura-voice","prompt":"Hello","voice":"orion"}\n```', models).proposal!;
+		expect(voiced.voice).toBe("orion");
 	});
 });

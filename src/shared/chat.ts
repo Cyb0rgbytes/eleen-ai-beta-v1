@@ -41,6 +41,12 @@ export interface ChatRequestBody {
 	/** The user asked by voice: the reply is kept short and speakable. */
 	voice?: boolean;
 	/**
+	 * Sent from Studio's chat (src/media/studio-chat.ts): the assistant knows
+	 * Studio's models and may propose a creation. Only for Studio's
+	 * allow-listed accounts; ignored for anyone else.
+	 */
+	studio?: boolean;
+	/**
 	 * Saved chat (protocol 2, signed in, history on); see SavedTurnRequest in
 	 * history.ts. Ignored otherwise. With replyTo, messages may be empty.
 	 */

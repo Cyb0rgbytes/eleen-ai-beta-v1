@@ -102,6 +102,8 @@ export function validateChatBody(raw: unknown): {
 	protocol?: Protocol;
 	/** The user asked by voice, so the reply will be read aloud. */
 	voice?: boolean;
+	/** Sent from Studio's chat: the assistant may propose a creation. */
+	studio?: boolean;
 	/** Saved chat ids (src/shared/history.ts). Only acted on for a saved turn. */
 	conversationId?: string;
 	parentId?: string | null;
@@ -226,6 +228,9 @@ export function validateChatBody(raw: unknown): {
 	if (body.voice !== undefined && typeof body.voice !== "boolean") {
 		failures.push({ field: "voice", message: "must be a boolean" });
 	}
+	if (body.studio !== undefined && typeof body.studio !== "boolean") {
+		failures.push({ field: "studio", message: "must be a boolean" });
+	}
 
 	// M5.2: uploaded files by id. Ownership is checked by the handler, in R2.
 	let files: string[] | undefined;
@@ -273,6 +278,7 @@ export function validateChatBody(raw: unknown): {
 		model: typeof body.model === "string" && body.model !== "" ? body.model : undefined,
 		protocol: isProtocol(body.protocol) ? body.protocol : undefined,
 		voice: body.voice === true ? true : undefined,
+		studio: body.studio === true ? true : undefined,
 		// Lowercased so a client echoing an id in another case still matches.
 		conversationId: isUuid(body.conversationId) ? body.conversationId.toLowerCase() : undefined,
 		parentId: isUuid(body.parentId) ? body.parentId.toLowerCase() : body.parentId === null ? null : undefined,
