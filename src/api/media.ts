@@ -1,5 +1,6 @@
 /**
- * Studio's routes: paid video generation for allow-listed users.
+ * Studio's routes: image and video generation for allow-listed users. Paid
+ * models go through fal with credits; Flux Schnell is free, as in the chat.
  *
  * These are separate from /api/image/generate on purpose. That route is free,
  * open to guests, and fired by the chat on the model's say-so; nothing here
@@ -16,11 +17,12 @@ import { readJson, SMALL_JSON_BYTES, TooLarge } from "../lib/body";
 import { isUuid, validatePrompt, ValidationError, validationResponse } from "../lib/validate";
 import { balance, hold, release, settle } from "../lib/credits";
 import { parseCeiling, releaseSpend, reserveSpend, spendDay } from "../lib/spend";
-import { FalError, FalJob, falStatus, falVideoUrl, submitFal } from "../media/fal";
+import { FalError, FalJob, falImage, falStatus, falVideoUrl, submitFal } from "../media/fal";
+import { gatewayOptions } from "../ai/gateway";
 import { MEDIA_FILE_PREFIX, signMediaUrl, verifyMediaUrl } from "../media/signed";
 import { imageObjectKey } from "../db/media-items";
 import { moderatePrompt } from "../media/moderation";
-import { mediaModel, publicModels } from "../media/registry";
+import { mediaModel, publicModels, type MediaKind, type MediaModel } from "../media/registry";
 
 const JSON_HEADERS = { "content-type": "application/json", "cache-control": "no-store" };
 
@@ -32,6 +34,12 @@ const notFound = () => reply(404, { error: "Not found." });
 
 /** Far above a 15 s clip. The clip is buffered, so this also protects the Worker. */
 const MAX_CLIP_BYTES = 64 * 1024 * 1024;
+/** Far above a 1K PNG. */
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+/** What an image may be stored as, and its file extension. */
+const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+/** A page of the creations list. */
+const LIST_LIMIT = 48;
 
 /** STUDIO_USER_IDS, comma-separated. Empty or unset turns Studio off for everyone. */
 function canUseStudio(env: Env, userId: string): boolean {
@@ -53,14 +61,32 @@ interface JobRow {
 	status_url: string | null;
 	response_url: string | null;
 	r2_key: string | null;
+	prompt: string;
+	created_at: number;
 }
 
 const getJob = (db: D1Database, id: string, userId: string) =>
 	db.prepare("SELECT * FROM media_jobs WHERE id = ?1 AND user_id = ?2").bind(id, userId).first<JobRow>();
 
+/** A job's kind comes from its model. A model no longer listed was a video. */
+const kindOf = (job: Pick<JobRow, "model">): MediaKind => mediaModel(job.model)?.kind ?? "video";
+
 async function jobView(env: Env, job: JobRow) {
-	const videoUrl = job.status === "succeeded" ? await signMediaUrl(env, job.id) : null;
-	return { id: job.id, model: job.model, status: job.status, credits: job.credits, videoUrl };
+	const kind = kindOf(job);
+	const mediaUrl = job.status === "succeeded" ? await signMediaUrl(env, job.id) : null;
+	return {
+		id: job.id,
+		kind,
+		model: job.model,
+		label: mediaModel(job.model)?.label ?? job.model,
+		prompt: job.prompt,
+		status: job.status,
+		credits: job.credits,
+		createdAt: job.created_at,
+		mediaUrl,
+		// The first Studio page reads this name.
+		videoUrl: kind === "video" ? mediaUrl : null,
+	};
 }
 
 /**
@@ -77,18 +103,22 @@ async function failJob(env: Env, job: JobRow, spent: boolean): Promise<void> {
 	if (!spent) await releaseSpend(env.DB, job.cost_micros, job.spend_day);
 }
 
-/** Copy a finished clip into R2, then charge. The key is fixed, so a repeat overwrites the same bytes. */
+/** Copy a finished clip or image into R2, then charge. The key is fixed, so a repeat overwrites the same bytes. */
 async function completeJob(env: Env, job: JobRow, falJob: FalJob): Promise<void> {
-	const source = new URL(await falVideoUrl(env, falJob));
-	if (source.protocol !== "https:" || !source.hostname.endsWith(".fal.media")) throw new Error("Clip is not on fal's media host");
+	const image = kindOf(job) === "image";
+	const output = image ? await falImage(env, falJob) : { url: await falVideoUrl(env, falJob), contentType: "video/mp4" };
+	const extension = image ? IMAGE_TYPES[output.contentType] : "mp4";
+	if (!extension) throw new Error("Image type is not allowed");
+	const source = new URL(output.url);
+	if (source.protocol !== "https:" || !source.hostname.endsWith(".fal.media")) throw new Error("Output is not on fal's media host");
 
 	const response = await fetch(source);
-	if (!response.ok) throw new Error(`Clip download answered ${response.status}`);
+	if (!response.ok) throw new Error(`Output download answered ${response.status}`);
 	const bytes = await response.arrayBuffer();
-	if (bytes.byteLength === 0 || bytes.byteLength > MAX_CLIP_BYTES) throw new Error("Clip size is out of range");
+	if (bytes.byteLength === 0 || bytes.byteLength > (image ? MAX_IMAGE_BYTES : MAX_CLIP_BYTES)) throw new Error("Output size is out of range");
 
-	const key = `u/${job.user_id}/${job.id}.mp4`;
-	await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "video/mp4" } });
+	const key = `u/${job.user_id}/${job.id}.${extension}`;
+	await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: output.contentType } });
 
 	const row = await env.DB.prepare("UPDATE media_jobs SET status = 'succeeded', r2_key = ?2, finished_at = ?3 WHERE id = ?1 AND status = 'running' RETURNING id")
 		.bind(job.id, key, Date.now())
@@ -142,7 +172,42 @@ export async function handleStudio(_request: Request, env: Env, _ctx: ExecutionC
 	return reply(200, { models: publicModels(), balance: await balance(env.DB, userId) });
 }
 
-export async function handleVideo(request: Request, env: Env, _ctx: ExecutionContext, userId: string): Promise<Response> {
+/** The aspect ratio to send, or null when the client asked for one the model doesn't offer. */
+function aspectFor(model: MediaModel, options: unknown): string | null | undefined {
+	if (!model.aspects) return undefined;
+	const asked = options && typeof options === "object" ? (options as Record<string, unknown>).aspect : undefined;
+	if (asked === undefined) return model.aspects[0];
+	return typeof asked === "string" && model.aspects.includes(asked) ? asked : null;
+}
+
+/**
+ * Flux Schnell on Workers AI: free, so no credits or spend move. The image is
+ * stored like a paid one, and the job row is written already finished.
+ */
+async function generateFree(env: Env, userId: string, id: string, model: MediaModel, prompt: string): Promise<Response> {
+	let bytes: Uint8Array;
+	try {
+		const result = (await env.AI.run(model.endpoint as "@cf/black-forest-labs/flux-1-schnell", { prompt, ...model.input }, gatewayOptions(env, { route: "image", model: model.endpoint }))) as { image?: unknown };
+		if (typeof result.image !== "string") throw new Error("No image");
+		bytes = Uint8Array.from(atob(result.image), (c) => c.charCodeAt(0));
+		if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES) throw new Error("Image size is out of range");
+	} catch (error) {
+		console.error("Free image failed:", error instanceof Error ? error.message : "unknown");
+		return reply(502, { error: "The image could not be made. Try again.", reason: "generate-failed" });
+	}
+	const key = `u/${userId}/${id}.png`;
+	await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "image/png" } });
+	const now = Date.now();
+	await env.DB.prepare(
+		"INSERT INTO media_jobs (id, user_id, model, prompt, status, credits, cost_micros, spend_day, r2_key, created_at, finished_at) VALUES (?1, ?2, ?3, ?4, 'succeeded', 0, 0, ?5, ?6, ?7, ?7)",
+	)
+		.bind(id, userId, model.id, prompt, spendDay(), key, now)
+		.run();
+	return reply(200, await jobView(env, (await getJob(env.DB, id, userId)) as JobRow));
+}
+
+/** Start an image or a video. POST /api/media/generate, and /api/media/video for the first page. */
+export async function handleGenerate(request: Request, env: Env, _ctx: ExecutionContext, userId: string): Promise<Response> {
 	if (!canUseStudio(env, userId)) return notFound();
 
 	let prompt: string;
@@ -162,6 +227,8 @@ export async function handleVideo(request: Request, env: Env, _ctx: ExecutionCon
 	const id = body.id.toLowerCase();
 	// Nothing is charged at a price the person didn't see.
 	if (body.quotedCredits !== model.credits) return reply(409, { error: "The price has changed.", reason: "price-changed", credits: model.credits });
+	const aspect = aspectFor(model, body.options);
+	if (aspect === null) return reply(422, { error: "Unknown aspect ratio.", reason: "bad-option" });
 
 	const existing = await env.DB.prepare("SELECT * FROM media_jobs WHERE id = ?1").bind(id).first<JobRow>();
 	if (existing) return existing.user_id === userId ? reply(200, await jobView(env, existing)) : notFound();
@@ -170,6 +237,8 @@ export async function handleVideo(request: Request, env: Env, _ctx: ExecutionCon
 	const moderation = await moderatePrompt(env, userId, prompt);
 	if (moderation.outcome === "blocked") return reply(403, { error: "This prompt isn't allowed in Studio. No credits were used.", reason: "blocked" });
 	if (moderation.outcome === "unavailable") return reply(503, { error: "Studio can't check prompts right now. Try again shortly.", reason: "moderation-unavailable" });
+
+	if (model.provider === "workers-ai") return generateFree(env, userId, id, model, prompt);
 
 	const day = spendDay();
 	if (!(await reserveSpend(env.DB, parseCeiling(env.STUDIO_DAILY_SPEND_MICROS), model.costMicros, day))) {
@@ -201,7 +270,7 @@ export async function handleVideo(request: Request, env: Env, _ctx: ExecutionCon
 	const job = (await getJob(env.DB, id, userId)) as JobRow;
 
 	try {
-		const submitted = await submitFal(env, model.endpoint, { prompt, ...model.input });
+		const submitted = await submitFal(env, model.endpoint, { prompt, ...model.input, ...(aspect ? { aspect_ratio: aspect } : {}) });
 		await env.DB.prepare("UPDATE media_jobs SET request_id = ?2, status_url = ?3, response_url = ?4 WHERE id = ?1")
 			.bind(id, submitted.requestId, submitted.statusUrl, submitted.responseUrl)
 			.run();
@@ -214,10 +283,32 @@ export async function handleVideo(request: Request, env: Env, _ctx: ExecutionCon
 		if (error instanceof FalError && error.status === 403) {
 			return reply(503, { error: "Studio is unavailable right now.", reason: "provider-locked" });
 		}
-		return reply(502, { error: "The video could not be started. Your credits were returned.", reason: "submit-failed" });
+		return reply(502, { error: "This could not be started. Your credits were returned.", reason: "submit-failed" });
 	}
 
-	return reply(202, { id, model: model.id, status: "running", credits: model.credits, videoUrl: null });
+	return reply(202, await jobView(env, (await getJob(env.DB, id, userId)) as JobRow));
+}
+
+/** The first Studio page's name for the same route. */
+export const handleVideo = handleGenerate;
+
+/**
+ * The person's creations, newest first. `before` is the createdAt of the last
+ * job of the previous page. Running jobs are listed as they are: the page
+ * polls each by id, which is what moves it on.
+ */
+export async function handleMediaJobs(request: Request, env: Env, _ctx: ExecutionContext, userId: string): Promise<Response> {
+	if (!canUseStudio(env, userId)) return notFound();
+	const url = new URL(request.url);
+	const before = Number(url.searchParams.get("before") ?? Number.MAX_SAFE_INTEGER);
+	if (!Number.isSafeInteger(before) || before < 0) return reply(422, { error: "Invalid cursor.", reason: "bad-cursor" });
+	const { results } = await env.DB.prepare("SELECT * FROM media_jobs WHERE user_id = ?1 AND created_at < ?2 ORDER BY created_at DESC LIMIT ?3")
+		.bind(userId, before, LIST_LIMIT + 1)
+		.all<JobRow>();
+	const page = results.slice(0, LIST_LIMIT);
+	const jobs = await Promise.all(page.map((job) => jobView(env, job)));
+	const next = results.length > LIST_LIMIT ? page[page.length - 1]!.created_at : null;
+	return reply(200, { jobs, next });
 }
 
 export async function handleMediaJob(
