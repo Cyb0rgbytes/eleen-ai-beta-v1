@@ -10,7 +10,7 @@
 export interface HistoryEntry {
 	id: string;
 	/** Missing on entries from before images: those are all clips. */
-	kind?: "image" | "video";
+	kind?: "image" | "video" | "audio";
 	prompt: string;
 	model: string;
 	credits: number;
@@ -33,7 +33,7 @@ function isEntry(value: unknown): value is HistoryEntry {
 		typeof v.model === "string" &&
 		typeof v.credits === "number" &&
 		typeof v.createdAt === "number" &&
-		(v.kind === undefined || v.kind === "image" || v.kind === "video")
+		(v.kind === undefined || v.kind === "image" || v.kind === "video" || v.kind === "audio")
 	);
 }
 

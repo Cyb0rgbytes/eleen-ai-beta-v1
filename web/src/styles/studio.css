@@ -255,7 +255,7 @@
 }
 
 .studio-teaser-glyph,
-.studio-soon-glyph {
+.studio-dialog-glyph {
 	display: grid;
 	place-items: center;
 	inline-size: 48px;
@@ -374,15 +374,6 @@
 	border-color: var(--line-strong);
 }
 
-.studio-tab-soon {
-	padding: 0 0.4rem;
-	line-height: 1.5;
-	font-size: 0.625rem;
-	font-weight: 600;
-	color: var(--text-faint);
-	background: var(--field);
-	border-radius: var(--r-pill);
-}
 
 .studio-tabpanel,
 .studio-fields {
@@ -452,6 +443,10 @@
 }
 
 .is-camera .studio-choice-list {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.is-voices .studio-choice-list {
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
@@ -629,17 +624,6 @@
 	color: var(--danger);
 }
 
-.studio-soon {
-	display: grid;
-	justify-items: center;
-	gap: var(--sp-1);
-	padding: var(--sp-4) var(--sp-2);
-	text-align: center;
-	color: var(--text-dim);
-	border: 1px dashed var(--line-strong);
-	border-radius: var(--r-md);
-	animation: studio-rise var(--dur-reveal) var(--ease);
-}
 
 /* ── Creations ──────────────────────────────────────────────────────────── */
 
@@ -784,6 +768,27 @@ button.studio-card:focus-visible .studio-card-overlay {
 	color: var(--text-dim);
 }
 
+/* Audio has no picture: the brand gradient, a glyph and the prompt. */
+.studio-card.is-audio {
+	color: var(--on-accent);
+	background: var(--mode-active), var(--surface-solid);
+}
+
+.studio-card-glyph {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	padding-block-end: var(--sp-4);
+	font-size: 2.25rem;
+	opacity: 0.9;
+}
+
+.studio-card.is-audio .studio-card-overlay {
+	background: none;
+	opacity: 1;
+}
+
 .studio-card.is-running {
 	color: var(--on-accent);
 	border-color: var(--accent-line);
@@ -791,7 +796,8 @@ button.studio-card:focus-visible .studio-card-overlay {
 }
 
 /* White on the brand gradient in both themes, as on the active tab. */
-.studio-card.is-running .studio-card-meta {
+.studio-card.is-running .studio-card-meta,
+.studio-card.is-audio .studio-card-meta {
 	color: inherit;
 	opacity: 0.85;
 }
@@ -879,6 +885,18 @@ button.studio-card:focus-visible .studio-card-overlay {
 	flex: 999 1 30rem;
 	min-inline-size: 0;
 	background: var(--bg-deep);
+}
+
+.studio-dialog-stage:has(audio) {
+	display: grid;
+	place-items: center;
+	align-content: center;
+	gap: var(--sp-3);
+	padding: var(--sp-4) var(--sp-3);
+}
+
+.studio-dialog-audio {
+	inline-size: min(100%, 28rem);
 }
 
 .studio-dialog-video,

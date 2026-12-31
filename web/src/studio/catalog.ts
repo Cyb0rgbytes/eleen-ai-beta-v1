@@ -16,16 +16,21 @@ export interface KindInfo {
 	icon: IconName;
 	label: StudioKey;
 	lead: StudioKey;
-	/** Studio can make this today. The others show what is coming. */
-	live: boolean;
-	soon?: StudioKey;
 }
 
 export const KINDS: readonly KindInfo[] = [
-	{ id: "image", icon: "image", label: "studioKindImage", lead: "studioKindImageLead", live: true },
-	{ id: "video", icon: "video-camera", label: "studioKindVideo", lead: "studioKindVideoLead", live: true },
-	{ id: "audio", icon: "music-notes", label: "studioKindAudio", lead: "studioKindAudioLead", live: false, soon: "studioSoonAudio" },
+	{ id: "image", icon: "image", label: "studioKindImage", lead: "studioKindImageLead" },
+	{ id: "video", icon: "video-camera", label: "studioKindVideo", lead: "studioKindVideoLead" },
+	{ id: "audio", icon: "music-notes", label: "studioKindAudio", lead: "studioKindAudioLead" },
 ];
+
+/** What each audio model is for. A model the server adds later simply shows no line. */
+export const AUDIO_LEADS: Partial<Record<string, StudioKey>> = {
+	"aura-voice": "studioLeadAura",
+	"eleven-voiceover": "studioLeadVoiceover",
+	"eleven-sound": "studioLeadSound",
+	"eleven-music": "studioLeadMusic",
+};
 
 export interface CameraMove {
 	id: string;

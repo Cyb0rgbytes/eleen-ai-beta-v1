@@ -15,6 +15,9 @@ const state = {
 		{ id: "flux-schnell", label: "Flux Schnell", credits: 0, kind: "image" as const },
 		{ id: "nano-banana-2", label: "Nano Banana 2", credits: 19, kind: "image" as const, aspects: ["1:1", "16:9", "9:16"] },
 		{ id: "nano-banana-pro", label: "Nano Banana Pro", credits: 35, kind: "image" as const, aspects: ["1:1", "16:9", "9:16"] },
+		{ id: "aura-voice", label: "Aura voice", credits: 0, kind: "audio" as const, voices: [{ id: "asteria", label: "Asteria" }, { id: "orion", label: "Orion" }], maxChars: 1500 },
+		{ id: "eleven-voiceover", label: "ElevenLabs Voiceover", credits: 19, kind: "audio" as const, voices: [{ id: "v1", label: "Sarah" }], maxChars: 1000 },
+		{ id: "eleven-music", label: "ElevenLabs Music", credits: 18, kind: "audio" as const, maxChars: 1000 },
 	],
 };
 
@@ -172,6 +175,43 @@ describe("the studio", () => {
 		expect(mock.mock.calls.some(([url]) => String(url).includes("/api/media/jobs/r"))).toBe(true);
 	});
 
+	it("offers voices for reading models, with each model's own prompt limit", () => {
+		stubFetch(() => json({}));
+		stop = renderStudio(root, state);
+		tab("audio").click();
+		const names = [...root.querySelectorAll(".studio-model-name")].map((n) => n.firstChild?.textContent);
+		expect(names).toEqual(["Aura voice", "ElevenLabs Voiceover", "ElevenLabs Music"]);
+		expect(root.querySelector(".studio-label")?.textContent).toBe("Text to read aloud");
+		expect((root.querySelector("textarea") as HTMLTextAreaElement).maxLength).toBe(1500);
+		const voices = root.querySelector(".is-voices") as HTMLElement;
+		expect([...voices.querySelectorAll("input")].map((i) => i.value)).toEqual(["asteria", "orion"]);
+		const pick = (id: string) => {
+			const input = root.querySelector(`input[name="model"][value="${id}"]`) as HTMLInputElement;
+			input.checked = true;
+			input.dispatchEvent(new Event("change", { bubbles: true }));
+		};
+		pick("eleven-music");
+		expect(voices.hidden).toBe(true);
+		expect(root.querySelector(".studio-label")?.textContent).toBe("Describe the sound");
+		expect((root.querySelector("textarea") as HTMLTextAreaElement).maxLength).toBe(1000);
+	});
+
+	it("sends the chosen voice and shows the audio, with a player in its details", async () => {
+		const mock = stubFetch(() => json({ id: "x", kind: "audio", status: "succeeded", mediaUrl: fileUrl("x"), prompt: "Hello there", label: "Aura voice", credits: 0, createdAt: 1 }));
+		stop = renderStudio(root, state);
+		tab("audio").click();
+		(root.querySelector('input[name="voice"][value="orion"]') as HTMLInputElement).checked = true;
+		await submit("Hello there");
+		expect(JSON.parse(posts(mock)[0]![1]?.body as string)).toMatchObject({ model: "aura-voice", quotedCredits: 0, options: { voice: "orion" } });
+		expect(status()).toBe("Your audio is ready.");
+		const card = root.querySelector("button.studio-card.is-audio") as HTMLButtonElement;
+		expect(card.textContent).toContain("Hello there");
+		card.click();
+		const dialog = root.querySelector("dialog") as HTMLDialogElement;
+		expect(dialog.querySelector("audio")?.getAttribute("src")).toBe(fileUrl("x"));
+		expect(dialog.querySelector("a[download]")?.textContent).toContain("Download MP3");
+	});
+
 	it("shows the balance and each video model's price, with the cheapest chosen", () => {
 		stubFetch(() => json({}));
 		stop = renderStudio(root, state);
@@ -183,7 +223,7 @@ describe("the studio", () => {
 		expect(root.querySelector(".studio-generate-cost")?.textContent).toBe("55 credits");
 	});
 
-	it("switches tabs: the camera is only for video, and Audio says what is coming", () => {
+	it("switches tabs: the camera is only for video, and prompt ideas aren't for audio", () => {
 		stubFetch(() => json({}));
 		stop = renderStudio(root, state);
 		tab("video").click();
@@ -192,9 +232,10 @@ describe("the studio", () => {
 		expect((root.querySelector(".is-aspects") as HTMLElement).hidden).toBe(true);
 		expect(root.querySelector(".studio-label")?.textContent).toBe("Describe your shot");
 		tab("audio").click();
-		expect((root.querySelector(".studio-fields") as HTMLElement).hidden).toBe(true);
-		expect(root.querySelector(".studio-soon")?.textContent).toContain("voiceovers");
+		expect((root.querySelector(".studio-chips") as HTMLElement).hidden).toBe(true);
+		expect((root.querySelector(".is-camera") as HTMLElement).hidden).toBe(true);
 		tab("image").click();
+		expect((root.querySelector(".studio-chips") as HTMLElement).hidden).toBe(false);
 		expect((root.querySelector(".studio-fields") as HTMLElement).hidden).toBe(false);
 		expect(root.querySelector(".studio-label")?.textContent).toBe("Describe your image");
 	});

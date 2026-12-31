@@ -13,7 +13,7 @@ import { elapsed } from "./catalog";
 const prefersReducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 export type CreationStatus = "running" | "succeeded" | "failed";
-export type CreationKind = "image" | "video";
+export type CreationKind = "image" | "video" | "audio";
 
 export interface Creation {
 	id: string;
@@ -129,6 +129,7 @@ export function createGallery(options: GalleryOptions): Gallery {
 	});
 	dialog.addEventListener("close", () => {
 		stage.querySelector("video")?.pause();
+		stage.querySelector("audio")?.pause();
 		stage.replaceChildren();
 	});
 	element.append(dialog);
@@ -146,7 +147,16 @@ export function createGallery(options: GalleryOptions): Gallery {
 	function openDetails(item: Creation, url: string, opener: HTMLElement) {
 		current = item;
 		let video: HTMLVideoElement | null = null;
-		if (item.kind === "image") {
+		if (item.kind === "audio") {
+			const audio = el("audio", "studio-dialog-audio");
+			audio.src = url;
+			audio.controls = true;
+			audio.preload = "metadata";
+			audio.setAttribute("aria-label", item.prompt);
+			const glyph = el("span", "studio-dialog-glyph");
+			glyph.append(icon("music-notes"));
+			stage.replaceChildren(glyph, audio);
+		} else if (item.kind === "image") {
 			stage.replaceChildren(picture(url, "studio-dialog-image", item.prompt));
 		} else {
 			video = clip(url, "studio-dialog-video");
@@ -156,7 +166,7 @@ export function createGallery(options: GalleryOptions): Gallery {
 			video.setAttribute("aria-label", item.prompt);
 			stage.replaceChildren(video);
 		}
-		downloadText.textContent = ts(item.kind === "image" ? "studioDownloadImage" : "studioDownload");
+		downloadText.textContent = ts(item.kind === "image" ? "studioDownloadImage" : item.kind === "audio" ? "studioDownloadAudio" : "studioDownload");
 		dialogPrompt.textContent = item.prompt;
 		facts.replaceChildren();
 		if (item.model) fact(ts("studioDetailModel"), item.model);
@@ -216,8 +226,21 @@ export function createGallery(options: GalleryOptions): Gallery {
 		return card;
 	}
 
+	function doneAudioCard(item: Creation, url: string): HTMLElement {
+		const card = el("button", "studio-card is-done is-audio");
+		card.type = "button";
+		card.dataset.id = item.id;
+		card.setAttribute("aria-label", ts("studioOpen", { prompt: item.prompt || ts("studioKindAudio") }));
+		const glyph = el("span", "studio-card-glyph");
+		glyph.append(icon("music-notes"));
+		card.append(glyph, el("span", "studio-pill", ts("studioKindAudio")), overlayFor(item));
+		card.addEventListener("click", () => openDetails(item, url, card));
+		return card;
+	}
+
 	function doneCard(item: Creation, url: string): HTMLElement {
 		if (item.kind === "image") return doneImageCard(item, url);
+		if (item.kind === "audio") return doneAudioCard(item, url);
 		const card = el("button", "studio-card is-done");
 		card.type = "button";
 		card.dataset.id = item.id;

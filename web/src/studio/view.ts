@@ -3,8 +3,8 @@
  * allow-listed accounts. The server decides which: a 404 from
  * /api/media/studio is the teaser, so nothing here can open Studio to anyone.
  *
- * The studio is a create panel (Image, Video and Audio tabs; Audio is still
- * to come) beside a grid of the person's creations, which the server lists.
+ * The studio is a create panel (Image, Video and Audio tabs) beside a grid
+ * of the person's creations, which the server lists.
  *
  * A price is only ever sent back as it was shown, so the server can refuse to
  * charge one the person didn't see. Text from the server goes in with
@@ -15,7 +15,7 @@ import { t } from "../i18n";
 import { ts } from "../i18n/studio";
 import { icon } from "../ui/icons";
 import type { StudioKey } from "../i18n/studio";
-import { CAMERA_MOVES, IDEAS, KINDS, modelBadge, PROMPT_MAX, promptLimit, withCamera, type StudioKind } from "./catalog";
+import { AUDIO_LEADS, CAMERA_MOVES, IDEAS, KINDS, modelBadge, PROMPT_MAX, promptLimit, withCamera, type StudioKind } from "./catalog";
 import { createGallery, type Creation, type CreationKind, type CreationStatus } from "./gallery";
 import { addToHistory, readHistory, removeFromHistory } from "./history";
 
@@ -26,6 +26,10 @@ export interface StudioModel {
 	kind: CreationKind;
 	/** Aspect ratios the model offers, the default first. */
 	aspects?: string[];
+	/** Voices the model reads with, the default first. */
+	voices?: { id: string; label: string }[];
+	/** The model's own prompt limit, where it has one. */
+	maxChars?: number;
 }
 
 export interface StudioState {
@@ -45,7 +49,7 @@ interface Job {
 }
 
 /** An image is done in seconds, a clip in minutes. */
-const POLL_MS: Record<CreationKind, number> = { image: 3000, video: 8000 };
+const POLL_MS: Record<CreationKind, number> = { image: 3000, video: 8000, audio: 3000 };
 
 /** The words that change with what is being made. */
 const WORDS: Record<CreationKind, Record<"prompt" | "placeholder" | "spec" | "hint" | "short" | "starting" | "working" | "done" | "failed", StudioKey>> = {
@@ -70,6 +74,17 @@ const WORDS: Record<CreationKind, Record<"prompt" | "placeholder" | "spec" | "hi
 		working: "studioWorking",
 		done: "studioDone",
 		failed: "studioFailed",
+	},
+	audio: {
+		prompt: "studioPromptSound",
+		placeholder: "studioPromptPlaceholderSound",
+		spec: "studioSpecAudio",
+		hint: "studioHintAudio",
+		short: "studioShortAudio",
+		starting: "studioStartingAudio",
+		working: "studioWorkingAudio",
+		done: "studioDoneAudio",
+		failed: "studioFailedAudio",
 	},
 };
 
@@ -170,7 +185,6 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		tab.setAttribute("role", "tab");
 		tab.setAttribute("aria-controls", tabPanel.id);
 		tab.append(icon(info.icon), el("span", undefined, ts(info.label)));
-		if (!info.live) tab.append(el("span", "studio-tab-soon", ts("studioTabSoon")));
 		tab.addEventListener("click", () => selectKind(info.id));
 		tabs.append(tab);
 		tabButtons.set(info.id, tab);
@@ -187,7 +201,6 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		event.preventDefault();
 	});
 
-	// Video fields.
 	const fields = el("div", "studio-fields");
 
 	const promptHead = el("div", "studio-field-head");
@@ -263,25 +276,28 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	CAMERA_MOVES.forEach((move, index) => camera.list.append(choice("camera", move.id, index === 0, [el("span", "studio-choice-text", ts(move.label))])));
 
 	const BADGES = {
-		free: { name: "studioModelFree", lead: { image: "studioModelFreeLead", video: "studioModelFreeLead" } },
-		fast: { name: "studioModelFast", lead: { image: "studioModelFastLeadImage", video: "studioModelFastLead" } },
-		best: { name: "studioModelBest", lead: { image: "studioModelBestLeadImage", video: "studioModelBestLead" } },
+		free: { name: "studioModelFree", lead: { image: "studioModelFreeLead", video: "studioModelFreeLead", audio: "studioModelFreeLead" } },
+		fast: { name: "studioModelFast", lead: { image: "studioModelFastLeadImage", video: "studioModelFastLead", audio: "studioModelFastLead" } },
+		best: { name: "studioModelBest", lead: { image: "studioModelBestLeadImage", video: "studioModelBestLead", audio: "studioModelBestLead" } },
 	} as const;
 
 	const models = choiceGroup(ts("studioModel"), "is-models");
 	const aspects = choiceGroup(ts("studioAspect"), "is-aspects");
+	const voices = choiceGroup(ts("studioVoice"), "is-voices");
 
 	/** The model cards for one kind. The first is chosen. */
 	function showModels(of: CreationKind) {
 		const offered = state.models.filter((m) => m.kind === of);
 		models.list.replaceChildren(
 			...offered.map((model, index) => {
-				const badge = modelBadge(model.credits, offered);
+				// Audio models do different jobs, so price says nothing about speed or quality.
+				const badge = of === "audio" ? (model.credits ? null : "free") : modelBadge(model.credits, offered);
 				const name = el("span", "studio-model-name", model.label);
 				if (badge) name.append(el("span", "studio-model-badge", ts(BADGES[badge].name)));
 				const text = el("span", "studio-model-text");
 				text.append(name);
-				if (badge) text.append(el("span", "studio-model-lead", ts(BADGES[badge].lead[of])));
+				const lead = of === "audio" ? AUDIO_LEADS[model.id] : badge ? BADGES[badge].lead[of] : undefined;
+				if (lead) text.append(el("span", "studio-model-lead", ts(lead)));
 				const mark = el("span", "studio-model-mark", model.label.slice(0, 2).toUpperCase());
 				mark.setAttribute("aria-hidden", "true");
 				const price = el("span", "studio-model-price", model.credits ? ts("studioModelCredits", { credits: model.credits }) : ts("studioModelFree"));
@@ -290,7 +306,31 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 				return option;
 			}),
 		);
+		fitModel();
+	}
+
+	/** What follows from the chosen model: its prompt, limit, shapes and voices. */
+	function fitModel() {
+		const model = selectedModel();
+		const speaks = kind === "audio" && !!model?.voices;
+		const words = WORDS[making()];
+		promptLabel.textContent = ts(speaks ? "studioPromptSpeak" : words.prompt);
+		prompt.placeholder = ts(speaks ? "studioPromptPlaceholderSpeak" : words.placeholder);
+		// Camera words are only added to clips, so only clips leave room for them.
+		prompt.maxLength = model?.maxChars ?? (kind === "video" ? promptLimit() : PROMPT_MAX);
+		if (prompt.value.length > prompt.maxLength) prompt.value = prompt.value.slice(0, prompt.maxLength);
+		countUp();
 		showAspects();
+		showVoices();
+	}
+
+	/** The chosen model's voices, keeping the last choice where it is offered. */
+	function showVoices() {
+		const offered = selectedModel()?.voices ?? [];
+		const was = (panel.elements.namedItem("voice") as RadioNodeList | null)?.value;
+		const keep = offered.some((v) => v.id === was) ? was : offered[0]?.id;
+		voices.list.replaceChildren(...offered.map((v) => choice("voice", v.id, v.id === keep, [el("span", "studio-choice-text", v.label)])));
+		voices.fieldset.hidden = offered.length === 0;
 	}
 
 	/** The chosen model's shapes, keeping the last choice where it is offered. */
@@ -303,7 +343,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	}
 
 	models.fieldset.addEventListener("change", () => {
-		showAspects();
+		fitModel();
 		updateGenerate();
 	});
 
@@ -317,41 +357,23 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	const status = el("p", "studio-status");
 	status.setAttribute("aria-live", "polite");
 
-	fields.append(promptHead, prompt, tools, models.fieldset, aspects.fieldset, camera.fieldset, spec, generate, hint, status);
+	fields.append(promptHead, prompt, tools, models.fieldset, aspects.fieldset, voices.fieldset, camera.fieldset, spec, generate, hint, status);
 
-	const soon = el("div", "studio-soon");
-	const soonGlyph = el("span", "studio-soon-glyph");
-	const soonText = el("p");
-	soon.append(soonGlyph, el("span", "studio-badge", ts("studioSoon")), soonText);
-
-	tabPanel.append(fields, soon);
+	tabPanel.append(fields);
 	panel.append(tabs, tabPanel);
 
 	function selectKind(next: StudioKind) {
 		kind = next;
-		const info = KINDS.find((k) => k.id === next)!;
 		for (const [id, tab] of tabButtons) {
 			const on = id === next;
 			tab.setAttribute("aria-selected", String(on));
 			tab.tabIndex = on ? 0 : -1;
 		}
 		tabPanel.setAttribute("aria-labelledby", `studio-tab-${next}`);
-		fields.hidden = !info.live;
-		soon.hidden = info.live;
-		if (!info.live && info.soon) {
-			soonGlyph.replaceChildren(icon(info.icon));
-			soonText.textContent = ts(info.soon);
-		}
-		if (next === "audio") return;
-		const words = WORDS[next];
-		// Camera words are only added to clips, so only clips leave room for them.
-		prompt.maxLength = next === "video" ? promptLimit() : PROMPT_MAX;
-		if (prompt.value.length > prompt.maxLength) prompt.value = prompt.value.slice(0, prompt.maxLength);
-		countUp();
-		promptLabel.textContent = ts(words.prompt);
-		prompt.placeholder = ts(words.placeholder);
-		spec.textContent = ts(words.spec);
+		spec.textContent = ts(WORDS[next].spec);
 		camera.fieldset.hidden = next !== "video";
+		// Prompt ideas and the prompt improver are written for pictures.
+		tools.hidden = next === "audio";
 		showModels(next);
 		updateGenerate();
 	}
@@ -359,12 +381,12 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	const selectedModel = () => state.models.find((m) => m.id === (panel.elements.namedItem("model") as RadioNodeList | null)?.value);
 	const selectedCamera = () => (panel.elements.namedItem("camera") as RadioNodeList | null)?.value ?? "static";
 	const selectedAspect = () => (panel.elements.namedItem("aspect") as RadioNodeList | null)?.value || undefined;
-	const making = (): CreationKind => (kind === "image" ? "image" : "video");
+	const making = (): CreationKind => kind;
 	const busy = () => creations.some((c) => c.status === "running");
 
 	function updateGenerate() {
 		const model = selectedModel();
-		cost.textContent = model ? ts("studioModelCredits", { credits: model.credits }) : "";
+		cost.textContent = !model ? "" : model.credits ? ts("studioModelCredits", { credits: model.credits }) : ts("studioModelFree");
 		const short = !!model && model.credits > balance;
 		const words = WORDS[making()];
 		hint.textContent = short && model ? ts(words.short, { credits: model.credits }) : ts(words.hint);
@@ -457,11 +479,13 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		// A new id per click: a retry of one request can't start a second job.
 		const id = crypto.randomUUID();
 		const aspect = model.aspects ? selectedAspect() : undefined;
+		const voice = model.voices ? (panel.elements.namedItem("voice") as RadioNodeList | null)?.value || undefined : undefined;
+		const options = { ...(aspect ? { aspect } : {}), ...(voice ? { voice } : {}) };
 		try {
 			const response = await request("/api/media/generate", {
 				method: "POST",
 				auth: true,
-				body: { id, prompt: text, model: model.id, quotedCredits: model.credits, ...(aspect ? { options: { aspect } } : {}) },
+				body: { id, prompt: text, model: model.id, quotedCredits: model.credits, ...(aspect || voice ? { options } : {}) },
 			});
 			const job = (await response.json()) as Partial<Job>;
 			const entry = { id, kind: of, prompt: text, model: model.label, credits: model.credits, createdAt: Date.now() };

@@ -655,3 +655,116 @@ describe("listing creations", () => {
 		expect((await send("/api/media/jobs", null)).response.status).toBe(401);
 	});
 });
+
+describe("audio", () => {
+	const voiceover = MEDIA_MODELS.find((m) => m.id === "eleven-voiceover")!;
+	const music = MEDIA_MODELS.find((m) => m.id === "eleven-music")!;
+	const aura = MEDIA_MODELS.find((m) => m.id === "aura-voice")!;
+	const MP3 = new Uint8Array([0xff, 0xfb, 0x90, 0x44]);
+	const KEY = "eleven-test-key-not-real";
+
+	const generate = (testEnv: Env, userId: string, body: Record<string, unknown>) =>
+		handleGenerate(new Request(`${ORIGIN}/api/media/generate`, { method: "POST", body: JSON.stringify(body) }), testEnv, ctx, userId);
+
+	function fakeEleven(answer: () => Response = () => new Response(MP3, { headers: { "content-type": "audio/mpeg" } })) {
+		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input instanceof Request ? input.url : input);
+			if (url.startsWith("https://api.elevenlabs.io/")) return answer();
+			throw new Error(`Unexpected fetch: ${url}`);
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		return fetchMock;
+	}
+
+	it("offers ElevenLabs only once its key is set", async () => {
+		const userId = await funded();
+		const ids = async (testEnv: Env) =>
+			((await (await handleStudio(new Request(ORIGIN), testEnv, ctx, userId)).json()) as { models: { id: string }[] }).models.map((m) => m.id);
+		expect(await ids(studioEnv(userId))).not.toContain("eleven-voiceover");
+		expect(await ids(studioEnv(userId))).toContain("aura-voice");
+		expect(await ids(studioEnv(userId, { ELEVENLABS_API_KEY: KEY }))).toEqual(expect.arrayContaining(["eleven-voiceover", "eleven-sound", "eleven-music"]));
+
+		const fetchMock = fakeEleven();
+		const response = await generate(studioEnv(userId), userId, job({ model: voiceover.id, quotedCredits: voiceover.credits }));
+		expect(response.status).toBe(503);
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(await balance(env.DB, userId)).toBe(1000);
+	});
+
+	it("makes a voiceover with the chosen voice, stores the MP3 and charges once", async () => {
+		const fetchMock = fakeEleven();
+		const userId = await funded();
+		const testEnv = studioEnv(userId, { ELEVENLABS_API_KEY: KEY });
+		const voice = voiceover.voices![2]!.id;
+		const body = job({ model: voiceover.id, quotedCredits: voiceover.credits, prompt: "مرحبا بكم", options: { voice } });
+		const response = await generate(testEnv, userId, body);
+		expect(response.status).toBe(200);
+		const view = (await response.json()) as { status: string; kind: string; mediaUrl: string };
+		expect(view).toMatchObject({ status: "succeeded", kind: "audio" });
+
+		const [url, init] = fetchMock.mock.calls[0]! as unknown as [string, RequestInit];
+		expect(url).toBe(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_128`);
+		expect((init.headers as Record<string, string>)["xi-api-key"]).toBe(KEY);
+		expect(JSON.parse(init.body as string)).toEqual({ text: "مرحبا بكم", ...voiceover.input });
+
+		expect(await balance(env.DB, userId)).toBe(1000 - voiceover.credits);
+		expect(await holdState(env.DB, body.id)).toBe("charged");
+		const file = await handleMediaFile(new Request(`${ORIGIN}${view.mediaUrl}`), testEnv, new URL(`${ORIGIN}${view.mediaUrl}`));
+		expect(file.headers.get("content-type")).toBe("audio/mpeg");
+		expect(new Uint8Array(await file.arrayBuffer())).toEqual(MP3);
+	});
+
+	it("sends music the registry's length and nothing the client adds", async () => {
+		const fetchMock = fakeEleven();
+		const userId = await funded();
+		const testEnv = studioEnv(userId, { ELEVENLABS_API_KEY: KEY });
+		await generate(testEnv, userId, job({ model: music.id, quotedCredits: music.credits, prompt: "Lo-fi beat", music_length_ms: 600000 }));
+		const [url, init] = fetchMock.mock.calls[0]! as unknown as [string, RequestInit];
+		expect(url).toBe("https://api.elevenlabs.io/v1/music?output_format=mp3_44100_128");
+		expect(JSON.parse(init.body as string)).toEqual({ prompt: "Lo-fi beat", music_length_ms: 30000 });
+	});
+
+	it("refuses a voice it doesn't offer and a prompt longer than the price allows, before anything moves", async () => {
+		const fetchMock = fakeEleven();
+		const userId = await funded();
+		const testEnv = studioEnv(userId, { ELEVENLABS_API_KEY: KEY });
+		const base = { model: voiceover.id, quotedCredits: voiceover.credits };
+		expect((await generate(testEnv, userId, job({ ...base, options: { voice: "someone-else" } }))).status).toBe(422);
+		expect((await generate(testEnv, userId, job({ ...base, prompt: "a".repeat(voiceover.maxChars! + 1) }))).status).toBe(422);
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(await balance(env.DB, userId)).toBe(1000);
+	});
+
+	it("refunds a refused request and gives the spend back, but keeps it when the outcome is unclear", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		for (const [status, keepsSpend] of [
+			[422, false],
+			[500, true],
+		] as const) {
+			fakeEleven(() => new Response("{}", { status }));
+			const userId = await funded();
+			const body = job({ model: voiceover.id, quotedCredits: voiceover.credits });
+			const before = await spent(new Date().toISOString().slice(0, 10));
+			expect((await generate(studioEnv(userId, { ELEVENLABS_API_KEY: KEY }), userId, body)).status).toBe(502);
+			expect(await balance(env.DB, userId)).toBe(1000);
+			expect(await holdState(env.DB, body.id)).toBe("released");
+			expect(await spent(await jobDay(body.id))).toBe(before + (keepsSpend ? voiceover.costMicros : 0));
+		}
+		vi.restoreAllMocks();
+	});
+
+	it("reads text with the free Aura voice, charging nothing", async () => {
+		const fetchMock = fakeEleven();
+		const userId = unique("free-user");
+		const run = vi.fn(async (name: string, input: Record<string, unknown>) =>
+			name === aura.endpoint ? new Response(MP3, { headers: { "content-type": "audio/mpeg" } }) : { response: "ALLOW", input },
+		);
+		const testEnv = studioEnv(userId, { AI: { run } as unknown as Ai });
+		const response = await generate(testEnv, userId, job({ model: aura.id, quotedCredits: 0, prompt: "Hello there", options: { voice: "orion" } }));
+		expect(response.status).toBe(200);
+		expect(await response.json()).toMatchObject({ status: "succeeded", kind: "audio", credits: 0 });
+		const call = run.mock.calls.find(([name]) => name === aura.endpoint)!;
+		expect(call[1]).toMatchObject({ text: "Hello there", speaker: "orion", encoding: "mp3" });
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+});
