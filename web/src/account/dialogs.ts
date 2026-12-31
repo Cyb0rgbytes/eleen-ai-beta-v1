@@ -8,6 +8,7 @@ import { installPrompt, isInstalled } from "../pwa/register";
 import { popNumber } from "../ui/effects";
 import { showToast } from "../ui/toast";
 import { button, el } from "../workspace/ui";
+import { populatePlansDialog } from "./plans-dialog";
 
 const QUOTA_LABEL: Record<UsageBucket, MessageKey> = {
 	chat: "usageChat",
@@ -89,40 +90,19 @@ export function openUsageDialog(load: () => Promise<Usage>): void {
 	);
 }
 
-/** Free and Studio credits, side by side. */
+/** Free as the hero plan, with Pro and Max marked as coming soon. */
 export function openPlansDialog(usage: Usage | null): void {
-	const { body } = modal(t("plansTitle"));
-	const grid = el("div", "plans-grid");
-	const limit = (bucket: UsageBucket) => usage?.quotas.find((q) => q.bucket === bucket)?.limit;
-
-	const free = el("section", "plan-card");
-	free.append(el("h3", "plan-name", t("planFree")), el("p", "plan-price", t("planFreePrice")));
-	const freeList = el("ul", "plan-features");
-	freeList.append(
-		el("li", undefined, t("planFreeChat", { count: limit("chat") ?? 200 })),
-		el("li", undefined, t("planFreeImages", { count: limit("image") ?? 50 })),
-		el("li", undefined, t("planFreeTools")),
-		el("li", undefined, t("planFreeWorkspace")),
-	);
-	free.append(freeList);
-
-	const studio = el("section", "plan-card");
-	studio.append(el("h3", "plan-name", t("planStudio")), el("p", "plan-price", t("planStudioPrice")));
-	const studioList = el("ul", "plan-features");
-	studioList.append(
-		el("li", undefined, t("planStudioVideo")),
-		el("li", undefined, t("planStudioPay")),
-		el("li", undefined, t("planStudioBalance", { count: usage?.credits ?? 0 })),
-	);
-	const openStudio = el("a", "ws-button primary plan-cta", t("planStudioOpen"));
-	openStudio.href = "/studio";
-	studio.append(studioList, openStudio);
-
-	const current = usage && usage.plan !== "free" ? studio : free;
-	current.classList.add("is-current");
-	current.querySelector(".plan-name")?.append(el("span", "ws-badge is-new", t("planCurrent")));
-	grid.append(free, studio);
-	body.append(grid);
+	open?.close();
+	const dialog = el("dialog", "ws-dialog account-dialog");
+	const close = populatePlansDialog(dialog, usage);
+	dialog.addEventListener("close", () => {
+		dialog.remove();
+		if (open === dialog) open = null;
+	});
+	document.body.append(dialog);
+	open = dialog;
+	dialog.showModal();
+	close.focus();
 }
 
 /** Install the app, or say how to. */

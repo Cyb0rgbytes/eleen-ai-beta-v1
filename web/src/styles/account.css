@@ -136,7 +136,28 @@
 /* ── Dialogs ─────────────────────────────────────────────────────────── */
 
 .account-dialog {
-	inline-size: min(36rem, calc(100vw - 2rem));
+	/* The reset zeroes margins; a modal dialog centres itself with auto. */
+	margin: auto;
+	inline-size: min(36rem, calc(100vw - 2 * var(--sp-3)));
+	max-block-size: calc(100dvh - 2 * var(--sp-3));
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	scrollbar-color: var(--scrollbar) transparent;
+}
+
+/* Flat scrim backdrop, never a blur (DESIGN.md 2.1, 5). */
+.account-dialog::backdrop {
+	background: rgb(var(--scrim-rgb) / var(--scrim-bottom));
+	backdrop-filter: none;
+}
+
+.account-dialog[open] {
+	animation: panel-in var(--dur-panel) var(--ease) both;
+}
+
+.account-dialog[open]::backdrop {
+	animation: fade-in var(--dur-panel) var(--ease) both;
 }
 
 .account-dialog-body {
@@ -179,48 +200,358 @@
 	font-size: var(--fs-sm);
 }
 
-.plans-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+/* ── Plans dialog ────────────────────────────────────────────────────── */
+
+.plans-dialog {
+	inline-size: min(44rem, calc(100vw - 2 * var(--sp-3)));
+	max-inline-size: none;
+	padding: var(--sp-4);
+}
+
+.plans-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--sp-3);
+	margin-block-end: var(--sp-3);
+}
+
+.plans-titles {
+	min-inline-size: 0;
+	flex: 1;
+}
+
+.plans-title {
+	margin: 0;
+	font-family: var(--display);
+	font-size: var(--fs-xl);
+	font-weight: 600;
+	line-height: 1.2;
+	letter-spacing: -0.015em;
+	color: var(--text-strong);
+}
+
+.plans-intro {
+	margin: 0.35rem 0 0;
+	max-inline-size: 40rem;
+	font-size: var(--fs-sm);
+	line-height: 1.55;
+	color: var(--text-dim);
+}
+
+.plans-close {
+	flex: none;
+	margin-block-start: -0.25rem;
+	margin-inline-end: -0.25rem;
+	border-radius: var(--r-pill);
+}
+
+@media (pointer: coarse) {
+	.plans-close {
+		inline-size: 2.75rem;
+		block-size: 2.75rem;
+	}
+}
+
+.plans-body {
+	display: flex;
+	flex-direction: column;
 	gap: var(--sp-3);
 }
 
 .plan-card {
 	display: flex;
 	flex-direction: column;
-	gap: var(--sp-1);
+	gap: var(--sp-2);
+	min-inline-size: 0;
 	padding: var(--sp-3);
 	background: var(--field);
 	border: 1px solid var(--line);
 	border-radius: var(--r-md);
 }
 
-.plan-card.is-current {
-	border-color: var(--accent);
+/* Free hero card: EleenAI's brand gradient hairline border with a soft
+   accent tint on top of the solid dialog surface. */
+.plan-card.is-hero {
+	padding: var(--sp-4);
+	background:
+		linear-gradient(155deg, var(--accent-soft), transparent 62%) padding-box,
+		linear-gradient(var(--surface-solid), var(--surface-solid)) padding-box,
+		var(--grad) border-box;
+	border: 1px solid transparent;
+}
+
+.plan-card.is-upcoming {
+	background: var(--field);
+}
+
+.plan-card.is-upcoming.is-current {
+	background:
+		linear-gradient(155deg, var(--accent-soft), transparent 68%) padding-box,
+		linear-gradient(var(--surface-solid), var(--surface-solid)) padding-box;
+	border-color: var(--accent-line);
+}
+
+.plan-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--sp-2);
+}
+
+.plan-identity {
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+	min-inline-size: 0;
+}
+
+.plan-title-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--sp-1);
 }
 
 .plan-name {
 	margin: 0;
-	font-size: var(--fs-lg, 1.125rem);
+	font-size: var(--fs-lg);
+	font-weight: 600;
+	line-height: 1.3;
 	color: var(--text-strong);
 }
 
-.plan-price {
+.plan-status {
 	margin: 0;
-	font-size: var(--fs-sm);
+	font-size: var(--fs-xs);
+	font-weight: 500;
+	color: var(--accent-text);
+}
+
+.plan-badge {
+	margin-inline-start: 0;
+	line-height: 1.4;
+}
+
+.plan-badge.is-soon {
+	font-weight: 500;
+	color: var(--text-dim);
+	background: var(--field-raised);
+	border-color: var(--line-strong);
+}
+
+.plan-price {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 0.35rem;
+	margin: 0;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.plan-price-amount {
+	font-family: var(--display);
+	font-size: var(--fs-xl);
+	font-weight: 600;
+	line-height: 1.1;
+	letter-spacing: -0.02em;
+	color: var(--text-strong);
+	unicode-bidi: isolate;
+}
+
+.plan-card.is-upcoming .plan-price-amount {
+	font-size: var(--fs-lg);
+}
+
+.plan-price-period {
+	font-size: var(--fs-xs);
 	color: var(--text-dim);
 }
 
+.plan-tagline {
+	margin: 0;
+	font-size: var(--fs-sm);
+	line-height: 1.5;
+	color: var(--text-dim);
+}
+
+.plan-specs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--sp-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.plan-spec {
+	padding: 0.25rem 0.65rem;
+	font-size: var(--fs-xs);
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	color: var(--text);
+	background: var(--field-raised);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--r-pill);
+}
+
 .plan-features {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.5rem var(--sp-3);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: var(--fs-sm);
+	line-height: 1.45;
+	color: var(--text);
+}
+
+.plan-features.is-two-col {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.plan-feature {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--sp-1);
+	min-inline-size: 0;
+}
+
+.plan-feature > .icon {
+	flex: none;
+	inline-size: 16px;
+	block-size: 16px;
+	margin-block-start: 0.22em;
+	color: var(--accent-text);
+}
+
+.plan-card.is-upcoming:not(.is-current) .plan-feature > .icon {
+	color: var(--text-faint);
+}
+
+.plan-feature-text {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+	font-variant-numeric: tabular-nums;
+}
+
+.plans-upcoming {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-2);
+}
+
+.plans-upcoming-label {
+	margin: 0;
+	font-size: var(--fs-xs);
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--text-faint);
+}
+
+:root[lang="ar"] .plans-upcoming-label {
+	letter-spacing: 0;
+	text-transform: none;
+}
+
+.plans-upcoming-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--sp-3);
+}
+
+.plans-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-2);
+	padding-block-start: var(--sp-3);
+	border-block-start: 1px solid var(--line);
+	font-size: var(--fs-xs);
+	color: var(--text-dim);
+}
+
+.plans-balance {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	margin: 0;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	color: var(--text);
+}
+
+.plans-balance > .icon {
+	flex: none;
+	inline-size: 15px;
+	block-size: 15px;
+	color: var(--accent-text);
+}
+
+.plans-studio {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.45rem;
+	margin-inline-start: auto;
+}
+
+.plans-studio-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	font-weight: 500;
+	color: var(--accent-text);
+	text-decoration: none;
+	border-radius: var(--r-xs);
+}
+
+.plans-studio-link:hover {
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+
+.plans-studio-link > .icon {
+	flex: none;
+	inline-size: 14px;
+	block-size: 14px;
+}
+
+.plans-studio-note {
+	color: var(--text-faint);
+}
+
+/* Phones (tested down to 390 px): single column, tighter padding, no scroll. */
+@media (max-width: 640px) {
+	.plans-dialog {
+		inline-size: calc(100vw - 2 * var(--sp-2));
+		padding: var(--sp-3);
+	}
+
+	.plan-card.is-hero {
+		padding: var(--sp-3);
+	}
+
+	.plan-features.is-two-col,
+	.plans-upcoming-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.plans-studio {
+		margin-inline-start: 0;
+	}
+}
+
+/* Keep the Apps dialog's bullet list tidy alongside the redesigned plans. */
+.account-dialog-body > .plan-features {
 	display: flex;
 	flex-direction: column;
 	gap: 0.35rem;
 	margin: var(--sp-1) 0;
 	padding-inline-start: 1.1rem;
-	font-size: var(--fs-sm);
-}
-
-.plan-cta {
-	align-self: flex-start;
-	margin-block-start: auto;
+	list-style: disc;
 }
