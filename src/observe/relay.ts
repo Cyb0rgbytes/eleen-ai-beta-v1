@@ -44,6 +44,9 @@ export interface Dsn {
 	key: string;
 }
 
+/** Local runs read production's public values from wrangler.jsonc, and must not report to its accounts. */
+export const isLocal = (url: string) => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(url).hostname);
+
 /** The parts of a DSN, or null when it isn't an https Sentry DSN. */
 export function parseDsn(dsn: string | undefined): Dsn | null {
 	try {
@@ -127,6 +130,7 @@ function envelopeRequest(body: Uint8Array<ArrayBuffer>, dsn: Dsn): Request | nul
 export async function handleRelay(request: Request, env: RelayEnv, options: RelayOptions = {}): Promise<Response | null> {
 	const url = new URL(request.url);
 	if (!url.pathname.startsWith(RELAY_PREFIX)) return null;
+	if (isLocal(request.url)) env = {};
 	const dsn = parseDsn(env.SENTRY_DSN);
 
 	if (url.pathname === "/relay/config") {

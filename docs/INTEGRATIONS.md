@@ -1,6 +1,6 @@
 # Integrations: PostHog, Sentry, Resend
 
-All three are built in and switched off. Each one starts when its value below is set and the site is deployed; clearing the value and deploying switches it off again.
+PostHog and Sentry are on: their values are in `wrangler.jsonc`. Resend starts when its secret is set. Clearing a value and deploying switches that service off again.
 
 | Service | What it does here | Switch | Where |
 |---|---|---|---|
@@ -51,4 +51,4 @@ Sending is retried on a busy or failing provider, never twice for the same event
 
 ## Local development
 
-Copy `.dev.vars.example` and fill in only what you want to try. With nothing set, nothing is sent.
+Copy `.dev.vars.example` and fill in only what you want to try. Page counts and error reports are never sent from `localhost`.

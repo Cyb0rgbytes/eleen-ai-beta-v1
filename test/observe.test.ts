@@ -27,6 +27,16 @@ describe("relay", () => {
 		expect(await off!.json()).toEqual({ events: false, errors: null });
 	});
 
+	it("sends nothing from a local run, even with keys", async () => {
+		const fetcher = provider();
+		const local = "http://localhost:8787";
+		const config = await handleRelay(new Request(`${local}/relay/config`), ENV);
+		expect(await config!.json()).toEqual({ events: false, errors: null });
+		const event = new Request(`${local}/relay/e`, { method: "POST", body: '{"batch":[{}]}', headers: { origin: local } });
+		expect((await handleRelay(event, ENV, { fetcher }))!.status).toBe(204);
+		expect(fetcher).not.toHaveBeenCalled();
+	});
+
 	it("sends nothing without keys", async () => {
 		const fetcher = provider();
 		for (const path of ["/relay/e", "/relay/s"]) expect((await handleRelay(post(path, "{}"), {}, { fetcher }))!.status).toBe(204);

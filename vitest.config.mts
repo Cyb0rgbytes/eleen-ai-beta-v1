@@ -49,6 +49,9 @@ export default defineConfig({
 								// are listed only with Unified Billing on, whatever
 								// production's wrangler.jsonc says today.
 								UNIFIED_BILLING: "on",
+								// Tests never report to the real accounts.
+								POSTHOG_KEY: "",
+								SENTRY_DSN: "",
 							},
 						},
 					})),
