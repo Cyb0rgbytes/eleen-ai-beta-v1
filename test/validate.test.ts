@@ -26,6 +26,12 @@ describe("validateChatBody", () => {
 		expect(() => validateChatBody({ ...valid, voice: "yes" })).toThrow(ValidationError);
 	});
 
+	it("passes Studio's flag through only when it is true, and refuses a non-boolean", () => {
+		expect(validateChatBody({ ...valid, studio: true }).studio).toBe(true);
+		expect(validateChatBody({ ...valid, studio: false }).studio).toBeUndefined();
+		expect(() => validateChatBody({ ...valid, studio: 1 })).toThrow(ValidationError);
+	});
+
 	it("rejects a missing or non-array messages field", () => {
 		for (const body of [{}, { messages: "hello" }, { messages: 5 }, null]) {
 			expect(() => validateChatBody(body)).toThrow(ValidationError);

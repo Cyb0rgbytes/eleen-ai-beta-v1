@@ -16,6 +16,7 @@ import { ts } from "../i18n/studio";
 import { icon } from "../ui/icons";
 import type { StudioKey } from "../i18n/studio";
 import { MODEL_LEADS, CAMERA_MOVES, IDEAS, KINDS, modelBadge, PROMPT_MAX, promptLimit, withCamera, type StudioKind } from "./catalog";
+import { createStudioChat, type Proposal } from "./chat";
 import { createGallery, type Creation, type CreationKind, type CreationStatus } from "./gallery";
 import { addToHistory, readHistory, removeFromHistory } from "./history";
 
@@ -169,34 +170,42 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	showBalance();
 
 	// ── Create panel ────────────────────────────────────────────────────
-	const panel = el("form", "studio-panel studio-form");
-	panel.noValidate = false;
+	// The tabs, then the form for the three kinds or the chat, which has its
+	// own form, so the two are siblings rather than nested.
+	const shell = el("div", "studio-panel");
+	const panel = el("form", "studio-form");
 	const tabs = el("div", "studio-tabs");
 	tabs.setAttribute("role", "tablist");
 	tabs.setAttribute("aria-label", ts("studioKinds"));
 	const tabPanel = el("div", "studio-tabpanel");
 	tabPanel.id = "studio-tabpanel";
 	tabPanel.setAttribute("role", "tabpanel");
-	const tabButtons = new Map<StudioKind, HTMLButtonElement>();
-	for (const info of KINDS) {
-		const tab = el("button", "studio-tab");
-		tab.type = "button";
-		tab.id = `studio-tab-${info.id}`;
-		tab.setAttribute("role", "tab");
-		tab.setAttribute("aria-controls", tabPanel.id);
-		tab.append(icon(info.icon), el("span", undefined, ts(info.label)));
-		tab.addEventListener("click", () => selectKind(info.id));
-		tabs.append(tab);
-		tabButtons.set(info.id, tab);
+	type Tab = StudioKind | "chat";
+	let tab: Tab = "image";
+	const tabButtons = new Map<Tab, HTMLButtonElement>();
+	const tabInfo: { id: Tab; icon: Parameters<typeof icon>[0]; label: string }[] = [
+		...KINDS.map((k) => ({ id: k.id as Tab, icon: k.icon, label: ts(k.label) })),
+		{ id: "chat", icon: "chat-circle", label: ts("studioChatTab") },
+	];
+	for (const info of tabInfo) {
+		const button = el("button", "studio-tab");
+		button.type = "button";
+		button.id = `studio-tab-${info.id}`;
+		button.setAttribute("role", "tab");
+		button.setAttribute("aria-controls", tabPanel.id);
+		button.append(icon(info.icon), el("span", undefined, info.label));
+		button.addEventListener("click", () => selectTab(info.id));
+		tabs.append(button);
+		tabButtons.set(info.id, button);
 	}
 	// Arrow keys move between tabs, as the tab pattern expects.
 	tabs.addEventListener("keydown", (event) => {
 		if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-		const order = KINDS.map((k) => k.id);
+		const order = tabInfo.map((k) => k.id);
 		const rtl = document.documentElement.dir === "rtl";
 		const step = (event.key === "ArrowRight") !== rtl ? 1 : -1;
-		const next = order[(order.indexOf(kind) + step + order.length) % order.length]!;
-		selectKind(next);
+		const next = order[(order.indexOf(tab) + step + order.length) % order.length]!;
+		selectTab(next);
 		tabButtons.get(next)?.focus();
 		event.preventDefault();
 	});
@@ -359,17 +368,44 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 
 	fields.append(promptHead, prompt, tools, models.fieldset, aspects.fieldset, voices.fieldset, camera.fieldset, spec, generate, hint, status);
 
-	tabPanel.append(fields);
-	panel.append(tabs, tabPanel);
+	panel.append(fields);
+	const chat = createStudioChat({
+		models: state.models,
+		onGenerate: (proposal) => start(proposal.model, proposal.prompt, proposal),
+		onEdit(proposal) {
+			selectTab(proposal.model.kind);
+			const pick = (name: string, value: string | undefined) => {
+				const input = value ? panel.querySelector<HTMLInputElement>(`input[name="${name}"][value="${CSS.escape(value)}"]`) : null;
+				if (input) input.checked = true;
+			};
+			pick("model", proposal.model.id);
+			fitModel();
+			pick("aspect", proposal.aspect);
+			pick("voice", proposal.voice);
+			prompt.value = proposal.prompt.slice(0, prompt.maxLength);
+			countUp();
+			prompt.focus();
+		},
+	});
+	tabPanel.append(panel, chat.element);
+	shell.append(tabs, tabPanel);
+
+	function selectTab(next: Tab) {
+		tab = next;
+		for (const [id, button] of tabButtons) {
+			const on = id === next;
+			button.setAttribute("aria-selected", String(on));
+			button.tabIndex = on ? 0 : -1;
+		}
+		tabPanel.setAttribute("aria-labelledby", `studio-tab-${next}`);
+		panel.hidden = next === "chat";
+		chat.element.hidden = next !== "chat";
+		if (next === "chat") chat.focus();
+		else selectKind(next);
+	}
 
 	function selectKind(next: StudioKind) {
 		kind = next;
-		for (const [id, tab] of tabButtons) {
-			const on = id === next;
-			tab.setAttribute("aria-selected", String(on));
-			tab.tabIndex = on ? 0 : -1;
-		}
-		tabPanel.setAttribute("aria-labelledby", `studio-tab-${next}`);
 		spec.textContent = ts(WORDS[next].spec);
 		camera.fieldset.hidden = next !== "video";
 		// Prompt ideas and the prompt improver are written for pictures.
@@ -402,7 +438,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	// ── Gallery ─────────────────────────────────────────────────────────
 	const gallery = createGallery({
 		onReuse(text, from) {
-			selectKind(from);
+			selectTab(from);
 			prompt.value = text;
 			countUp();
 			prompt.focus();
@@ -469,17 +505,30 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	panel.addEventListener("submit", async (event) => {
 		event.preventDefault();
 		const model = selectedModel();
-		const of = making();
-		const text = of === "video" ? withCamera(prompt.value, selectedCamera()) : prompt.value.trim();
+		const text = kind === "video" ? withCamera(prompt.value, selectedCamera()) : prompt.value.trim();
 		if (!model || !prompt.value.trim() || generate.disabled) return;
-
-		const words = WORDS[of];
 		generate.disabled = true;
-		say(ts(words.starting));
-		// A new id per click: a retry of one request can't start a second job.
-		const id = crypto.randomUUID();
+		say(ts(WORDS[model.kind].starting));
 		const aspect = model.aspects ? selectedAspect() : undefined;
 		const voice = model.voices ? (panel.elements.namedItem("voice") as RadioNodeList | null)?.value || undefined : undefined;
+		const error = await start(model, text, { aspect, voice });
+		if (error) say(error, "error");
+	});
+
+	/**
+	 * Start a creation with the price the person saw. Resolves to an error to
+	 * show, or null once it has started. The panel and the chat's cards both
+	 * come here.
+	 */
+	async function start(model: StudioModel, text: string, choice: Pick<Proposal, "aspect" | "voice">): Promise<string | null> {
+		if (busy()) return ts("studioChatBusy");
+		if (model.credits > balance) return ts(WORDS[model.kind].short, { credits: model.credits });
+		const of = model.kind;
+		const words = WORDS[of];
+		// A new id per click: a retry of one request can't start a second job.
+		const id = crypto.randomUUID();
+		const aspect = model.aspects ? choice.aspect : undefined;
+		const voice = model.voices ? choice.voice : undefined;
 		const options = { ...(aspect ? { aspect } : {}), ...(voice ? { voice } : {}) };
 		try {
 			const response = await request("/api/media/generate", {
@@ -505,18 +554,19 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 			} else {
 				finished({ ...now, label: now.model } as Job);
 			}
+			return null;
 		} catch (error) {
 			updateGenerate();
-			if (error instanceof ApiError && error.status === 403) say(ts("studioBlocked"), "error");
-			else say(error instanceof ApiError ? error.message : t("errorGeneric"), "error");
+			if (error instanceof ApiError && error.status === 403) return ts("studioBlocked");
+			return error instanceof ApiError ? error.message : t("errorGeneric");
 		}
-	});
+	}
 
 	const layout = el("div", "studio-layout");
-	layout.append(panel, gallery.element);
+	layout.append(shell, gallery.element);
 	root.replaceChildren(toolbar, layout);
 
-	selectKind("image");
+	selectTab("image");
 	countUp();
 	gallery.render(creations);
 	// Jobs from earlier visits: the server's list, or if that can't be read,

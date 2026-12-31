@@ -105,6 +105,17 @@ const en = {
 	studioDoneAudio: "Your audio is ready.",
 	studioFailedAudio: "The audio could not be made. Any credits were returned.",
 	studioDownloadAudio: "Download MP3",
+	studioChatTab: "Chat",
+	studioChat: "Studio assistant",
+	studioChatTitle: "Your creative assistant",
+	studioChatLead: "Talk through an idea. It writes the prompt, picks a model and shows the price. Nothing starts until you press Generate.",
+	studioChatPlaceholder: "Describe what you want to make",
+	studioChatSend: "Send",
+	studioChatEdit: "Edit first",
+	studioChatStarting: "Starting...",
+	studioChatStarted: "Started. It's in your creations.",
+	studioChatBusy: "Wait for the current creation to finish, then try again.",
+	studioChatEmpty: "No answer came back. Try asking again.",
 };
 
 const ar: Record<keyof typeof en, string> = {
@@ -207,6 +218,17 @@ const ar: Record<keyof typeof en, string> = {
 	studioDoneAudio: "الصوت جاهز.",
 	studioFailedAudio: "تعذّر إنشاء الصوت. أُعيد أي رصيد خُصم.",
 	studioDownloadAudio: "تنزيل MP3",
+	studioChatTab: "محادثة",
+	studioChat: "مساعد الاستوديو",
+	studioChatTitle: "مساعدك الإبداعي",
+	studioChatLead: "ناقش فكرتك. يكتب المساعد الوصف ويختار النموذج ويعرض السعر. لا يبدأ شيء حتى تضغط إنشاء.",
+	studioChatPlaceholder: "صف ما تريد إنشاءه",
+	studioChatSend: "إرسال",
+	studioChatEdit: "تعديل أولًا",
+	studioChatStarting: "جارٍ البدء...",
+	studioChatStarted: "بدأ الإنشاء. ستجده في إبداعاتك.",
+	studioChatBusy: "انتظر حتى ينتهي العمل الحالي، ثم حاول مرة أخرى.",
+	studioChatEmpty: "لم يصل أي رد. حاول السؤال مرة أخرى.",
 };
 
 export type StudioKey = keyof typeof en;

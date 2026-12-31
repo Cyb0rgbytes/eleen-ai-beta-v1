@@ -46,7 +46,7 @@ const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 const LIST_LIMIT = 48;
 
 /** STUDIO_USER_IDS, comma-separated. Empty or unset turns Studio off for everyone. */
-function canUseStudio(env: Env, userId: string): boolean {
+export function canUseStudio(env: Env, userId: string): boolean {
 	return (env.STUDIO_USER_IDS ?? "")
 		.split(",")
 		.map((id) => id.trim())

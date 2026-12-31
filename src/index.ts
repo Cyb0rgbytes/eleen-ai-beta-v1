@@ -50,7 +50,7 @@ import {
 	handleSearch,
 } from "./api/history";
 import { handleFile, handleFiles } from "./api/files";
-import { handleGenerate, handleMediaFile, handleMediaJob, handleMediaJobs, handleStudio, handleVideo, sweepMediaJobs } from "./api/media";
+import { canUseStudio, handleGenerate, handleMediaFile, handleMediaJob, handleMediaJobs, handleStudio, handleVideo, sweepMediaJobs } from "./api/media";
 import { PURGE_CRON, SWEEP_CRON } from "./lib/crons";
 import { purgeModerationLog } from "./media/moderation";
 import { MEDIA_FILE_PREFIX } from "./media/signed";
@@ -81,6 +81,8 @@ import { purgeExpiredConversations } from "./db/conversations";
 import type { SavedTurnMeta } from "./shared/history";
 import { handleTranscribe } from "./ai/voice";
 import { handleSpeak } from "./ai/speak";
+import { studioChatPrompt } from "./media/studio-chat";
+import { publicModels } from "./media/registry";
 import { gatewayOptions } from "./ai/gateway";
 import { GEMINI_API_BASE, GEMINI_IMAGE_MODEL, GEMINI_TEXT_MODEL, geminiHeaders } from "./ai/gemini";
 import { replyText } from "./ai/output";
@@ -1210,7 +1212,11 @@ export async function handleChatRequest(
 				role: "system",
 				content: buildSystemPrompt({
 					basePrompt: SYSTEM_PROMPT,
-					modePrefix: (MODE_PREFIX[mode] ?? "") + (body.voice ? VOICE_PREFIX : ""),
+					modePrefix:
+						(MODE_PREFIX[mode] ?? "") +
+						(body.voice ? VOICE_PREFIX : "") +
+						// Studio's chat, for its allow-listed accounts only.
+						(body.studio && userId !== "guest" && canUseStudio(env, userId) ? studioChatPrompt(publicModels(env)) : ""),
 					memory: rawMemory,
 					...(project?.instructions ? { projectInstructions: project.instructions } : {}),
 					...(artifactKind ? { artifact: artifactPrompt(artifactKind) } : checklist ? { artifact: planPrompt(checklist, nonce) } : {}),
