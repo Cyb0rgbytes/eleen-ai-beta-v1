@@ -18,6 +18,40 @@
     <!-- Served at https://eleenai.xyz/ (src/lib/hosts.ts). /landing is only its internal path. -->
     <link rel="canonical" href="https://eleenai.xyz/">
     <link rel="alternate" type="text/markdown" href="https://eleenai.xyz/index.md">
+    <!-- Link previews. Absolute URLs: the services that read these don't resolve relative ones. -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="EleenAI">
+    <meta property="og:title" content="EleenAI: chat, images and web search in one assistant">
+    <meta property="og:description" content="Ask in English or Arabic, attach a photo or a document, and get answers that show their sources. Start as a guest.">
+    <meta property="og:url" content="https://eleenai.xyz/">
+    <meta property="og:image" content="https://eleenai.xyz/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="EleenAI: an assistant that talks, searches and draws">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- A data block, never run, so the CSP's script-src doesn't apply to it. -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "Organization",
+                "@id": "https://eleenai.xyz/#organization",
+                "name": "EleenAI",
+                "url": "https://eleenai.xyz/",
+                "logo": "https://eleenai.xyz/icon-512.png"
+            },
+            {
+                "@type": "WebSite",
+                "@id": "https://eleenai.xyz/#website",
+                "name": "EleenAI",
+                "url": "https://eleenai.xyz/",
+                "inLanguage": ["en", "ar"],
+                "publisher": { "@id": "https://eleenai.xyz/#organization" }
+            }
+        ]
+    }
+    </script>
     <!-- The page is complete without script: the orb, the demo's text and the
          model band are all in the markup and CSS. web/src/landing.ts only adds
          the cursor tilt, the typing and the scroll reveal. -->

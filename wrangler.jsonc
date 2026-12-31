@@ -157,9 +157,9 @@
 		// "enforce" (the default) or "report": the way back to a Report-Only
 		// CSP if enforcement ever breaks the page (src/lib/security-headers.ts).
 		"CSP_MODE": "enforce",
-		// Studio's daily ceiling on provider spend: $1, in millionths of a dollar.
+		// Studio's daily ceiling on provider spend: $10, in millionths of a dollar.
 		// Unset means no paid generation at all (src/lib/spend.ts).
-		"STUDIO_DAILY_SPEND_MICROS": "1000000",
+		"STUDIO_DAILY_SPEND_MICROS": "10000000",
 		// Daily ceiling on checking the code in replies: $1. Remove the line and
 		// deploy to switch checking off (src/harness/model.ts).
 		"CODE_DAILY_SPEND_MICROS": "1000000",

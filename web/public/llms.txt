@@ -1,0 +1,18 @@
+# EleenAI
+
+> A multimodal AI assistant, in English and Arabic. It chats, reads images and documents, searches the web and cites its sources, and generates images. It can be used as a guest.
+
+The app is at <https://app.eleenai.xyz/>. The API and MCP server are on <https://eleenai.xyz>.
+
+## Documentation
+
+- [Overview](https://eleenai.xyz/index.md): what EleenAI does and how to call it
+- [API documentation](https://eleenai.xyz/docs.md): endpoints, streaming and limits
+- [Authentication](https://eleenai.xyz/auth.md): how to get and use a token
+- [OpenAPI description](https://eleenai.xyz/api/v1/openapi.json): the HTTP API, machine-readable
+
+## Policies
+
+- [Privacy](https://eleenai.xyz/privacy)
+- [Terms](https://eleenai.xyz/terms)
+- [Cookies](https://eleenai.xyz/cookies)
