@@ -455,6 +455,10 @@
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.is-aspects .studio-choice-list {
+	grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr));
+}
+
 .studio-choice {
 	position: relative;
 	display: flex;
@@ -698,7 +702,8 @@ button.studio-card:hover {
 	box-shadow: var(--glow-card-hover);
 }
 
-.studio-card-video {
+.studio-card-video,
+.studio-card-image {
 	position: absolute;
 	inset: 0;
 	inline-size: 100%;
@@ -707,7 +712,8 @@ button.studio-card:hover {
 	transition: transform 2400ms var(--ease);
 }
 
-button.studio-card:hover .studio-card-video {
+button.studio-card:hover .studio-card-video,
+button.studio-card:hover .studio-card-image {
 	transform: scale(1.06);
 }
 
@@ -875,7 +881,8 @@ button.studio-card:focus-visible .studio-card-overlay {
 	background: var(--bg-deep);
 }
 
-.studio-dialog-video {
+.studio-dialog-video,
+.studio-dialog-image {
 	display: block;
 	inline-size: 100%;
 	block-size: 100%;

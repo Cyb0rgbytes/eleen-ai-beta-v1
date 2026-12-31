@@ -93,3 +93,17 @@ export async function falVideoUrl(env: Env, job: FalJob): Promise<string> {
 	if (typeof video?.url !== "string") throw new FalError("fal returned no video", null);
 	return video.url;
 }
+
+export interface FalImage {
+	url: string;
+	contentType: string;
+}
+
+/** The first image of a completed job: a short-lived URL to copy into R2. */
+export async function falImage(env: Env, job: FalJob): Promise<FalImage> {
+	const body = await json(await fetch(falUrl(job.responseUrl), { headers: headers(env) }));
+	const images = body.images as { url?: unknown; content_type?: unknown }[] | undefined;
+	const first = Array.isArray(images) ? images[0] : undefined;
+	if (typeof first?.url !== "string") throw new FalError("fal returned no image", null);
+	return { url: first.url, contentType: typeof first.content_type === "string" ? first.content_type : "image/png" };
+}

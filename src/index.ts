@@ -50,7 +50,7 @@ import {
 	handleSearch,
 } from "./api/history";
 import { handleFile, handleFiles } from "./api/files";
-import { handleMediaFile, handleMediaJob, handleStudio, handleVideo, sweepMediaJobs } from "./api/media";
+import { handleGenerate, handleMediaFile, handleMediaJob, handleMediaJobs, handleStudio, handleVideo, sweepMediaJobs } from "./api/media";
 import { PURGE_CRON, SWEEP_CRON } from "./lib/crons";
 import { purgeModerationLog } from "./media/moderation";
 import { MEDIA_FILE_PREFIX } from "./media/signed";
@@ -712,6 +712,18 @@ const ROUTES: Record<string, RouteDefinition> = {
 		methods: ["POST"],
 		bucket: "media",
 		handler: handleVideo,
+	},
+	"/api/media/generate": {
+		guest: false,
+		methods: ["POST"],
+		bucket: "media",
+		handler: handleGenerate,
+	},
+	"/api/media/jobs": {
+		guest: false,
+		methods: ["GET"],
+		bucket: "mediaread",
+		handler: handleMediaJobs,
 	},
 	// Workspace (src/api/workspace.ts): projects, the images library and
 	// scheduled tasks. Signed-in only; database work, so the history bucket.

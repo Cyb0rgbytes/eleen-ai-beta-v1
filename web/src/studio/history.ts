@@ -1,6 +1,6 @@
 /**
- * The clips this browser has started, newest first, so the creations grid
- * survives a reload until the server can list a person's jobs.
+ * What this browser has started, newest first. The server's list of
+ * creations comes first; this is what the grid shows when it can't be read.
  *
  * Only ids and what the person typed are kept. A clip's address is never
  * stored: it is signed and short-lived, so each visit asks the server for the
@@ -9,6 +9,8 @@
 
 export interface HistoryEntry {
 	id: string;
+	/** Missing on entries from before images: those are all clips. */
+	kind?: "image" | "video";
 	prompt: string;
 	model: string;
 	credits: number;
@@ -30,7 +32,8 @@ function isEntry(value: unknown): value is HistoryEntry {
 		typeof v.prompt === "string" &&
 		typeof v.model === "string" &&
 		typeof v.credits === "number" &&
-		typeof v.createdAt === "number"
+		typeof v.createdAt === "number" &&
+		(v.kind === undefined || v.kind === "image" || v.kind === "video")
 	);
 }
 

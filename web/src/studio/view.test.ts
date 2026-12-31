@@ -4,20 +4,31 @@ import { HISTORY_LIMIT, addToHistory, readHistory } from "./history";
 import { modelBadge, promptLimit, withCamera, PROMPT_MAX, elapsed } from "./catalog";
 import { safeClipUrl } from "./gallery";
 
+const SIG = "a".repeat(64);
+const fileUrl = (id: string) => `/api/media/file/${id}?exp=1900000000&sig=${SIG}`;
+
 const state = {
 	balance: 1000,
 	models: [
-		{ id: "h3-max-turbo", label: "H3 Max Turbo", credits: 55 },
-		{ id: "h3-max", label: "H3 Max", credits: 110 },
+		{ id: "h3-max-turbo", label: "H3 Max Turbo", credits: 55, kind: "video" as const },
+		{ id: "h3-max", label: "H3 Max", credits: 110, kind: "video" as const },
+		{ id: "flux-schnell", label: "Flux Schnell", credits: 0, kind: "image" as const },
+		{ id: "nano-banana-2", label: "Nano Banana 2", credits: 19, kind: "image" as const, aspects: ["1:1", "16:9", "9:16"] },
+		{ id: "nano-banana-pro", label: "Nano Banana Pro", credits: 35, kind: "image" as const, aspects: ["1:1", "16:9", "9:16"] },
 	],
 };
+
+const videoModels = state.models.filter((m) => m.kind === "video");
+/** The list of creations, which every render asks for. */
+const isList = (url: string) => /\/api\/media\/jobs$/.test(url.split("?")[0]!);
 
 function json(body: unknown, status = 200) {
 	return new Response(JSON.stringify(body), { status });
 }
 
-function stubFetch(handler: (url: string, init?: RequestInit) => Response) {
-	const mock = vi.fn(async (url: URL | string, init?: RequestInit) => handler(String(url), init));
+/** By default the list can't be read, so the page falls back to local history. */
+function stubFetch(handler: (url: string, init?: RequestInit) => Response, list: () => Response = () => json({}, 500)) {
+	const mock = vi.fn(async (url: URL | string, init?: RequestInit) => (isList(String(url)) ? list() : handler(String(url), init)));
 	vi.stubGlobal("fetch", mock);
 	return mock;
 }
@@ -52,8 +63,11 @@ async function submit(prompt = "A kitten") {
 	textarea.value = prompt;
 	textarea.dispatchEvent(new Event("input"));
 	root.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
-	await vi.waitFor(() => expect(status()).not.toBe("Starting your video..."));
+	await vi.waitFor(() => expect(status()).not.toMatch(/^Starting your/));
 }
+
+const tab = (name: string) => root.querySelector(`#studio-tab-${name}`) as HTMLButtonElement;
+const posts = (mock: ReturnType<typeof stubFetch>) => mock.mock.calls.filter(([, init]) => init?.method === "POST");
 
 describe("the teaser", () => {
 	it("says coming soon and shows the three kinds, with nothing to buy and no generator", () => {
@@ -82,8 +96,86 @@ describe("loadStudio", () => {
 });
 
 describe("the studio", () => {
-	it("shows the balance and each model's price, with the cheapest chosen", () => {
+	it("opens on images: Flux is free and chosen, with shapes only for Nano Banana", () => {
+		stubFetch(() => json({}));
 		stop = renderStudio(root, state);
+		expect(tab("image").getAttribute("aria-selected")).toBe("true");
+		const models = [...root.querySelectorAll<HTMLLabelElement>(".studio-model")];
+		expect(models.map((m) => m.querySelector(".studio-model-price")?.textContent)).toEqual(["Free", "19 credits", "35 credits"]);
+		expect(models[0]!.querySelector("input")!.checked).toBe(true);
+		const shapes = root.querySelector(".is-aspects") as HTMLElement;
+		expect(shapes.hidden).toBe(true);
+		expect((root.querySelector(".is-camera") as HTMLElement).hidden).toBe(true);
+		models[1]!.querySelector("input")!.checked = true;
+		models[1]!.querySelector("input")!.dispatchEvent(new Event("change", { bubbles: true }));
+		expect(shapes.hidden).toBe(false);
+		expect([...shapes.querySelectorAll("input")].map((i) => i.value)).toEqual(["1:1", "16:9", "9:16"]);
+		expect(root.querySelector(".studio-generate-cost")?.textContent).toBe("19 credits");
+	});
+
+	it("sends the chosen shape with a Nano Banana image, and polls it quickly", async () => {
+		const mock = stubFetch((url) => {
+			if (url.includes("/api/media/jobs/")) return json({ id: "x", kind: "image", status: "succeeded", mediaUrl: fileUrl("x"), prompt: "A fox", label: "Nano Banana 2", credits: 19, createdAt: 1 });
+			if (url.includes("/api/media/studio")) return json(state);
+			return json({ id: "x", kind: "image", status: "running", mediaUrl: null }, 202);
+		});
+		stop = renderStudio(root, state);
+		(root.querySelector('input[name="model"][value="nano-banana-2"]') as HTMLInputElement).checked = true;
+		root.querySelector(".is-models")!.dispatchEvent(new Event("change"));
+		(root.querySelector('input[name="aspect"][value="9:16"]') as HTMLInputElement).checked = true;
+		await submit("A fox");
+		const [url, init] = posts(mock)[0]!;
+		expect(String(url)).toContain("/api/media/generate");
+		expect(JSON.parse(init?.body as string)).toMatchObject({ prompt: "A fox", model: "nano-banana-2", quotedCredits: 19, options: { aspect: "9:16" } });
+		expect(status()).toContain("Making your image");
+		await vi.advanceTimersByTimeAsync(3000);
+		await vi.waitFor(() => expect(root.querySelector("button.studio-card.is-image img")).not.toBeNull());
+		expect(root.querySelector("button.studio-card video")).toBeNull();
+		(root.querySelector("button.studio-card.is-image") as HTMLButtonElement).click();
+		const dialog = root.querySelector("dialog") as HTMLDialogElement;
+		expect(dialog.querySelector(".studio-dialog-image")?.getAttribute("src")).toBe(fileUrl("x"));
+		expect(dialog.querySelector("a[download]")?.textContent).toContain("Download image");
+	});
+
+	it("shows a free Flux image as soon as the server answers, sending no shape", async () => {
+		const mock = stubFetch(() => json({ id: "x", kind: "image", status: "succeeded", mediaUrl: fileUrl("x") }));
+		stop = renderStudio(root, state);
+		await submit("A lighthouse");
+		const body = JSON.parse(posts(mock)[0]![1]?.body as string);
+		expect(body).toMatchObject({ model: "flux-schnell", quotedCredits: 0 });
+		expect(body.options).toBeUndefined();
+		expect(status()).toBe("Your image is ready.");
+		expect(root.querySelector("button.studio-card.is-image img")?.getAttribute("src")).toBe(fileUrl("x"));
+		expect(root.querySelector(".studio-balance")?.textContent).toContain("1,000");
+	});
+
+	it("lists creations from the server, images and clips, and polls the running ones", async () => {
+		const mock = stubFetch(
+			() => json({ id: "r", kind: "video", status: "running", mediaUrl: null }),
+			() =>
+				json({
+					jobs: [
+						{ id: "r", kind: "video", status: "running", mediaUrl: null, prompt: "Running", label: "H3 Max", credits: 110, createdAt: 3 },
+						{ id: "i", kind: "image", status: "succeeded", mediaUrl: fileUrl("i"), prompt: "Picture", label: "Flux Schnell", credits: 0, createdAt: 2 },
+						{ id: "v", kind: "video", status: "succeeded", mediaUrl: fileUrl("v"), prompt: "Clip", label: "H3 Max", credits: 110, createdAt: 1 },
+					],
+					next: null,
+				}),
+		);
+		addToHistory({ id: "stale", prompt: "Only here", model: "m", credits: 1, createdAt: 1 });
+		stop = renderStudio(root, state);
+		await vi.waitFor(() => expect(root.querySelectorAll(".studio-card")).toHaveLength(3));
+		expect(root.textContent).not.toContain("Only here");
+		expect(root.querySelector("button.studio-card.is-image img")).not.toBeNull();
+		expect(root.querySelector("button.studio-card:not(.is-image) video")).not.toBeNull();
+		await vi.advanceTimersByTimeAsync(8000);
+		expect(mock.mock.calls.some(([url]) => String(url).includes("/api/media/jobs/r"))).toBe(true);
+	});
+
+	it("shows the balance and each video model's price, with the cheapest chosen", () => {
+		stubFetch(() => json({}));
+		stop = renderStudio(root, state);
+		tab("video").click();
 		expect(root.querySelector(".studio-balance")?.textContent).toContain("1,000");
 		const models = [...root.querySelectorAll<HTMLLabelElement>(".studio-model")];
 		expect(models.map((m) => m.querySelector(".studio-model-price")?.textContent)).toEqual(["55 credits", "110 credits"]);
@@ -91,28 +183,31 @@ describe("the studio", () => {
 		expect(root.querySelector(".studio-generate-cost")?.textContent).toBe("55 credits");
 	});
 
-	it("switches tabs, and Image and Audio say what is coming instead of a form", () => {
+	it("switches tabs: the camera is only for video, and Audio says what is coming", () => {
+		stubFetch(() => json({}));
 		stop = renderStudio(root, state);
-		const tab = (name: string) => root.querySelector(`#studio-tab-${name}`) as HTMLButtonElement;
-		expect(tab("video").getAttribute("aria-selected")).toBe("true");
-		tab("image").click();
-		expect(tab("image").getAttribute("aria-selected")).toBe("true");
-		expect((root.querySelector(".studio-fields") as HTMLElement).hidden).toBe(true);
-		expect(root.querySelector(".studio-soon")?.textContent).toContain("Nano Banana");
-		tab("audio").click();
-		expect(root.querySelector(".studio-soon")?.textContent).toContain("voiceovers");
 		tab("video").click();
+		expect(tab("video").getAttribute("aria-selected")).toBe("true");
+		expect((root.querySelector(".is-camera") as HTMLElement).hidden).toBe(false);
+		expect((root.querySelector(".is-aspects") as HTMLElement).hidden).toBe(true);
+		expect(root.querySelector(".studio-label")?.textContent).toBe("Describe your shot");
+		tab("audio").click();
+		expect((root.querySelector(".studio-fields") as HTMLElement).hidden).toBe(true);
+		expect(root.querySelector(".studio-soon")?.textContent).toContain("voiceovers");
+		tab("image").click();
 		expect((root.querySelector(".studio-fields") as HTMLElement).hidden).toBe(false);
+		expect(root.querySelector(".studio-label")?.textContent).toBe("Describe your image");
 	});
 
 	it("sends the price it showed, a job id, and the camera move in the prompt", async () => {
 		const mock = stubFetch(() => json({ id: "x", status: "running" }, 202));
 		stop = renderStudio(root, state);
+		tab("video").click();
 		(root.querySelector('input[name="model"][value="h3-max"]') as HTMLInputElement).checked = true;
 		(root.querySelector('input[name="camera"][value="orbit"]') as HTMLInputElement).checked = true;
 		await submit("A kitten");
-		const [url, init] = mock.mock.calls[0]!;
-		expect(String(url)).toContain("/api/media/video");
+		const [url, init] = posts(mock)[0]!;
+		expect(String(url)).toContain("/api/media/generate");
 		const body = JSON.parse(init?.body as string);
 		expect(body).toMatchObject({ model: "h3-max", quotedCredits: 110 });
 		expect(body.prompt).toBe("A kitten. Camera: smooth orbit around the subject.");
@@ -122,17 +217,19 @@ describe("the studio", () => {
 	it("puts a running card in the grid, holds the credits, and refuses a second click", async () => {
 		const mock = stubFetch(() => json({ id: "x", status: "running" }, 202));
 		stop = renderStudio(root, state);
+		tab("video").click();
 		await submit();
 		expect(root.querySelector(".studio-card.is-running")?.textContent).toContain("A kitten");
 		expect(root.querySelector(".studio-balance")?.textContent).toContain("945");
 		expect(generateButton().disabled).toBe(true);
 		root.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
-		expect(mock).toHaveBeenCalledTimes(1);
+		expect(posts(mock)).toHaveLength(1);
 	});
 
 	it("shows the server's reason when a job can't start, and allows another try", async () => {
 		stubFetch(() => json({ error: "Not enough credits." }, 402));
 		stop = renderStudio(root, state);
+		tab("video").click();
 		await submit();
 		expect(status()).toContain("Not enough credits.");
 		expect(generateButton().disabled).toBe(false);
@@ -141,11 +238,12 @@ describe("the studio", () => {
 
 	it("turns the card into a playable clip when the job finishes, and opens its details", async () => {
 		stubFetch((url) => {
-			if (url.includes("/api/media/jobs/")) return json({ status: "succeeded", videoUrl: "/api/media/file/x?exp=1900000000&sig=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" });
+			if (url.includes("/api/media/jobs/")) return json({ id: "x", kind: "video", status: "succeeded", mediaUrl: fileUrl("x"), prompt: "A kitten", label: "H3 Max Turbo", credits: 55, createdAt: 1 });
 			if (url.includes("/api/media/studio")) return json({ ...state, balance: 945 });
 			return json({ id: "x", status: "running" }, 202);
 		});
 		stop = renderStudio(root, state);
+		tab("video").click();
 		await submit();
 		await vi.advanceTimersByTimeAsync(8000);
 		await vi.waitFor(() => expect(root.querySelector("button.studio-card.is-done")).not.toBeNull());
@@ -159,11 +257,11 @@ describe("the studio", () => {
 		expect(dialog.textContent).toContain("A kitten");
 	});
 
-	it("keeps the clip list across a reload and asks the server for each one", async () => {
+	it("falls back to this browser's list when the server's can't be read", async () => {
 		addToHistory({ id: "job-1", prompt: "Old clip", model: "H3 Max", credits: 110, createdAt: 1 });
-		const mock = stubFetch(() => json({ status: "succeeded", videoUrl: "/api/media/file/job-1?exp=1900000000&sig=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }));
+		const mock = stubFetch(() => json({ id: "job-1", kind: "video", status: "succeeded", mediaUrl: fileUrl("job-1"), prompt: "Old clip", label: "H3 Max", credits: 110, createdAt: 1 }));
 		stop = renderStudio(root, state);
-		await vi.waitFor(() => expect(String(mock.mock.calls[0]?.[0])).toContain("/api/media/jobs/job-1"));
+		await vi.waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("/api/media/jobs/job-1"))).toBe(true));
 		await vi.waitFor(() => expect(root.querySelector("button.studio-card.is-done")).not.toBeNull());
 	});
 
@@ -172,6 +270,7 @@ describe("the studio", () => {
 		stubFetch(() => json({}, 404));
 		stop = renderStudio(root, state);
 		await vi.waitFor(() => expect(readHistory()).toEqual([]));
+		await vi.waitFor(() => expect(root.querySelector(".studio-card")).toBeNull());
 		expect(root.querySelector(".studio-card")).toBeNull();
 	});
 
@@ -179,16 +278,17 @@ describe("the studio", () => {
 		localStorage.setItem("eleenai.studio.job", "job-legacy");
 		const mock = stubFetch(() => json({ status: "running" }));
 		stop = renderStudio(root, state);
-		await vi.waitFor(() => expect(String(mock.mock.calls[0]?.[0])).toContain("/api/media/jobs/job-legacy"));
+		await vi.waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("/api/media/jobs/job-legacy"))).toBe(true));
 		expect(localStorage.getItem("eleenai.studio.job")).toBeNull();
 	});
 
 	it("never plays a clip from anywhere but our own media route", async () => {
 		addToHistory({ id: "evil", prompt: "x", model: "m", credits: 1, createdAt: 1 });
-		stubFetch(() => json({ status: "succeeded", videoUrl: "https://evil.example/clip.mp4" }));
+		stubFetch(() => json({ id: "evil", kind: "video", status: "succeeded", mediaUrl: "https://evil.example/clip.mp4", prompt: "x", label: "m", credits: 1, createdAt: 1 }));
 		stop = renderStudio(root, state);
 		await vi.waitFor(() => expect(root.querySelector(".studio-card.is-failed")).not.toBeNull());
 		expect(root.querySelector("video")).toBeNull();
+		expect(root.querySelector("img")).toBeNull();
 	});
 
 	it("puts server text in as text, not markup", async () => {
@@ -208,10 +308,12 @@ describe("catalog and history", () => {
 		expect(withCamera("a".repeat(promptLimit()), "fpv").length).toBeLessThanOrEqual(PROMPT_MAX);
 	});
 
-	it("marks the cheapest model Fast and the dearest Best", () => {
-		expect(modelBadge(55, state.models)).toBe("fast");
-		expect(modelBadge(110, state.models)).toBe("best");
-		expect(modelBadge(55, [state.models[0]!])).toBeNull();
+	it("marks a free model Free, the cheapest paid one Fast and the dearest Best", () => {
+		expect(modelBadge(55, videoModels)).toBe("fast");
+		expect(modelBadge(110, videoModels)).toBe("best");
+		expect(modelBadge(55, [videoModels[0]!])).toBeNull();
+		const images = state.models.filter((m) => m.kind === "image");
+		expect(images.map((m) => modelBadge(m.credits, images))).toEqual(["free", "fast", "best"]);
 	});
 
 	it("formats elapsed time", () => {

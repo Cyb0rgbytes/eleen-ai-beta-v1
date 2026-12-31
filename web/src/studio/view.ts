@@ -3,8 +3,8 @@
  * allow-listed accounts. The server decides which: a 404 from
  * /api/media/studio is the teaser, so nothing here can open Studio to anyone.
  *
- * The studio is a create panel (Image, Video and Audio tabs; only Video is
- * live today) beside a grid of the person's creations.
+ * The studio is a create panel (Image, Video and Audio tabs; Audio is still
+ * to come) beside a grid of the person's creations, which the server lists.
  *
  * A price is only ever sent back as it was shown, so the server can refuse to
  * charge one the person didn't see. Text from the server goes in with
@@ -14,14 +14,18 @@ import { ApiError, request } from "../api/client";
 import { t } from "../i18n";
 import { ts } from "../i18n/studio";
 import { icon } from "../ui/icons";
-import { CAMERA_MOVES, IDEAS, KINDS, modelBadge, promptLimit, withCamera, type StudioKind } from "./catalog";
-import { createGallery, type Creation, type CreationStatus } from "./gallery";
+import type { StudioKey } from "../i18n/studio";
+import { CAMERA_MOVES, IDEAS, KINDS, modelBadge, PROMPT_MAX, promptLimit, withCamera, type StudioKind } from "./catalog";
+import { createGallery, type Creation, type CreationKind, type CreationStatus } from "./gallery";
 import { addToHistory, readHistory, removeFromHistory } from "./history";
 
 export interface StudioModel {
 	id: string;
 	label: string;
 	credits: number;
+	kind: CreationKind;
+	/** Aspect ratios the model offers, the default first. */
+	aspects?: string[];
 }
 
 export interface StudioState {
@@ -31,11 +35,64 @@ export interface StudioState {
 
 interface Job {
 	id: string;
+	kind: CreationKind;
+	label: string;
+	prompt: string;
+	credits: number;
+	createdAt: number;
 	status: CreationStatus;
-	videoUrl: string | null;
+	mediaUrl: string | null;
 }
 
-const POLL_MS = 8000;
+/** An image is done in seconds, a clip in minutes. */
+const POLL_MS: Record<CreationKind, number> = { image: 3000, video: 8000 };
+
+/** The words that change with what is being made. */
+const WORDS: Record<CreationKind, Record<"prompt" | "placeholder" | "spec" | "hint" | "short" | "starting" | "working" | "done" | "failed", StudioKey>> = {
+	image: {
+		prompt: "studioPromptImage",
+		placeholder: "studioPromptPlaceholderImage",
+		spec: "studioSpecImage",
+		hint: "studioHintImage",
+		short: "studioShortImage",
+		starting: "studioStartingImage",
+		working: "studioWorkingImage",
+		done: "studioDoneImage",
+		failed: "studioFailedImage",
+	},
+	video: {
+		prompt: "studioPrompt",
+		placeholder: "studioPromptPlaceholder",
+		spec: "studioSpec",
+		hint: "studioHint",
+		short: "studioShort",
+		starting: "studioStarting",
+		working: "studioWorking",
+		done: "studioDone",
+		failed: "studioFailed",
+	},
+};
+
+const toCreation = (job: Job): Creation => ({
+	id: job.id,
+	kind: job.kind,
+	prompt: job.prompt,
+	model: job.label,
+	credits: job.credits,
+	createdAt: job.createdAt,
+	status: job.status,
+	mediaUrl: job.mediaUrl,
+});
+
+/** The person's creations, newest first, or null when the list can't be read. */
+async function loadCreations(): Promise<Creation[] | null> {
+	try {
+		const { jobs } = (await (await request("/api/media/jobs", { auth: true })).json()) as { jobs: Job[] };
+		return jobs.map(toCreation);
+	} catch {
+		return null;
+	}
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
 	const node = document.createElement(tag);
@@ -79,8 +136,9 @@ export function renderTeaser(root: HTMLElement): void {
 /** Draws the studio into `root`, and returns what stops its timers. */
 export function renderStudio(root: HTMLElement, state: StudioState): () => void {
 	let balance = state.balance;
-	let kind: StudioKind = "video";
-	let creations: Creation[] = readHistory().map((entry) => ({ ...entry, status: "running", videoUrl: null }));
+	let kind: StudioKind = "image";
+	// Until the server's list arrives, this browser's own history stands in.
+	let creations: Creation[] = readHistory().map((entry) => ({ kind: "video", ...entry, status: "running", mediaUrl: null }));
 	const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 	// ── Toolbar: balance ────────────────────────────────────────────────
@@ -133,7 +191,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	const fields = el("div", "studio-fields");
 
 	const promptHead = el("div", "studio-field-head");
-	const promptLabel = el("label", "studio-label", ts("studioPrompt"));
+	const promptLabel = el("label", "studio-label");
 	promptLabel.htmlFor = "studio-prompt";
 	const counter = el("span", "studio-count");
 	promptHead.append(promptLabel, counter);
@@ -142,7 +200,6 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	prompt.required = true;
 	prompt.maxLength = promptLimit();
 	prompt.rows = 5;
-	prompt.placeholder = ts("studioPromptPlaceholder");
 	const countUp = () => {
 		counter.textContent = ts("studioCount", { count: prompt.value.length, max: prompt.maxLength });
 		updateGenerate();
@@ -205,24 +262,52 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	const camera = choiceGroup(ts("studioCamera"), "is-camera");
 	CAMERA_MOVES.forEach((move, index) => camera.list.append(choice("camera", move.id, index === 0, [el("span", "studio-choice-text", ts(move.label))])));
 
-	const models = choiceGroup(ts("studioModel"), "is-models");
-	state.models.forEach((model, index) => {
-		const badge = modelBadge(model.credits, state.models);
-		const name = el("span", "studio-model-name", model.label);
-		if (badge) name.append(el("span", "studio-model-badge", ts(badge === "fast" ? "studioModelFast" : "studioModelBest")));
-		const text = el("span", "studio-model-text");
-		text.append(name);
-		if (badge) text.append(el("span", "studio-model-lead", ts(badge === "fast" ? "studioModelFastLead" : "studioModelBestLead")));
-		const mark = el("span", "studio-model-mark", model.label.slice(0, 2).toUpperCase());
-		mark.setAttribute("aria-hidden", "true");
-		const price = el("span", "studio-model-price", ts("studioModelCredits", { credits: model.credits }));
-		const option = choice("model", model.id, index === 0, [mark, text, price]);
-		option.classList.add("studio-model");
-		models.list.append(option);
-	});
-	models.fieldset.addEventListener("change", () => updateGenerate());
+	const BADGES = {
+		free: { name: "studioModelFree", lead: { image: "studioModelFreeLead", video: "studioModelFreeLead" } },
+		fast: { name: "studioModelFast", lead: { image: "studioModelFastLeadImage", video: "studioModelFastLead" } },
+		best: { name: "studioModelBest", lead: { image: "studioModelBestLeadImage", video: "studioModelBestLead" } },
+	} as const;
 
-	const spec = el("p", "studio-spec", ts("studioSpec"));
+	const models = choiceGroup(ts("studioModel"), "is-models");
+	const aspects = choiceGroup(ts("studioAspect"), "is-aspects");
+
+	/** The model cards for one kind. The first is chosen. */
+	function showModels(of: CreationKind) {
+		const offered = state.models.filter((m) => m.kind === of);
+		models.list.replaceChildren(
+			...offered.map((model, index) => {
+				const badge = modelBadge(model.credits, offered);
+				const name = el("span", "studio-model-name", model.label);
+				if (badge) name.append(el("span", "studio-model-badge", ts(BADGES[badge].name)));
+				const text = el("span", "studio-model-text");
+				text.append(name);
+				if (badge) text.append(el("span", "studio-model-lead", ts(BADGES[badge].lead[of])));
+				const mark = el("span", "studio-model-mark", model.label.slice(0, 2).toUpperCase());
+				mark.setAttribute("aria-hidden", "true");
+				const price = el("span", "studio-model-price", model.credits ? ts("studioModelCredits", { credits: model.credits }) : ts("studioModelFree"));
+				const option = choice("model", model.id, index === 0, [mark, text, price]);
+				option.classList.add("studio-model");
+				return option;
+			}),
+		);
+		showAspects();
+	}
+
+	/** The chosen model's shapes, keeping the last choice where it is offered. */
+	function showAspects() {
+		const offered = selectedModel()?.aspects ?? [];
+		const was = selectedAspect();
+		const keep = was && offered.includes(was) ? was : offered[0];
+		aspects.list.replaceChildren(...offered.map((ratio) => choice("aspect", ratio, ratio === keep, [el("span", "studio-choice-text", ratio)])));
+		aspects.fieldset.hidden = offered.length === 0;
+	}
+
+	models.fieldset.addEventListener("change", () => {
+		showAspects();
+		updateGenerate();
+	});
+
+	const spec = el("p", "studio-spec");
 
 	const generate = el("button", "studio-generate");
 	generate.type = "submit";
@@ -232,7 +317,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	const status = el("p", "studio-status");
 	status.setAttribute("aria-live", "polite");
 
-	fields.append(promptHead, prompt, tools, camera.fieldset, models.fieldset, spec, generate, hint, status);
+	fields.append(promptHead, prompt, tools, models.fieldset, aspects.fieldset, camera.fieldset, spec, generate, hint, status);
 
 	const soon = el("div", "studio-soon");
 	const soonGlyph = el("span", "studio-soon-glyph");
@@ -257,17 +342,32 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 			soonGlyph.replaceChildren(icon(info.icon));
 			soonText.textContent = ts(info.soon);
 		}
+		if (next === "audio") return;
+		const words = WORDS[next];
+		// Camera words are only added to clips, so only clips leave room for them.
+		prompt.maxLength = next === "video" ? promptLimit() : PROMPT_MAX;
+		if (prompt.value.length > prompt.maxLength) prompt.value = prompt.value.slice(0, prompt.maxLength);
+		countUp();
+		promptLabel.textContent = ts(words.prompt);
+		prompt.placeholder = ts(words.placeholder);
+		spec.textContent = ts(words.spec);
+		camera.fieldset.hidden = next !== "video";
+		showModels(next);
+		updateGenerate();
 	}
 
 	const selectedModel = () => state.models.find((m) => m.id === (panel.elements.namedItem("model") as RadioNodeList | null)?.value);
 	const selectedCamera = () => (panel.elements.namedItem("camera") as RadioNodeList | null)?.value ?? "static";
+	const selectedAspect = () => (panel.elements.namedItem("aspect") as RadioNodeList | null)?.value || undefined;
+	const making = (): CreationKind => (kind === "image" ? "image" : "video");
 	const busy = () => creations.some((c) => c.status === "running");
 
 	function updateGenerate() {
 		const model = selectedModel();
 		cost.textContent = model ? ts("studioModelCredits", { credits: model.credits }) : "";
 		const short = !!model && model.credits > balance;
-		hint.textContent = short && model ? ts("studioShort", { credits: model.credits }) : ts("studioHint");
+		const words = WORDS[making()];
+		hint.textContent = short && model ? ts(words.short, { credits: model.credits }) : ts(words.hint);
 		hint.dataset.kind = short ? "error" : "info";
 		generate.disabled = busy() || !model || short;
 	}
@@ -279,8 +379,8 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 
 	// ── Gallery ─────────────────────────────────────────────────────────
 	const gallery = createGallery({
-		onReuse(text) {
-			selectKind("video");
+		onReuse(text, from) {
+			selectKind(from);
 			prompt.value = text;
 			countUp();
 			prompt.focus();
@@ -300,12 +400,14 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 
 	async function refreshBalance() {
 		const fresh = await loadStudio().catch(() => null);
-		if (fresh) {
+		if (typeof fresh?.balance === "number") {
 			balance = fresh.balance;
 			showBalance();
 			updateGenerate();
 		}
 	}
+
+	const kindOf = (id: string): CreationKind => creations.find((c) => c.id === id)?.kind ?? "video";
 
 	async function check(id: string, announce: boolean) {
 		timers.delete(id);
@@ -314,11 +416,8 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		try {
 			const job = (await (await request(`/api/media/jobs/${encodeURIComponent(id)}`, { auth: true })).json()) as Job;
 			if (job.status === "running") return schedule(id, announce);
-			update(id, { status: job.status, videoUrl: job.videoUrl });
-			if (announce) {
-				say(job.status === "succeeded" ? ts("studioDone") : ts("studioFailed"), job.status === "succeeded" ? "info" : "error");
-				void refreshBalance();
-			}
+			update(id, toCreation(job));
+			if (announce) finished(job);
 		} catch (error) {
 			if (error instanceof ApiError && error.status === 404) {
 				removeFromHistory(id);
@@ -331,40 +430,57 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		}
 	}
 
+	function finished(job: Job) {
+		const words = WORDS[job.kind];
+		say(ts(job.status === "succeeded" ? words.done : words.failed), job.status === "succeeded" ? "info" : "error");
+		void refreshBalance();
+	}
+
 	function schedule(id: string, announce: boolean) {
 		if (disposed) return;
 		timers.set(
 			id,
-			setTimeout(() => void check(id, announce), POLL_MS),
+			setTimeout(() => void check(id, announce), POLL_MS[kindOf(id)]),
 		);
 	}
 
 	panel.addEventListener("submit", async (event) => {
 		event.preventDefault();
 		const model = selectedModel();
-		const text = withCamera(prompt.value, selectedCamera());
+		const of = making();
+		const text = of === "video" ? withCamera(prompt.value, selectedCamera()) : prompt.value.trim();
 		if (!model || !prompt.value.trim() || generate.disabled) return;
 
+		const words = WORDS[of];
 		generate.disabled = true;
-		say(ts("studioStarting"));
+		say(ts(words.starting));
 		// A new id per click: a retry of one request can't start a second job.
 		const id = crypto.randomUUID();
+		const aspect = model.aspects ? selectedAspect() : undefined;
 		try {
-			const response = await request("/api/media/video", {
+			const response = await request("/api/media/generate", {
 				method: "POST",
 				auth: true,
-				body: { id, prompt: text, model: model.id, quotedCredits: model.credits },
+				body: { id, prompt: text, model: model.id, quotedCredits: model.credits, ...(aspect ? { options: { aspect } } : {}) },
 			});
-			await response.json();
-			const entry = { id, prompt: text, model: model.label, credits: model.credits, createdAt: Date.now() };
+			const job = (await response.json()) as Partial<Job>;
+			const entry = { id, kind: of, prompt: text, model: model.label, credits: model.credits, createdAt: Date.now() };
 			addToHistory(entry);
-			creations = [{ ...entry, status: "running", videoUrl: null }, ...creations.filter((c) => c.id !== id)];
+			const now: Creation =
+				job.status === "succeeded" || job.status === "failed"
+					? { ...entry, status: job.status, mediaUrl: job.mediaUrl ?? null }
+					: { ...entry, status: "running", mediaUrl: null };
+			creations = [now, ...creations.filter((c) => c.id !== id)];
 			balance -= model.credits;
 			showBalance();
 			gallery.render(creations);
 			updateGenerate();
-			say(ts("studioWorking"));
-			schedule(id, true);
+			if (now.status === "running") {
+				say(ts(words.working));
+				schedule(id, true);
+			} else {
+				finished({ ...now, label: now.model } as Job);
+			}
 		} catch (error) {
 			updateGenerate();
 			if (error instanceof ApiError && error.status === 403) say(ts("studioBlocked"), "error");
@@ -376,11 +492,23 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	layout.append(panel, gallery.element);
 	root.replaceChildren(toolbar, layout);
 
-	selectKind("video");
+	selectKind("image");
 	countUp();
 	gallery.render(creations);
-	// Jobs from earlier visits: ask the server where each one is now.
-	for (const c of creations) void check(c.id, false);
+	// Jobs from earlier visits: the server's list, or if that can't be read,
+	// this browser's history, each asked for where it is now.
+	void loadCreations().then((listed) => {
+		if (disposed) return;
+		if (listed) {
+			const started = creations.filter((c) => !listed.some((l) => l.id === c.id) && timers.has(c.id));
+			creations = [...started, ...listed];
+			gallery.render(creations);
+			updateGenerate();
+			for (const c of listed) if (c.status === "running" && !timers.has(c.id)) schedule(c.id, false);
+		} else {
+			for (const c of creations) void check(c.id, false);
+		}
+	});
 
 	let disposed = false;
 	const dispose = () => {

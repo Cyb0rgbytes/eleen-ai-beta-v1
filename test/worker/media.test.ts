@@ -7,7 +7,7 @@ import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test"
 import { env } from "cloudflare:workers";
 import worker from "../../src/index";
 import { PURGE_CRON, SWEEP_CRON } from "../../src/lib/crons";
-import { handleMediaFile, handleMediaJob, handleStudio, handleVideo, sweepMediaJobs } from "../../src/api/media";
+import { handleGenerate, handleMediaFile, handleMediaJob, handleMediaJobs, handleStudio, handleVideo, sweepMediaJobs } from "../../src/api/media";
 import { addCredits, balance, holdState } from "../../src/lib/credits";
 import { MEDIA_MODELS, publicModels } from "../../src/media/registry";
 import { signMediaUrl } from "../../src/media/signed";
@@ -525,5 +525,133 @@ describe("serving a clip", () => {
 	it("is reached signed out through the real router", async () => {
 		const { response } = await send(`/api/media/file/${crypto.randomUUID()}`, null);
 		expect(response.status).toBe(404);
+	});
+});
+
+describe("images", () => {
+	const banana = MEDIA_MODELS.find((m) => m.id === "nano-banana-2")!;
+	const flux = MEDIA_MODELS.find((m) => m.id === "flux-schnell")!;
+	const PICTURE = "https://v3b.fal.media/files/b/picture.png";
+	const PNG_B64 = btoa(String.fromCharCode(137, 80, 78, 71, 13, 10, 26, 10));
+
+	const generate = (testEnv: Env, userId: string, body: Record<string, unknown>) =>
+		handleGenerate(new Request(`${ORIGIN}/api/media/generate`, { method: "POST", body: JSON.stringify(body) }), testEnv, ctx, userId);
+
+	function fakeImage(contentType = "image/png", url = PICTURE) {
+		const fetchMock = fakeFal({ status: { status: "COMPLETED" }, result: { images: [{ url, content_type: contentType }] } });
+		const inner = fetchMock.getMockImplementation()!;
+		fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (String(input) === url) return new Response(new Uint8Array([9, 8, 7]), { headers: { "content-type": contentType } });
+			return inner(input, init);
+		});
+		return fetchMock;
+	}
+
+	it("sends the chosen aspect ratio to Nano Banana, and stores the image once it is done", async () => {
+		const fetchMock = fakeImage();
+		const userId = await funded();
+		const testEnv = studioEnv(userId);
+		const body = job({ model: banana.id, quotedCredits: banana.credits, options: { aspect: "9:16" } });
+		const response = await generate(testEnv, userId, body);
+		expect(response.status).toBe(202);
+		expect(await response.json()).toMatchObject({ kind: "image", status: "running", mediaUrl: null, videoUrl: null, prompt: "A kitten" });
+		const [, init] = fetchMock.mock.calls.find(([url]) => String(url).endsWith(banana.endpoint))!;
+		expect(JSON.parse((init as RequestInit).body as string)).toEqual({ prompt: "A kitten", ...banana.input, aspect_ratio: "9:16" });
+		expect(await balance(env.DB, userId)).toBe(1000 - banana.credits);
+
+		const done = (await (await poll(testEnv, userId, body.id)).json()) as { status: string; mediaUrl: string; videoUrl: null };
+		expect(done.status).toBe("succeeded");
+		expect(done.videoUrl).toBeNull();
+		const file = await handleMediaFile(new Request(`${ORIGIN}${done.mediaUrl}`), testEnv, new URL(`${ORIGIN}${done.mediaUrl}`));
+		expect(file.headers.get("content-type")).toBe("image/png");
+		expect(new Uint8Array(await file.arrayBuffer())).toEqual(new Uint8Array([9, 8, 7]));
+		expect(await balance(env.DB, userId)).toBe(1000 - banana.credits);
+	});
+
+	it("uses the first aspect ratio by default and refuses one the model doesn't offer", async () => {
+		const fetchMock = fakeImage();
+		const userId = await funded();
+		const testEnv = studioEnv(userId);
+		expect((await generate(testEnv, userId, job({ model: banana.id, quotedCredits: banana.credits, options: { aspect: "21:9" } }))).status).toBe(422);
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(await balance(env.DB, userId)).toBe(1000);
+
+		await generate(testEnv, userId, job({ model: banana.id, quotedCredits: banana.credits }));
+		const [, init] = fetchMock.mock.calls.find(([url]) => String(url).endsWith(banana.endpoint))!;
+		expect(JSON.parse((init as RequestInit).body as string).aspect_ratio).toBe(banana.aspects![0]);
+	});
+
+	it("never stores an image of a type it doesn't allow, leaving the age limit to refund it", async () => {
+		fakeImage("image/svg+xml");
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const userId = await funded();
+		const testEnv = studioEnv(userId);
+		const body = job({ model: banana.id, quotedCredits: banana.credits });
+		await generate(testEnv, userId, body);
+		expect(await (await poll(testEnv, userId, body.id)).json()).toMatchObject({ status: "running", mediaUrl: null });
+		expect(await holdState(env.DB, body.id)).toBe("open");
+		vi.restoreAllMocks();
+	});
+
+	it("makes a Flux image for free, without fal, credits or spend", async () => {
+		const fetchMock = fakeFal();
+		const userId = unique("free-user");
+		const run = vi.fn(async (name: string) => (name === flux.endpoint ? { image: PNG_B64 } : { response: "ALLOW" }));
+		const testEnv = studioEnv(userId, { AI: { run } as unknown as Ai });
+		const body = job({ model: flux.id, quotedCredits: 0, prompt: "A lighthouse" });
+		const response = await generate(testEnv, userId, body);
+		expect(response.status).toBe(200);
+		const view = (await response.json()) as { status: string; credits: number; kind: string; mediaUrl: string };
+		expect(view).toMatchObject({ status: "succeeded", credits: 0, kind: "image" });
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(await balance(env.DB, userId)).toBe(0);
+		const file = await handleMediaFile(new Request(`${ORIGIN}${view.mediaUrl}`), testEnv, new URL(`${ORIGIN}${view.mediaUrl}`));
+		expect(file.headers.get("content-type")).toBe("image/png");
+		expect((await file.arrayBuffer()).byteLength).toBe(8);
+	});
+
+	it("still checks a free prompt", async () => {
+		fakeFal();
+		const userId = unique("free-user");
+		const run = vi.fn(async (name: string) => (name === flux.endpoint ? { image: PNG_B64 } : { response: "BLOCK" }));
+		const testEnv = studioEnv(userId, { AI: { run } as unknown as Ai });
+		const response = await generate(testEnv, userId, job({ model: flux.id, quotedCredits: 0 }));
+		expect(response.status).toBe(403);
+		expect(run.mock.calls.some(([name]) => name === flux.endpoint)).toBe(false);
+	});
+});
+
+describe("listing creations", () => {
+	const list = (testEnv: Env, userId: string, query = "") =>
+		handleMediaJobs(new Request(`${ORIGIN}/api/media/jobs${query}`), testEnv, ctx, userId);
+
+	it("lists only the person's own jobs, newest first, with a cursor", async () => {
+		fakeFal();
+		const userId = await funded();
+		const testEnv = studioEnv(userId);
+		const ids: string[] = [];
+		for (let i = 0; i < 3; i++) ids.push((await started(userId, testEnv)).id);
+		const other = await funded();
+		await started(other, studioEnv(other));
+		const stamps = [1000, 2000, 3000];
+		for (const [i, id] of ids.entries()) await env.DB.prepare("UPDATE media_jobs SET created_at = ?2 WHERE id = ?1").bind(id, stamps[i]).run();
+
+		const first = (await (await list(testEnv, userId)).json()) as { jobs: { id: string; kind: string; prompt: string }[]; next: number | null };
+		expect(first.jobs.map((j) => j.id)).toEqual([...ids].reverse());
+		expect(first.jobs[0]).toMatchObject({ kind: "video", prompt: "A kitten" });
+		expect(first.next).toBeNull();
+
+		const older = (await (await list(testEnv, userId, "?before=2500")).json()) as { jobs: { id: string }[] };
+		expect(older.jobs.map((j) => j.id)).toEqual([ids[1], ids[0]]);
+	});
+
+	it("refuses a bad cursor and is a 404 for someone not on the list", async () => {
+		const userId = await funded();
+		expect((await list(studioEnv(userId), userId, "?before=abc")).status).toBe(422);
+		expect((await list(studioEnv("someone-else"), userId)).status).toBe(404);
+	});
+
+	it("is signed-in only, through the real router", async () => {
+		expect((await send("/api/media/jobs", null)).response.status).toBe(401);
 	});
 });
