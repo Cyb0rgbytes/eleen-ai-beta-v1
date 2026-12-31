@@ -15,7 +15,7 @@ import { ApiError, streamChat } from "../api/client";
 import { t } from "../i18n";
 import { ts } from "../i18n/studio";
 import { icon } from "../ui/icons";
-import type { StudioModel } from "./view";
+import type { StudioModel } from "./access";
 
 export interface Proposal {
 	model: StudioModel;

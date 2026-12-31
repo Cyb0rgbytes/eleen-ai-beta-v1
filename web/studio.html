@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-theme-lock="dark">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,6 +7,16 @@
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <meta name="description" content="EleenAI Studio: make images, video and sound next to your chat assistant.">
+    <meta name="theme-color" content="#05041a">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="EleenAI">
+    <meta property="og:title" content="EleenAI Studio: move the camera with words">
+    <meta property="og:description" content="Describe a shot, pick a camera move, and get a clip. Opening by invitation first.">
+    <meta property="og:image" content="https://eleenai.xyz/studio-og.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="A diver in a copper helmet stands in a flooded library">
+    <meta name="twitter:card" content="summary_large_image">
     <!-- Search for Agents (src/agent/search.ts): the site-wide search endpoint, and the ARD catalog. -->
     <meta name="agent:instructions" content="Use this search API for keyword or natural-language queries across EleenAI's documentation instead of crawling its pages. Results are returned in Markdown.">
     <meta name="agent:endpoint" content="https://eleenai.xyz/.well-known/search?q={query}">
@@ -31,10 +41,77 @@
             <a href="/"><img src="/logo.webp" alt="EleenAI, back to the chat" width="160" height="40"></a>
             <a class="studio-back-link" href="/">Back to the chat</a>
         </div>
-        <!-- web/src/studio fills this. The text is the no-JavaScript fallback. -->
+        <!-- The public page. It reads in full without JavaScript or WebGL;
+             web/src/studio/public.ts turns it into the scroll film. Invited
+             accounts get web/src/studio/view.ts here instead. The words match
+             web/src/i18n/studio.ts (public.test.ts checks). -->
         <div id="studio-root">
-            <h1>EleenAI Studio</h1>
-            <p>Coming soon.</p>
+            <div class="public">
+                <section class="film" aria-labelledby="film-title">
+                    <div class="film-pin">
+                        <img class="film-poster" src="./src/studio/film/assets/poster.webp" width="1440" height="804" fetchpriority="high" alt="A diver in a copper helmet stands in a flooded concrete library, under a broken roof.">
+                        <div class="film-shade"></div>
+                        <div class="film-text film-opening">
+                            <span class="studio-badge" data-ts="studioSoon">Coming soon</span>
+                            <h1 id="film-title" data-ts="filmTitle">Move the camera with words</h1>
+                            <p data-ts="filmLead">Describe a shot, pick a camera move, and get a clip.</p>
+                            <p class="film-cue" data-ts="filmScroll">Scroll to fly through this shot.</p>
+                        </div>
+                        <ol class="film-moves">
+                            <li class="film-text" data-move="static">
+                                <img class="film-still" src="./src/studio/film/assets/thumbs/static.webp" alt="" width="480" height="270" loading="lazy" decoding="async">
+                                <h2 data-ts="studioCamStatic">Static</h2>
+                                <p data-ts="filmStatic">The camera stays put. Only the water moves.</p>
+                                <p class="film-words"><span data-ts="filmAddsNothing">Adds nothing to your prompt.</span></p>
+                            </li>
+                            <li class="film-text" data-move="dolly">
+                                <img class="film-still" src="./src/studio/film/assets/thumbs/dolly.webp" alt="" width="480" height="270" loading="lazy" decoding="async">
+                                <h2 data-ts="studioCamDolly">Dolly in</h2>
+                                <p data-ts="filmDolly">Push in slowly until the face fills the frame.</p>
+                                <p class="film-words"><span data-ts="filmAdds">Adds to your prompt:</span> <bdi lang="en" dir="ltr">Camera: slow dolly in.</bdi></p>
+                            </li>
+                            <li class="film-text" data-move="orbit">
+                                <img class="film-still" src="./src/studio/film/assets/thumbs/orbit.webp" alt="" width="480" height="270" loading="lazy" decoding="async">
+                                <h2 data-ts="studioCamOrbit">Orbit</h2>
+                                <p data-ts="filmOrbit">Circle the subject and let the room turn behind them.</p>
+                                <p class="film-words"><span data-ts="filmAdds">Adds to your prompt:</span> <bdi lang="en" dir="ltr">Camera: smooth orbit around the subject.</bdi></p>
+                            </li>
+                            <li class="film-text" data-move="crane">
+                                <img class="film-still" src="./src/studio/film/assets/thumbs/crane.webp" alt="" width="480" height="270" loading="lazy" decoding="async">
+                                <h2 data-ts="studioCamCrane">Crane up</h2>
+                                <p data-ts="filmCrane">Start at the waterline, finish near the ceiling.</p>
+                                <p class="film-words"><span data-ts="filmAdds">Adds to your prompt:</span> <bdi lang="en" dir="ltr">Camera: crane shot rising upward.</bdi></p>
+                            </li>
+                            <li class="film-text" data-move="handheld">
+                                <img class="film-still" src="./src/studio/film/assets/thumbs/handheld.webp" alt="" width="480" height="270" loading="lazy" decoding="async">
+                                <h2 data-ts="studioCamHandheld">Handheld</h2>
+                                <p data-ts="filmHandheld">Follow on foot, with a little weight in the hands.</p>
+                                <p class="film-words"><span data-ts="filmAdds">Adds to your prompt:</span> <bdi lang="en" dir="ltr">Camera: handheld, subtle natural shake.</bdi></p>
+                            </li>
+                            <li class="film-text" data-move="fpv">
+                                <img class="film-still" src="./src/studio/film/assets/thumbs/fpv.webp" alt="" width="480" height="270" loading="lazy" decoding="async">
+                                <h2 data-ts="studioCamFpv">FPV</h2>
+                                <p data-ts="filmFpv">Bank past the diver and head for the light.</p>
+                                <p class="film-words"><span data-ts="filmAdds">Adds to your prompt:</span> <bdi lang="en" dir="ltr">Camera: fast FPV drone fly-through.</bdi></p>
+                            </li>
+                        </ol>
+                    </div>
+                </section>
+                <section class="demo" aria-labelledby="demo-title" hidden>
+                    <h2 id="demo-title" tabindex="-1" data-ts="demoTitle">Pick a camera move</h2>
+                    <p class="demo-lead" data-ts="demoLead">Each one adds a few words to your prompt. Here is what they do to the same shot.</p>
+                </section>
+                <section class="film-end">
+                    <h2 data-ts="filmEndTitle">Pictures, clips and sound in one place</h2>
+                    <ul>
+                        <li><strong data-ts="studioKindImage">Image</strong><span data-ts="studioKindImageLead">Pictures from a description, or edits to one you add.</span></li>
+                        <li><strong data-ts="studioKindVideo">Video</strong><span data-ts="studioKindVideoLead">Short clips with the camera moves you choose.</span></li>
+                        <li><strong data-ts="studioKindAudio">Audio</strong><span data-ts="studioKindAudioLead">Voiceovers, sound effects and music.</span></li>
+                    </ul>
+                    <p data-ts="studioInvite">Studio is opening by invitation first.</p>
+                    <a class="studio-primary" href="/" data-ts="filmChat">Open the chat</a>
+                </section>
+            </div>
         </div>
     </main>
 </body>

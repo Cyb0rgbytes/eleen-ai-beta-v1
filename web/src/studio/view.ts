@@ -1,7 +1,6 @@
 /**
- * The Studio page's two states: the teaser for everyone, and the studio for
- * allow-listed accounts. The server decides which: a 404 from
- * /api/media/studio is the teaser, so nothing here can open Studio to anyone.
+ * The studio, for allow-listed accounts only (access.ts). Everyone else gets
+ * the public page (public.ts).
  *
  * The studio is a create panel (Image, Video and Audio tabs) beside a grid
  * of the person's creations, which the server lists.
@@ -15,28 +14,11 @@ import { t } from "../i18n";
 import { ts } from "../i18n/studio";
 import { icon } from "../ui/icons";
 import type { StudioKey } from "../i18n/studio";
+import { loadStudio, type StudioModel, type StudioState } from "./access";
 import { MODEL_LEADS, CAMERA_MOVES, IDEAS, KINDS, modelBadge, PROMPT_MAX, promptLimit, withCamera, type StudioKind } from "./catalog";
 import { createStudioChat, type Proposal } from "./chat";
 import { createGallery, type Creation, type CreationKind, type CreationStatus } from "./gallery";
 import { addToHistory, readHistory, removeFromHistory } from "./history";
-
-export interface StudioModel {
-	id: string;
-	label: string;
-	credits: number;
-	kind: CreationKind;
-	/** Aspect ratios the model offers, the default first. */
-	aspects?: string[];
-	/** Voices the model reads with, the default first. */
-	voices?: { id: string; label: string }[];
-	/** The model's own prompt limit, where it has one. */
-	maxChars?: number;
-}
-
-export interface StudioState {
-	models: StudioModel[];
-	balance: number;
-}
 
 interface Job {
 	id: string;
@@ -115,38 +97,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
 	if (className) node.className = className;
 	if (text !== undefined) node.textContent = text;
 	return node;
-}
-
-export async function loadStudio(): Promise<StudioState | null> {
-	try {
-		return (await (await request("/api/media/studio", { auth: true })).json()) as StudioState;
-	} catch (error) {
-		if (error instanceof ApiError && (error.status === 404 || error.kind === "unauthorized")) return null;
-		throw error;
-	}
-}
-
-export function renderTeaser(root: HTMLElement): void {
-	const hero = el("div", "studio-teaser");
-	const kinds = el("ul", "studio-teaser-kinds");
-	for (const kind of KINDS) {
-		const item = el("li", "studio-teaser-kind");
-		const glyph = el("span", "studio-teaser-glyph");
-		glyph.append(icon(kind.icon));
-		item.append(glyph, el("strong", undefined, ts(kind.label)), el("span", undefined, ts(kind.lead)));
-		kinds.append(item);
-	}
-	const back = el("a", "studio-secondary", ts("studioBack"));
-	back.href = "/";
-	hero.append(
-		el("span", "studio-badge", ts("studioSoon")),
-		el("h1", "studio-hero-title", ts("studioTitle")),
-		el("p", "studio-lead", ts("studioTeaser")),
-		kinds,
-		el("p", "studio-fine", ts("studioInvite")),
-		back,
-	);
-	root.replaceChildren(hero);
 }
 
 /** Draws the studio into `root`, and returns what stops its timers. */

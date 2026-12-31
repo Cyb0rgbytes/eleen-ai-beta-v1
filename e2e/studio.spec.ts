@@ -62,10 +62,127 @@ async function studio(page: Page, outcome: "succeeded" | "failed" | "teaser" = "
 	return { starts, deletes };
 }
 
-test("an account outside the allow-list sees the teaser", async ({ page }) => {
+/** Our own pixels, not the still behind them: the film has drawn its first frame. */
+const filmReady = (page: Page) => expect(page.locator(".public.is-ready .film-canvas")).toBeAttached({ timeout: 30_000 });
+
+test("an account outside the allow-list sees the public page, with nothing to buy or generate", async ({ page }) => {
+	const errors: string[] = [];
+	page.on("pageerror", (error) => errors.push(error.message));
 	await studio(page, "teaser");
 	await expect(page.getByText("Coming soon", { exact: true })).toBeVisible();
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Move the camera with words");
+	await filmReady(page);
 	await expect(page.getByRole("tablist")).toHaveCount(0);
+	await expect(page.getByRole("textbox")).toHaveCount(0);
+	await expect(page.getByRole("button", { name: /generate/i })).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
+test("the film's buttons go to their move, and the last one leads to the demo", async ({ page }) => {
+	await studio(page, "teaser");
+	await filmReady(page);
+	await page.evaluate(() => window.scrollTo(0, window.innerHeight));
+	const moves = page.getByRole("navigation", { name: "Camera" });
+	await moves.getByRole("button", { name: "Crane up" }).click();
+	await expect(moves.getByRole("button", { name: "Crane up" })).toHaveAttribute("aria-current", "true");
+	await expect(page.locator(".film-prompt")).toContainText("Camera: crane shot rising upward.");
+	await page.getByRole("button", { name: "Try the camera" }).click();
+	await expect(page.getByRole("heading", { name: "Pick a camera move" })).toBeFocused();
+	await expect(page.locator(".demo-stage canvas")).toBeVisible();
+});
+
+test("the demo changes move by keyboard, plays and pauses", async ({ page }) => {
+	await studio(page, "teaser");
+	await filmReady(page);
+	await page.getByRole("button", { name: "Try the camera" }).click();
+	const orbit = page.getByRole("radio", { name: "Orbit" });
+	await expect(orbit).toBeChecked();
+	await orbit.press("ArrowRight");
+	await expect(page.getByRole("radio", { name: "Crane up" })).toBeChecked();
+	await expect(page.getByRole("img", { name: /camera move: Crane up/ })).toBeVisible();
+	await expect(page.locator(".demo-added")).toContainText("Camera: crane shot rising upward.");
+	const slider = page.getByRole("slider", { name: "Position in the move" });
+	// Reduced motion: it rests until asked to play.
+	const resting = await slider.inputValue();
+	await page.waitForTimeout(300);
+	expect(await slider.inputValue()).toBe(resting);
+	await page.locator(".demo").getByRole("button", { name: "Play motion" }).click();
+	await expect.poll(() => slider.inputValue()).not.toBe(resting);
+	await page.locator(".demo").getByRole("button", { name: "Pause motion" }).click();
+	const paused = await slider.inputValue();
+	await page.waitForTimeout(300);
+	expect(await slider.inputValue()).toBe(paused);
+});
+
+test("losing the graphics mid-film leaves the same move in a readable list", async ({ page }) => {
+	await studio(page, "teaser");
+	await filmReady(page);
+	await page.evaluate(() => window.scrollTo(0, window.innerHeight * 3.3));
+	await expect(page.locator('.film-stop[aria-current="true"]')).toHaveText("Orbit");
+	await page.evaluate(() => document.querySelector<HTMLCanvasElement>(".film-canvas")!.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
+	await expect(page.locator(".is-live")).toHaveCount(0);
+	await expect(page.getByRole("heading", { name: "Orbit" })).toBeInViewport();
+	await expect(page.locator(".film-moves").getByText("Camera: smooth orbit around the subject.")).toBeVisible();
+	await expect(page.locator(".demo")).toBeHidden();
+});
+
+test.describe("with motion", () => {
+	test.use({ reducedMotion: "no-preference" });
+
+	test("pausing the film stops the picture", async ({ page }) => {
+		await studio(page, "teaser");
+		await filmReady(page);
+		await page.evaluate(() => {
+			const counted = window as unknown as { draws: number };
+			counted.draws = 0;
+			const draw = WebGL2RenderingContext.prototype.drawElements;
+			WebGL2RenderingContext.prototype.drawElements = function (...args) {
+				counted.draws++;
+				return draw.apply(this, args);
+			};
+		});
+		const draws = () => page.evaluate(() => (window as unknown as { draws: number }).draws);
+		await expect.poll(draws).toBeGreaterThan(2);
+		await page.locator(".film-pause").click();
+		await page.waitForTimeout(200);
+		const rested = await draws();
+		await page.waitForTimeout(400);
+		expect(await draws()).toBe(rested);
+	});
+});
+
+test("someone who has used the studio never sees the film while it loads", async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem("eleenai.studio.history", '[{"id":"x"}]'));
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => (answer = resolve));
+	await page.route("**/api/media/studio", async (route) => {
+		await held;
+		await route.fallback();
+	});
+	const opened = studio(page);
+	await expect(page.locator(".studio-back-link")).toBeVisible();
+	await expect(page.getByText("Coming soon")).toBeHidden();
+	answer();
+	await opened;
+	await expect(page.getByRole("tablist")).toBeVisible();
+	await expect(page.locator(".film")).toHaveCount(0);
+});
+
+test("Studio stays dark for a reader who chose light, and keeps their choice", async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem("eleen.theme", "light"));
+	await studio(page, "teaser");
+	await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+	expect(await page.evaluate(() => localStorage.getItem("eleen.theme"))).toBe("light");
+});
+
+test("the public page mirrors in Arabic and fits a 390 px phone", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.addInitScript(() => localStorage.setItem("eleen.lang", "ar"));
+	await studio(page, "teaser");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("حرّك الكاميرا بالكلمات");
+	const right = await page.getByRole("heading", { level: 1 }).evaluate((h) => window.innerWidth - h.parentElement!.getBoundingClientRect().right);
+	expect(right).toBeLessThan(40);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 test("arrow keys select Image, Video and Audio and switch the model choices", async ({ page }) => {

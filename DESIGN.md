@@ -262,6 +262,21 @@ A ghost button with the export glyph at the inline-start of the auth plate, befo
 
 Print (`styles/print.css`) is the conversation alone in dark ink on white, whatever the screen theme: no scene, scrim, sidebar, composer, auth plate, toasts or per-message controls, a title and date heading added for the print, and page breaks between blocks rather than inside a paragraph or code block. Bubbles keep `dir="auto"`, and the print waits for Noto Sans Arabic when the page has Arabic text.
 
+### Studio's public page (2027-01)
+
+`/studio` for everyone who isn't invited. `web/studio.html` is a complete, readable page: a still of a diver in a flooded library, the six camera moves as a list, and a closing section. Where the browser can draw it, that same content becomes a scroll film: the picture stays put, scrolling moves a camera through it one move at a time, and a prompt bar types the exact words each move adds (`CAMERA_MOVES` in `catalog.ts`). A demo under it plays the six moves on the same scene. It is labelled "Demo", and the page has no prompt field, Generate button, model or price.
+
+The page falls back to the list without WebGL, with data saver on, when the graphics context is lost, or when the lowest sharpness still runs under 20 frames a second. Reduced motion keeps the film as one still pose for each move, with no typing and no light.
+
+Exceptions, for `/studio` only:
+
+1. **Dark only.** `data-theme-lock` on `<html>`; the reader's saved theme is left alone.
+2. **Display type** may exceed `--fs-2xl` and go up to weight 700.
+3. **Continuous motion** is allowed in the film, the demo and a running creation. Film and demo each have a pause button, and nothing is drawn while paused or in a hidden tab. Film captions follow the scroll position, not `--ease`.
+4. **Its own layers** inside the film, in document order without `z-index`: still, canvas, shade, text, controls, light. The page's header is `z-index: 1` over the film.
+
+The picture and its shading are physical. In Arabic the text and controls mirror and the diver moves to the other side of the frame. Camera words stay English and left to right, since that is what the model receives. The scene lives in `web/src/studio/film/`; its limits (60 KB of our script, 400 KB of pictures) are checked by `scripts/check-bundle-size.mjs`.
+
 ### Toasts
 
 Bottom inline-end, `--surface-solid`, one line, auto-dismiss at 4s with a visible dismiss control. Icons from the inline SVG set, never emoji glyphs; the mojibake incident came from a `charset` header, but emoji in UI strings is not worth the risk in either case.

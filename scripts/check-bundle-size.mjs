@@ -7,9 +7,12 @@
  * scripts (Clerk, the Spline viewer) are excluded: they are not ours to
  * size, and DESIGN.md tracks them separately.
  *
+ * Studio's public page has its own limits: 60 KB of our JavaScript with the
+ * film's scene, and 400 KB for the film's pictures.
+ *
  *   node scripts/check-bundle-size.mjs [budgetKB]
  */
-import { readFileSync, existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 
@@ -45,6 +48,27 @@ for (const [ref, gz] of rows) console.log(`${(gz / 1024).toFixed(1).padStart(7)}
 console.log(`${(total / 1024).toFixed(1).padStart(7)} KB  total initial JS (gzip), budget ${budgetKB} KB`);
 
 if (total > budgetKB * 1024) {
+	console.error("Over budget.");
+	process.exit(1);
+}
+
+// ── Studio's public page ────────────────────────────────────────────────
+const SCRIPT_KB = 60;
+const PICTURES_KB = 400;
+const studio = readFileSync(join(dist, "studio.html"), "utf8");
+const assets = readdirSync(join(dist, "assets"));
+const scripts = [...studio.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="\/(assets\/[^"]+\.js)"/g)].map((m) => m[1]);
+const scene = assets.find((name) => /^scene-[\w-]+\.js$/.test(name));
+const pictures = assets.filter((name) => /^(plate|diver|depth|poster|static|dolly|orbit|crane|handheld|fpv)-[\w-]+\.(webp|png)$/.test(name));
+if (!scene || pictures.length !== 10) {
+	console.error("Studio's film is not in the build as expected: a scene chunk and ten pictures.");
+	process.exit(2);
+}
+const scriptKB = [...scripts, `assets/${scene}`].reduce((sum, file) => sum + gzipSync(readFileSync(join(dist, file))).length, 0) / 1024;
+const picturesKB = pictures.reduce((sum, name) => sum + statSync(join(dist, "assets", name)).size, 0) / 1024;
+console.log(`${scriptKB.toFixed(1).padStart(7)} KB  Studio's public page JS (gzip), budget ${SCRIPT_KB} KB`);
+console.log(`${picturesKB.toFixed(1).padStart(7)} KB  Studio's film pictures, budget ${PICTURES_KB} KB`);
+if (scriptKB > SCRIPT_KB || picturesKB > PICTURES_KB) {
 	console.error("Over budget.");
 	process.exit(1);
 }

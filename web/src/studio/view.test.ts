@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadStudio, renderStudio, renderTeaser } from "./view";
+import { loadStudio } from "./access";
+import { renderStudio } from "./view";
 import { HISTORY_LIMIT, addToHistory, readHistory } from "./history";
 import { modelBadge, promptLimit, withCamera, PROMPT_MAX, elapsed } from "./catalog";
 import { safeClipUrl } from "./gallery";
@@ -73,20 +74,8 @@ async function submit(prompt = "A kitten") {
 const tab = (name: string) => root.querySelector(`#studio-tab-${name}`) as HTMLButtonElement;
 const posts = (mock: ReturnType<typeof stubFetch>) => mock.mock.calls.filter(([, init]) => init?.method === "POST");
 
-describe("the teaser", () => {
-	it("says coming soon and shows the three kinds, with nothing to buy and no generator", () => {
-		renderTeaser(root);
-		expect(root.textContent).toContain("Coming soon");
-		expect(root.textContent).toContain("Image");
-		expect(root.textContent).toContain("Video");
-		expect(root.textContent).toContain("Audio");
-		expect(root.querySelector("form")).toBeNull();
-		expect(root.textContent).not.toMatch(/credit|price|\$|buy/i);
-	});
-});
-
 describe("loadStudio", () => {
-	it("treats a 404 and a signed-out answer as the teaser", async () => {
+	it("treats a 404 and a signed-out answer as not invited", async () => {
 		stubFetch(() => json({}, 404));
 		expect(await loadStudio()).toBeNull();
 		stubFetch(() => json({}, 401));

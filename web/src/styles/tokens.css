@@ -106,6 +106,17 @@
 	--sweep: linear-gradient(90deg, transparent, rgb(0 229 255 / 0.95), rgb(108 99 255 / 0.95), transparent);
 	--sweep-glow: 0 0 12px rgb(0 229 255 / 0.6);
 
+	/* Studio's film (DESIGN.md "Studio"). Studio is dark only, so light has none. */
+	--film-bg: #04060c;
+	--film-shade-rgb: 5 4 26;
+	--film-text: #d5d3f3;
+	--film-plate: rgb(13 11 42 / 0.72);
+	--film-plate-line: rgb(163 161 207 / 0.22);
+	--film-light: #eef5ff;
+	--film-bloom: #8d86ff;
+	--film-words: linear-gradient(90deg, #8d86ff, var(--accent-2));
+	--glow-stage: 0 0 140px -30px rgb(99 91 246 / 0.5), 0 40px 90px -40px rgb(0 0 0);
+
 	/* Syntax colours for code blocks */
 	--tok-comment: #7d81a8;
 	--tok-keyword: #b39dff;
