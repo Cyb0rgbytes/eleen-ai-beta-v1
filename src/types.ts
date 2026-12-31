@@ -50,6 +50,13 @@ export interface Env {
 	FAL_KEY?: string;
 
 	/**
+	 * The owner's ElevenLabs key, for Studio's paid audio only
+	 * (src/media/elevenlabs.ts). Set via `wrangler secret put ELEVENLABS_API_KEY`.
+	 * Unset, Studio doesn't offer the ElevenLabs models at all.
+	 */
+	ELEVENLABS_API_KEY?: string;
+
+	/**
 	 * Private R2 bucket (`eleen-media`) for generated clips. Separate from
 	 * UPLOADS so "Delete all conversations" can't remove paid media.
 	 */

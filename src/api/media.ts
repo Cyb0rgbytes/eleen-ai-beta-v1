@@ -1,6 +1,7 @@
 /**
- * Studio's routes: image and video generation for allow-listed users. Paid
- * models go through fal with credits; Flux Schnell is free, as in the chat.
+ * Studio's routes: image, video and audio generation for allow-listed users.
+ * Paid images and clips go through fal, paid audio through ElevenLabs, both
+ * for credits. Flux Schnell and the Aura voice are free, as in the chat.
  *
  * These are separate from /api/image/generate on purpose. That route is free,
  * open to guests, and fired by the chat on the model's say-so; nothing here
@@ -22,7 +23,8 @@ import { gatewayOptions } from "../ai/gateway";
 import { MEDIA_FILE_PREFIX, signMediaUrl, verifyMediaUrl } from "../media/signed";
 import { imageObjectKey } from "../db/media-items";
 import { moderatePrompt } from "../media/moderation";
-import { mediaModel, publicModels, type MediaKind, type MediaModel } from "../media/registry";
+import { isAvailable, mediaModel, publicModels, type MediaKind, type MediaModel } from "../media/registry";
+import { ElevenLabsError, elevenLabsAudio } from "../media/elevenlabs";
 
 const JSON_HEADERS = { "content-type": "application/json", "cache-control": "no-store" };
 
@@ -38,6 +40,8 @@ const MAX_CLIP_BYTES = 64 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 /** What an image may be stored as, and its file extension. */
 const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+/** Far above 30 s of 128 kbps MP3. */
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 /** A page of the creations list. */
 const LIST_LIMIT = 48;
 
@@ -169,7 +173,7 @@ export async function sweepMediaJobs(env: Env, now = Date.now()): Promise<number
 /** What the Studio page needs to draw itself. A 404 for anyone not allow-listed. */
 export async function handleStudio(_request: Request, env: Env, _ctx: ExecutionContext, userId: string): Promise<Response> {
 	if (!canUseStudio(env, userId)) return notFound();
-	return reply(200, { models: publicModels(), balance: await balance(env.DB, userId) });
+	return reply(200, { models: publicModels(env), balance: await balance(env.DB, userId) });
 }
 
 /** The aspect ratio to send, or null when the client asked for one the model doesn't offer. */
@@ -180,23 +184,48 @@ function aspectFor(model: MediaModel, options: unknown): string | null | undefin
 	return typeof asked === "string" && model.aspects.includes(asked) ? asked : null;
 }
 
-/**
- * Flux Schnell on Workers AI: free, so no credits or spend move. The image is
- * stored like a paid one, and the job row is written already finished.
- */
-async function generateFree(env: Env, userId: string, id: string, model: MediaModel, prompt: string): Promise<Response> {
-	let bytes: Uint8Array;
-	try {
-		const result = (await env.AI.run(model.endpoint as "@cf/black-forest-labs/flux-1-schnell", { prompt, ...model.input }, gatewayOptions(env, { route: "image", model: model.endpoint }))) as { image?: unknown };
-		if (typeof result.image !== "string") throw new Error("No image");
-		bytes = Uint8Array.from(atob(result.image), (c) => c.charCodeAt(0));
-		if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES) throw new Error("Image size is out of range");
-	} catch (error) {
-		console.error("Free image failed:", error instanceof Error ? error.message : "unknown");
-		return reply(502, { error: "The image could not be made. Try again.", reason: "generate-failed" });
+/** The voice to send, or null when the client asked for one the model doesn't offer. */
+function voiceFor(model: MediaModel, options: unknown): string | null | undefined {
+	if (!model.voices) return undefined;
+	const asked = options && typeof options === "object" ? (options as Record<string, unknown>).voice : undefined;
+	if (asked === undefined) return model.voices[0]!.id;
+	return typeof asked === "string" && model.voices.some((v) => v.id === asked) ? asked : null;
+}
+
+/** Run a Workers AI model and return its output: Flux's PNG, or Aura's MP3. */
+async function runWorkersAi(env: Env, model: MediaModel, prompt: string, voice: string | undefined): Promise<{ bytes: Uint8Array; contentType: string; extension: string }> {
+	if (model.kind === "audio") {
+		const upstream = await env.AI.run(
+			model.endpoint as "@cf/deepgram/aura-1",
+			{ text: prompt, speaker: voice, ...model.input } as never,
+			{ ...gatewayOptions(env, { route: "speak", model: model.endpoint }), returnRawResponse: true },
+		);
+		if (!(upstream instanceof Response) || !upstream.ok) throw new Error("Speech failed");
+		const bytes = new Uint8Array(await upstream.arrayBuffer());
+		if (bytes.byteLength === 0 || bytes.byteLength > MAX_AUDIO_BYTES) throw new Error("Audio size is out of range");
+		return { bytes, contentType: "audio/mpeg", extension: "mp3" };
 	}
-	const key = `u/${userId}/${id}.png`;
-	await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "image/png" } });
+	const result = (await env.AI.run(model.endpoint as "@cf/black-forest-labs/flux-1-schnell", { prompt, ...model.input }, gatewayOptions(env, { route: "image", model: model.endpoint }))) as { image?: unknown };
+	if (typeof result.image !== "string") throw new Error("No image");
+	const bytes = Uint8Array.from(atob(result.image), (c) => c.charCodeAt(0));
+	if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES) throw new Error("Image size is out of range");
+	return { bytes, contentType: "image/png", extension: "png" };
+}
+
+/**
+ * Flux Schnell and Aura on Workers AI: free, so no credits or spend move. The
+ * output is stored like a paid one, and the job row is written already finished.
+ */
+async function generateFree(env: Env, userId: string, id: string, model: MediaModel, prompt: string, voice: string | undefined): Promise<Response> {
+	let output: Awaited<ReturnType<typeof runWorkersAi>>;
+	try {
+		output = await runWorkersAi(env, model, prompt, voice);
+	} catch (error) {
+		console.error("Free generation failed:", error instanceof Error ? error.message : "unknown");
+		return reply(502, { error: "This could not be made. Try again.", reason: "generate-failed" });
+	}
+	const key = `u/${userId}/${id}.${output.extension}`;
+	await env.MEDIA.put(key, output.bytes, { httpMetadata: { contentType: output.contentType } });
 	const now = Date.now();
 	await env.DB.prepare(
 		"INSERT INTO media_jobs (id, user_id, model, prompt, status, credits, cost_micros, spend_day, r2_key, created_at, finished_at) VALUES (?1, ?2, ?3, ?4, 'succeeded', 0, 0, ?5, ?6, ?7, ?7)",
@@ -227,8 +256,14 @@ export async function handleGenerate(request: Request, env: Env, _ctx: Execution
 	const id = body.id.toLowerCase();
 	// Nothing is charged at a price the person didn't see.
 	if (body.quotedCredits !== model.credits) return reply(409, { error: "The price has changed.", reason: "price-changed", credits: model.credits });
+	if (!isAvailable(model, env)) return reply(503, { error: "This model isn't available yet.", reason: "model-unavailable" });
+	if (model.maxChars && prompt.length > model.maxChars) {
+		return reply(422, { error: `This model takes at most ${model.maxChars} characters.`, reason: "prompt-too-long" });
+	}
 	const aspect = aspectFor(model, body.options);
 	if (aspect === null) return reply(422, { error: "Unknown aspect ratio.", reason: "bad-option" });
+	const voice = voiceFor(model, body.options);
+	if (voice === null) return reply(422, { error: "Unknown voice.", reason: "bad-option" });
 
 	const existing = await env.DB.prepare("SELECT * FROM media_jobs WHERE id = ?1").bind(id).first<JobRow>();
 	if (existing) return existing.user_id === userId ? reply(200, await jobView(env, existing)) : notFound();
@@ -238,7 +273,7 @@ export async function handleGenerate(request: Request, env: Env, _ctx: Execution
 	if (moderation.outcome === "blocked") return reply(403, { error: "This prompt isn't allowed in Studio. No credits were used.", reason: "blocked" });
 	if (moderation.outcome === "unavailable") return reply(503, { error: "Studio can't check prompts right now. Try again shortly.", reason: "moderation-unavailable" });
 
-	if (model.provider === "workers-ai") return generateFree(env, userId, id, model, prompt);
+	if (model.provider === "workers-ai") return generateFree(env, userId, id, model, prompt, voice);
 
 	const day = spendDay();
 	if (!(await reserveSpend(env.DB, parseCeiling(env.STUDIO_DAILY_SPEND_MICROS), model.costMicros, day))) {
@@ -269,6 +304,8 @@ export async function handleGenerate(request: Request, env: Env, _ctx: Execution
 	}
 	const job = (await getJob(env.DB, id, userId)) as JobRow;
 
+	if (model.provider === "elevenlabs") return generateAudio(env, job, model, prompt, voice);
+
 	try {
 		const submitted = await submitFal(env, model.endpoint, { prompt, ...model.input, ...(aspect ? { aspect_ratio: aspect } : {}) });
 		await env.DB.prepare("UPDATE media_jobs SET request_id = ?2, status_url = ?3, response_url = ?4 WHERE id = ?1")
@@ -287,6 +324,35 @@ export async function handleGenerate(request: Request, env: Env, _ctx: Execution
 	}
 
 	return reply(202, await jobView(env, (await getJob(env.DB, id, userId)) as JobRow));
+}
+
+/**
+ * Paid audio from ElevenLabs, made while the request waits. The job is held
+ * and recorded first, as for fal, so the sweep can refund it if this Worker
+ * stops before the end.
+ */
+async function generateAudio(env: Env, job: JobRow, model: MediaModel, prompt: string, voice: string | undefined): Promise<Response> {
+	let bytes: ArrayBuffer;
+	try {
+		bytes = await elevenLabsAudio(env, model, prompt, voice);
+		if (bytes.byteLength === 0 || bytes.byteLength > MAX_AUDIO_BYTES) throw new ElevenLabsError("Audio size is out of range", null);
+	} catch (error) {
+		console.error("Audio failed:", error instanceof Error ? error.message : "unknown");
+		// ElevenLabs refused it, so nothing ran. Anything else may have been billed.
+		const refused = error instanceof ElevenLabsError && error.status !== null && error.status < 500;
+		await failJob(env, job, !refused);
+		if (error instanceof ElevenLabsError && (error.status === 401 || error.status === 403)) {
+			return reply(503, { error: "Studio is unavailable right now.", reason: "provider-locked" });
+		}
+		return reply(502, { error: "This could not be made. Your credits were returned.", reason: "generate-failed" });
+	}
+	const key = `u/${job.user_id}/${job.id}.mp3`;
+	await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "audio/mpeg" } });
+	const row = await env.DB.prepare("UPDATE media_jobs SET status = 'succeeded', r2_key = ?2, finished_at = ?3 WHERE id = ?1 AND status = 'running' RETURNING id")
+		.bind(job.id, key, Date.now())
+		.first();
+	if (row) await settle(env.DB, job.id);
+	return reply(200, await jobView(env, (await getJob(env.DB, job.id, job.user_id)) as JobRow));
 }
 
 /** The first Studio page's name for the same route. */
