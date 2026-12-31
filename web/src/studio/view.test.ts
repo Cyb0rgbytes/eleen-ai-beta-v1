@@ -141,7 +141,7 @@ describe("the studio", () => {
 
 	it("turns the card into a playable clip when the job finishes, and opens its details", async () => {
 		stubFetch((url) => {
-			if (url.includes("/api/media/jobs/")) return json({ status: "succeeded", videoUrl: "/api/media/file/x?sig=y" });
+			if (url.includes("/api/media/jobs/")) return json({ status: "succeeded", videoUrl: "/api/media/file/x?exp=1900000000&sig=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" });
 			if (url.includes("/api/media/studio")) return json({ ...state, balance: 945 });
 			return json({ id: "x", status: "running" }, 202);
 		});
@@ -161,7 +161,7 @@ describe("the studio", () => {
 
 	it("keeps the clip list across a reload and asks the server for each one", async () => {
 		addToHistory({ id: "job-1", prompt: "Old clip", model: "H3 Max", credits: 110, createdAt: 1 });
-		const mock = stubFetch(() => json({ status: "succeeded", videoUrl: "/api/media/file/job-1?sig=z" }));
+		const mock = stubFetch(() => json({ status: "succeeded", videoUrl: "/api/media/file/job-1?exp=1900000000&sig=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }));
 		stop = renderStudio(root, state);
 		await vi.waitFor(() => expect(String(mock.mock.calls[0]?.[0])).toContain("/api/media/jobs/job-1"));
 		await vi.waitFor(() => expect(root.querySelector("button.studio-card.is-done")).not.toBeNull());
@@ -228,7 +228,10 @@ describe("catalog and history", () => {
 	});
 
 	it("accepts only same-origin media URLs", () => {
-		expect(safeClipUrl("/api/media/file/a?sig=b")).toBe("/api/media/file/a?sig=b");
+		const good = "/api/media/file/a?exp=1900000000&sig=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+		expect(safeClipUrl(good)).toBe(good);
+		expect(safeClipUrl("/api/media/file/a?sig=b")).toBeNull();
+		expect(safeClipUrl(good + "&x=<script>")).toBeNull();
 		expect(safeClipUrl("https://evil.example/api/media/file/a")).toBeNull();
 		expect(safeClipUrl("javascript:alert(1)")).toBeNull();
 		expect(safeClipUrl("/elsewhere")).toBeNull();

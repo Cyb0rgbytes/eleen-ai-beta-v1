@@ -41,16 +41,16 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
 	return node;
 }
 
-/** Only our own signed media route can be a clip's source. */
+/**
+ * Only our own signed media route can be a clip's source, in the exact shape
+ * src/media/signed.ts makes: /api/media/file/<job id>?exp=<seconds>&sig=<hex>.
+ * The whole string must match, so nothing else can ride along in it.
+ */
+const CLIP_URL = /^\/api\/media\/file\/([0-9A-Za-z-]{1,64})\?exp=(\d{1,12})&sig=([0-9a-f]{64})$/;
+
 export function safeClipUrl(url: string | null): string | null {
-	if (!url) return null;
-	try {
-		const parsed = new URL(url, window.location.origin);
-		if (parsed.origin !== window.location.origin || !parsed.pathname.startsWith("/api/media/")) return null;
-		return parsed.pathname + parsed.search;
-	} catch {
-		return null;
-	}
+	if (typeof url !== "string" || !CLIP_URL.test(url)) return null;
+	return url;
 }
 
 /** A prompt in its own direction: an English prompt stays LTR on the Arabic page. */
