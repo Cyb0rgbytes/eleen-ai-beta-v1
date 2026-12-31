@@ -171,9 +171,9 @@
 		"HOST_SPLIT": "on",
 		// Page counts, error reports and email (docs/INTEGRATIONS.md). The first two
 		// are public by design; empty means off. RESEND_API_KEY is a secret.
-		"POSTHOG_KEY": "",
+		"POSTHOG_KEY": "phc_CWkxV7szoMb4wehaA7BpndK8FfF99tXAjboh8goUb7Ap",
 		"POSTHOG_HOST": "https://eu.i.posthog.com",
-		"SENTRY_DSN": "",
+		"SENTRY_DSN": "https://0babef3564a29ea8e3258831a072cac0@o4512696957992960.ingest.de.sentry.io/4512697161416784",
 		"SENTRY_ENVIRONMENT": "production",
 		"EMAIL_FROM": "EleenAI <hello@mail.eleenai.xyz>",
 		"EMAIL_REPLY_TO": "security@eleenai.xyz",

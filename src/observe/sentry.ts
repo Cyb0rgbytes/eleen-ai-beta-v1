@@ -8,7 +8,7 @@
  * category off).
  */
 import * as Sentry from "@sentry/cloudflare";
-import type { RelayEnv } from "./relay";
+import { isLocal, type RelayEnv } from "./relay";
 import { scrubEvent } from "./scrub";
 
 export function sentryOptions(env: RelayEnv): Sentry.CloudflareOptions {
@@ -49,7 +49,7 @@ export function withErrorReports<E extends RelayEnv>(handler: { fetch: Fetch<E>;
 		scheduled: (controller, env, ctx) => scheduled?.(controller, env, ctx),
 	} as ExportedHandler<E>) as unknown as { fetch: Fetch<E>; scheduled: Scheduled<E> };
 	return {
-		fetch: (request: Request, env: E, ctx: ExecutionContext) => (env.SENTRY_DSN ? reported : handler).fetch(request, env, ctx),
+		fetch: (request: Request, env: E, ctx: ExecutionContext) => (env.SENTRY_DSN && !isLocal(request.url) ? reported : handler).fetch(request, env, ctx),
 		scheduled: (controller: ScheduledController, env: E, ctx: ExecutionContext) =>
 			env.SENTRY_DSN ? reported.scheduled(controller, env, ctx) : scheduled?.(controller, env, ctx),
 	};
