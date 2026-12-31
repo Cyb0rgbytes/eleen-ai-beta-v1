@@ -1,0 +1,410 @@
+/*
+ * A shared chat (web/share.html): a reading page, not the app. One column,
+ * the reader's own theme, no scene. The person's turns sit in a quiet tinted
+ * block at the inline-end; replies run the full measure like an article.
+ * Logical properties only, so Arabic mirrors by dir="rtl" on <html>.
+ */
+@import "./fonts.css";
+@import "./tokens.css";
+@import "./base.css";
+
+:root {
+	--measure: 46rem;
+}
+
+.share-bar,
+.shared-chat,
+.share-foot {
+	inline-size: 100%;
+	max-inline-size: var(--measure);
+	margin-inline: auto;
+}
+
+/* ── Top bar ─────────────────────────────────────────────────────────── */
+
+.share-bar,
+.share-bar nav {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-2);
+}
+
+.share-logo img {
+	display: block;
+	block-size: 36px;
+	inline-size: auto;
+	filter: var(--logo-shadow);
+}
+
+.share-bar nav {
+	font-size: var(--fs-sm);
+}
+
+#share-lang {
+	padding: 0.5rem;
+	color: var(--text-dim);
+	text-decoration: none;
+}
+
+#share-lang:hover {
+	color: var(--text);
+	text-decoration: underline;
+}
+
+.share-start {
+	display: inline-block;
+	padding: 0.55rem 1.1rem;
+	font: inherit;
+	font-size: var(--fs-sm);
+	font-weight: 500;
+	white-space: nowrap;
+	text-decoration: none;
+	color: var(--on-accent);
+	background: var(--accent);
+	border: none;
+	border-radius: var(--r-pill);
+	transition: background-color var(--dur-state) var(--ease);
+}
+
+.share-start:hover {
+	background: var(--accent-hover);
+}
+
+/* ── The chat ────────────────────────────────────────────────────────── */
+
+.shared-chat {
+	min-block-size: 60vh;
+	padding-block: var(--sp-4);
+}
+
+.share-status {
+	color: var(--text-dim);
+}
+
+.shared-head {
+	margin-block-end: var(--sp-4);
+}
+
+.shared-head h1 {
+	font-family: var(--display);
+	font-size: var(--fs-xl);
+	font-weight: 600;
+	line-height: 1.25;
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+	text-wrap: balance;
+}
+
+.shared-head p {
+	margin-block-start: 0.4rem;
+	color: var(--text-dim);
+}
+
+.shared-head .share-start {
+	margin-block-start: var(--sp-3);
+}
+
+.shared-head .shared-date {
+	font-size: var(--fs-sm);
+}
+
+.shared-turn {
+	margin-block: var(--sp-4);
+}
+
+.shared-turn.is-user {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+}
+
+.shared-turn.is-user .shared-body {
+	max-inline-size: min(100%, 36rem);
+	padding: 0.7rem 1rem;
+	background: var(--accent-soft);
+	border: 1px solid var(--line);
+	border-radius: var(--r-md);
+}
+
+.shared-who {
+	margin-block-end: 0.35rem;
+	font-size: var(--fs-sm);
+	font-weight: 600;
+	color: var(--accent-text);
+}
+
+.shared-files {
+	margin-block-start: 0.35rem;
+	font-size: var(--fs-xs);
+	color: var(--text-faint);
+}
+
+.shared-body {
+	line-height: 1.7;
+	overflow-wrap: anywhere;
+}
+
+.shared-body.is-plain {
+	white-space: pre-wrap;
+}
+
+.shared-body :is(p, ul, ol, blockquote, .md-table, .callout, .code-block, .shared-made, hr) {
+	margin-block-end: 0.8rem;
+}
+
+.shared-body > :last-child {
+	margin-block-end: 0;
+}
+
+.shared-body :is(h3, h4, h5) {
+	margin-block: 1.2rem 0.4rem;
+	font-weight: 600;
+	line-height: 1.35;
+	color: var(--text-strong);
+}
+
+.shared-body h3 {
+	font-size: var(--fs-lg);
+}
+
+.shared-body :is(ul, ol) {
+	padding-inline-start: 1.5rem;
+}
+
+.shared-body li {
+	margin-block-end: 0.25rem;
+}
+
+.shared-body strong {
+	font-weight: 600;
+	color: var(--text-strong);
+}
+
+.shared-body a,
+.share-foot a {
+	color: var(--accent-text);
+	text-underline-offset: 3px;
+	text-decoration-color: var(--link-line);
+}
+
+.shared-body blockquote {
+	padding-inline-start: var(--sp-2);
+	color: var(--text-dim);
+	border-inline-start: 3px solid var(--line-strong);
+}
+
+.shared-body hr {
+	border: none;
+	border-block-start: 1px solid var(--line);
+}
+
+.shared-body .md-table {
+	overflow-x: auto;
+}
+
+.shared-body table {
+	border-collapse: collapse;
+	font-size: var(--fs-sm);
+}
+
+.shared-body :is(th, td) {
+	padding: 0.4rem 0.7rem;
+	text-align: start;
+	border: 1px solid var(--line-strong);
+	overflow-wrap: normal;
+}
+
+.shared-body .callout {
+	--callout: var(--accent-text);
+	padding: 0.6rem 0.9rem;
+	background: color-mix(in srgb, var(--callout) 9%, transparent);
+	border-inline-start: 3px solid var(--callout);
+	border-radius: var(--r-sm);
+}
+
+.shared-body .callout[data-kind="tip"] {
+	--callout: var(--ok);
+}
+
+.shared-body .callout[data-kind="warning"] {
+	--callout: var(--warn);
+}
+
+.shared-body .callout-title {
+	font-size: var(--fs-xs);
+	font-weight: 700;
+	color: var(--callout);
+}
+
+.shared-body .callout > :last-child {
+	margin-block-end: 0;
+}
+
+/* ── Code ────────────────────────────────────────────────────────────── */
+
+.shared-body code {
+	padding: 0.1em 0.35em;
+	font-family: var(--font-mono);
+	font-size: 0.88em;
+	background: var(--code-fill);
+	border-radius: var(--r-xs);
+}
+
+.code-block {
+	overflow: hidden;
+	background: var(--surface-code);
+	border: 1px solid var(--line);
+	border-radius: var(--r-sm);
+}
+
+.code-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-1);
+	padding: 0.35rem 0.5rem 0.35rem 1rem;
+	font-size: var(--fs-xs);
+	color: var(--text-dim);
+	border-block-end: 1px solid var(--line);
+	direction: ltr;
+}
+
+.code-lang {
+	font-family: var(--font-mono);
+	overflow-wrap: anywhere;
+}
+
+.code-copy {
+	flex: none;
+	padding: 0.35rem 0.6rem;
+	font: inherit;
+	color: var(--text-dim);
+	background: none;
+	border: none;
+	border-radius: var(--r-xs);
+}
+
+.code-copy:hover {
+	color: var(--text);
+	background: var(--field-hover);
+}
+
+.code-block pre {
+	max-block-size: 32rem;
+	padding: 0.8rem 1rem;
+	overflow: auto;
+	overscroll-behavior-x: contain;
+	font-size: var(--fs-sm);
+	line-height: 1.6;
+	overflow-wrap: normal;
+}
+
+.code-block pre:focus-visible {
+	outline-offset: -2px;
+}
+
+.shared-body pre code {
+	padding: 0;
+	font-size: 1em;
+	background: none;
+}
+
+.tok:is(.tok-comment, .tok-prolog, .tok-doctype, .tok-cdata) {
+	color: var(--tok-comment);
+	font-style: italic;
+}
+
+.tok:is(.tok-keyword, .tok-atrule, .tok-important, .tok-rule) {
+	color: var(--tok-keyword);
+}
+
+.tok:is(.tok-string, .tok-char, .tok-attr-value, .tok-template-string, .tok-regex) {
+	color: var(--tok-string);
+}
+
+.tok:is(.tok-number, .tok-boolean, .tok-constant, .tok-symbol) {
+	color: var(--tok-number);
+}
+
+.tok:is(.tok-function, .tok-function-definition, .tok-method) {
+	color: var(--tok-function);
+}
+
+.tok:is(.tok-class-name, .tok-builtin, .tok-tag, .tok-selector, .tok-namespace) {
+	color: var(--tok-type);
+}
+
+.tok:is(.tok-property, .tok-attr-name, .tok-variable, .tok-parameter) {
+	color: var(--tok-property);
+}
+
+.tok:is(.tok-punctuation, .tok-operator) {
+	color: var(--tok-punct);
+}
+
+/* A document or app the model made: its source, never run here. */
+.shared-made {
+	padding: 0.7rem 1rem;
+	background: var(--field);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--r-md);
+}
+
+.shared-made summary {
+	cursor: pointer;
+}
+
+.shared-made-name {
+	font-weight: 500;
+}
+
+.shared-made-hint {
+	margin-inline-start: var(--sp-1);
+	font-size: var(--fs-sm);
+	color: var(--accent-text);
+}
+
+.shared-made .code-block {
+	margin-block: 0.7rem 0;
+}
+
+/* ── End and footer ──────────────────────────────────────────────────── */
+
+.shared-end {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-2);
+	margin-block-start: calc(var(--sp-4) * 1.5);
+	padding-block-start: var(--sp-3);
+	border-block-start: 1px solid var(--line);
+}
+
+.shared-end h2 {
+	font-size: var(--fs-lg);
+	font-weight: 600;
+	color: var(--text-strong);
+}
+
+.share-foot {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: var(--sp-1) var(--sp-3);
+	padding-block: var(--sp-3);
+	font-size: var(--fs-xs);
+	color: var(--text-faint);
+	border-block-start: 1px solid var(--line);
+}
+
+.share-foot a {
+	margin-inline-end: var(--sp-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.share-start {
+		transition: none;
+	}
+}

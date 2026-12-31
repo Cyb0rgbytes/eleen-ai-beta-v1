@@ -7,9 +7,10 @@
  * the sandboxed frame only (web/src/artifacts/preview.ts).
  */
 import type { ArtifactKind, ParsedArtifact } from "../../../src/shared/artifacts";
-import { t, type MessageKey } from "../i18n";
+import { t } from "../i18n";
 import { icon } from "../ui/icons";
 import type { IconName } from "../ui/icons.data";
+import { KIND_LABEL } from "./kinds";
 
 export const KIND_ICON: Record<ArtifactKind, IconName> = {
 	doc: "file-text",
@@ -20,17 +21,6 @@ export const KIND_ICON: Record<ArtifactKind, IconName> = {
 	website: "globe",
 	app: "app-window",
 	whiteboard: "chalkboard-simple",
-};
-
-export const KIND_LABEL: Record<ArtifactKind, MessageKey> = {
-	doc: "artifactDoc",
-	slides: "artifactSlides",
-	sheet: "artifactSheet",
-	data: "artifactData",
-	design: "artifactDesign",
-	website: "artifactWebsite",
-	app: "artifactApp",
-	whiteboard: "artifactWhiteboard",
 };
 
 /** Show an artifact in the preview panel, loading the panel on first use. */

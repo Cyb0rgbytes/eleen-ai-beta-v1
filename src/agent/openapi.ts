@@ -489,6 +489,17 @@ export const OPENAPI_DOCUMENT = {
 				},
 				required: ["id", "title", "pinned", "folderId", "createdAt", "updatedAt"],
 			},
+			ShareInfo: {
+				type: ["object", "null"],
+				properties: {
+					url: { type: "string", format: "uri" },
+					leafId: { type: "string", format: "uuid", description: "The last message the link shows." },
+					outdated: { type: "boolean", description: "The conversation has moved on, or been renamed, since." },
+					createdAt: { type: "integer" },
+					updatedAt: { type: "integer" },
+				},
+				required: ["url", "leafId", "outdated", "createdAt", "updatedAt"],
+			},
 			ConversationList: {
 				type: "object",
 				properties: {
@@ -1098,6 +1109,52 @@ export const OPENAPI_DOCUMENT = {
 					...NOT_FOUND,
 					...HISTORY_ERRORS,
 				},
+			},
+		},
+		"/api/v1/conversations/{id}/share": {
+			get: {
+				tags: ["history"],
+				operationId: "getConversationShare",
+				summary: "A conversation's public link, or null",
+				security: HISTORY_SECURITY,
+				parameters: [ID_PARAM],
+				responses: {
+					"200": {
+						description: "The link, or null when the conversation is private.",
+						content: { "application/json": { schema: wrapped("share", "ShareInfo") } },
+					},
+					...NOT_FOUND,
+					...HISTORY_ERRORS,
+				},
+			},
+			post: {
+				tags: ["history"],
+				operationId: "shareConversation",
+				summary: "Make a conversation readable by anyone with its link",
+				description:
+					"Publishes the title and the messages up to `leafId`; later messages stay private. Calling it again keeps the link and moves it to the new message.",
+				security: HISTORY_SECURITY,
+				parameters: [ID_PARAM],
+				requestBody: jsonBody({
+					type: "object",
+					properties: {
+						leafId: { type: "string", format: "uuid", description: "The last message to show. The visible branch's when omitted." },
+					},
+				}),
+				responses: {
+					"200": { description: "Shared.", content: { "application/json": { schema: wrapped("share", "ShareInfo") } } },
+					"409": { description: "The conversation is empty, or that reply is still being written." },
+					...NOT_FOUND,
+					...HISTORY_ERRORS,
+				},
+			},
+			delete: {
+				tags: ["history"],
+				operationId: "unshareConversation",
+				summary: "Stop sharing: the link stops working at once",
+				security: HISTORY_SECURITY,
+				parameters: [ID_PARAM],
+				responses: { "204": { description: "Private again." }, ...NOT_FOUND, ...HISTORY_ERRORS },
 			},
 		},
 		"/api/v1/folders": {

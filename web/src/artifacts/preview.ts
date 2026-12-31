@@ -16,7 +16,8 @@ import { t } from "../i18n";
 import { tc } from "../i18n/code";
 import { icon } from "../ui/icons";
 import { showToast } from "../ui/toast";
-import { KIND_ICON, KIND_LABEL } from "./card";
+import { KIND_ICON } from "./card";
+import { KIND_LABEL } from "./kinds";
 
 type View = "preview" | "code";
 

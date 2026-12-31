@@ -7,6 +7,7 @@
  * Only the button is in the initial bundle. Its menu (the sidebar's menu
  * button pattern, sidebar/menu.ts) and the builders load on first click.
  *
+ *   Share link                     saved chats only (web/src/share)
  *   Markdown (.md)
  *   JSON (.json)
  *   JSON, every branch (.json)   saved chats only: edits and regenerations
@@ -51,8 +52,9 @@ export function initExportControl(chat: CurrentChat): void {
 
 	button.addEventListener("click", () => {
 		void Promise.all([import("../sidebar/menu"), import("./actions")]).then(([menu, actions]) => {
-			const saved = Boolean(getHistoryState().conversationId);
+			const saved = getHistoryState().conversationId;
 			menu.toggleMenu(button, button, () => [
+				...(saved ? [{ label: t("chatShare"), onSelect: () => void actions.share(saved) }] : []),
 				{ label: t("exportMarkdown"), onSelect: () => void actions.exportCurrent(chat, "md") },
 				{ label: t("exportJson"), onSelect: () => void actions.exportCurrent(chat, "json") },
 				...(saved ? [{ label: t("exportJsonTree"), onSelect: () => void actions.exportCurrent(chat, "json-tree") }] : []),

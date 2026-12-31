@@ -13,7 +13,8 @@
  */
 import type { ArtifactSummary } from "../../../src/shared/artifacts";
 import type { ConversationSummary } from "../../../src/shared/history";
-import { KIND_ICON as ARTIFACT_ICON, KIND_LABEL as ARTIFACT_LABEL } from "../artifacts/card";
+import { KIND_ICON as ARTIFACT_ICON } from "../artifacts/card";
+import { KIND_LABEL as ARTIFACT_LABEL } from "../artifacts/kinds";
 import type { MediaItem, Project, ScheduledTask } from "../../../src/shared/workspace";
 import { listConversations } from "../history/api";
 import { t, type MessageKey } from "../i18n";

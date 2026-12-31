@@ -1,7 +1,8 @@
 /**
  * Host split (docs/DOMAINS.md). One Worker serves both production hosts:
  *
- *   eleenai.xyz       the landing page and the policies (privacy, terms, cookies)
+ *   eleenai.xyz       the landing page, the policies (privacy, terms, cookies)
+ *                     and shared chats (/s/:token)
  *   app.eleenai.xyz   the chat and Studio
  *
  * The API, MCP, the agent documents and every /.well-known/ file are served
@@ -51,7 +52,12 @@ const BOTH = [
 ];
 
 /** The main domain's own pages, besides "/". */
-const APEX_PAGES = [/^\/(privacy|terms|cookies)(\.html)?$/, /^\/landing(\.html)?$/];
+const APEX_PAGES = [
+	/^\/(privacy|terms|cookies)(\.html)?$/,
+	/^\/landing(\.html)?$/,
+	// Shared chats: apart from the app's origin, which holds the reader's own session.
+	/^\/s\/[^/]+$/,
+];
 
 /** The app's PWA files: on the main domain too, so an old install can update itself. */
 const PWA = [/^\/(sw\.js|manifest\.webmanifest|offline(\.html)?)$/];

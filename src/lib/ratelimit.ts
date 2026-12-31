@@ -129,6 +129,12 @@ export const RULES = {
 		user: { limit: 600, windowSeconds: HOUR },
 		failClosedForGuests: true,
 	},
+	// Opening a shared chat, by anyone. One indexed read, no inference.
+	share: {
+		guest: { limit: 300, windowSeconds: HOUR },
+		user: { limit: 300, windowSeconds: HOUR },
+		failClosedForGuests: false,
+	},
 } satisfies Record<string, BucketRules>;
 
 export type Bucket = keyof typeof RULES;

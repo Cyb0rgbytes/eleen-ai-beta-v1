@@ -106,3 +106,9 @@ export async function printCurrent(chat: CurrentChat): Promise<void> {
 	window.addEventListener("afterprint", cleanup, { once: true });
 	window.print();
 }
+
+/** The Share dialog, for a saved chat. */
+export async function share(conversationId: string): Promise<void> {
+	const { openShareDialog } = await import("../share/dialog");
+	openShareDialog(conversationId);
+}

@@ -6,7 +6,7 @@ The landing page and the chat are served from two hosts by the same Worker (`ele
 
 | Host | Serves |
 |---|---|
-| `eleenai.xyz` | The landing page at `/` (built from `web/landing.html`) and the privacy policy |
+| `eleenai.xyz` | The landing page at `/` (built from `web/landing.html`), the policies, and shared chats at `/s/:token` (`web/share.html`) |
 | `app.eleenai.xyz` | The chat at `/` and Studio at `/studio` |
 | both | The HTTP API (`/api/*`), MCP (`/mcp`), `/.well-known/*`, `/docs`, the markdown documents (`*.md`), `sitemap.xml`, `robots.txt` |
 | `www.eleenai.xyz` | 308 to `eleenai.xyz` |
