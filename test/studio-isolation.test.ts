@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { MEDIA_MODELS } from "../src/media/registry";
 
 function sources(dir: string): [string, string][] {
 	return readdirSync(dir, { recursive: true, encoding: "utf8" })
@@ -21,6 +22,16 @@ describe("cron triggers", () => {
 		const named = [...source.matchAll(/export const (?:SWEEP|PURGE)_CRON = "([^"]+)"/g)].map((match) => match[1]).sort();
 		expect(crons).toHaveLength(2);
 		expect(crons).toEqual(named);
+	});
+});
+
+describe("Studio's daily ceiling", () => {
+	const ceiling = Number(readFileSync("wrangler.jsonc", "utf8").match(/"STUDIO_DAILY_SPEND_MICROS":\s*"(\d+)"/)?.[1]);
+
+	// A job dearer than the whole ceiling is refused every time, on a model
+	// the picker still offers. The worker tests set their own ceiling.
+	it.each(MEDIA_MODELS.map((model) => [model.id, model.costMicros] as const))("in wrangler.jsonc has room for a %s job", (_id, costMicros) => {
+		expect(ceiling).toBeGreaterThanOrEqual(costMicros);
 	});
 });
 
