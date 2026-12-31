@@ -60,7 +60,7 @@ export default defineConfig({
 		// every asset being a hashed file keeps the CSP simple.
 		assetsInlineLimit: 0,
 		rollupOptions: {
-			// The app, the three policies, Studio and the landing page.
+			// The app, the three policies, Studio, the landing page and shared chats.
 			input: {
 				// Named "index" so the app's chunks keep their index-* names.
 				index: fileURLToPath(new URL("./web/index.html", import.meta.url)),
@@ -72,6 +72,8 @@ export default defineConfig({
 				studio: fileURLToPath(new URL("./web/studio.html", import.meta.url)),
 				// The main domain's front page (src/lib/hosts.ts): links into the app.
 				landing: fileURLToPath(new URL("./web/landing.html", import.meta.url)),
+				// A chat someone shared, at /s/:token (src/api/share.ts).
+				share: fileURLToPath(new URL("./web/share.html", import.meta.url)),
 			},
 			output: {
 				assetFileNames: (asset) =>

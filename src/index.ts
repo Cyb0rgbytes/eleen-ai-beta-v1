@@ -50,6 +50,7 @@ import {
 	handleSearch,
 } from "./api/history";
 import { handleFile, handleFiles } from "./api/files";
+import { handleConversationShare, handleShared, sharePage, sharePageToken } from "./api/share";
 import { canUseStudio, handleGenerate, handleMediaFile, handleMediaJob, handleMediaJobs, handleStudio, handleVideo, sweepMediaJobs } from "./api/media";
 import { PURGE_CRON, SWEEP_CRON } from "./lib/crons";
 import { purgeModerationLog } from "./media/moderation";
@@ -424,6 +425,12 @@ async function route(
 			return codeFrameResponse(request.method);
 		}
 
+		// A shared chat: public, by its unguessable link (src/api/share.ts).
+		const shareToken = sharePageToken(url.pathname);
+		if (shareToken !== null && (request.method === "GET" || request.method === "HEAD")) {
+			return sharePage(request, env, shareToken);
+		}
+
 		// Serve static assets (frontend)
 		if (url.pathname === "/" || !url.pathname.startsWith("/api/")) {
 			return env.ASSETS.fetch(request);
@@ -786,6 +793,21 @@ const PARAM_ROUTES: readonly (RouteDefinition & { pattern: RegExp })[] = [
 		methods: ["POST"],
 		bucket: "history",
 		handler: handleConversationRestore,
+	},
+	{
+		pattern: /^\/api\/v1\/conversations\/([^/]+)\/share$/,
+		guest: false,
+		methods: ["GET", "POST", "DELETE"],
+		bucket: "history",
+		handler: handleConversationShare,
+	},
+	// Anyone with the link, signed in or not.
+	{
+		pattern: /^\/api\/v1\/shared\/([^/]+)$/,
+		guest: true,
+		methods: ["GET"],
+		bucket: "share",
+		handler: handleShared,
 	},
 	{
 		pattern: /^\/api\/v1\/folders\/([^/]+)$/,

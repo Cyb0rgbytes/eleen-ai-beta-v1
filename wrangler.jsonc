@@ -44,6 +44,10 @@
 			// back to the main domain.
 			"/landing",
 			"/landing.html",
+			// Shared chats are served at /s/:token (src/api/share.ts); the file's
+			// own name answers with the same not-found page.
+			"/share",
+			"/share.html",
 			// M5.5: the manifest, the service worker and its offline page, for the
 			// security headers and their own content type and cache rules.
 			"/manifest.webmanifest",

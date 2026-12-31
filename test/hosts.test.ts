@@ -66,6 +66,13 @@ describe("hostRoute: app host", () => {
 	});
 });
 
+describe("hostRoute: shared chats", () => {
+	it("serves them on the main domain and sends the app host there", () => {
+		expect(route(`${APEX}/s/abc-_1`)).toBeNull();
+		expect(route(`${APP}/s/abc-_1?lang=ar`)).toEqual({ redirect: `${APEX}/s/abc-_1?lang=ar` });
+	});
+});
+
 describe("hostRoute: other hosts and the switch", () => {
 	it("sends www to the main domain", () => {
 		expect(route("https://www.eleenai.xyz/studio?x=1")).toEqual({ redirect: `${APEX}/studio?x=1` });
@@ -86,7 +93,7 @@ describe("hostRoute: other hosts and the switch", () => {
 });
 
 describe("hostRoute never loops", () => {
-	const paths = ["/", "/studio", "/privacy", "/privacy.html", "/terms", "/cookies", "/landing", "/index.html", "/x?y=1"];
+	const paths = ["/", "/studio", "/privacy", "/privacy.html", "/terms", "/cookies", "/landing", "/index.html", "/x?y=1", "/s/abc"];
 	for (const host of [APEX, APP, "https://www.eleenai.xyz"]) {
 		for (const path of paths) {
 			it(`${host}${path} settles within two hops`, () => {

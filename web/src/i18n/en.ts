@@ -269,6 +269,7 @@ export const en = {
 	// M5.3 export
 	exportChat: "Export chat",
 	chatExport: "Export",
+	chatShare: "Share link",
 	exportMarkdown: "Markdown (.md)",
 	exportJson: "JSON (.json)",
 	exportJsonTree: "JSON with every branch (.json)",

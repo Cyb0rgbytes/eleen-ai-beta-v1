@@ -4,7 +4,8 @@
  * The message box's placeholder says what to describe.
  */
 import type { ArtifactKind } from "../../../src/shared/artifacts";
-import { KIND_ICON, KIND_LABEL } from "../artifacts/card";
+import { KIND_ICON } from "../artifacts/card";
+import { KIND_LABEL } from "../artifacts/kinds";
 import { ARTIFACT_KIND_EVENT } from "../chat/controller";
 import { t, type MessageKey } from "../i18n";
 import { icon } from "../ui/icons";

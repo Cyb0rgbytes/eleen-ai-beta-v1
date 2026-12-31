@@ -810,6 +810,7 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 				],
 			});
 		}
+		items.push({ label: t("chatShare"), onSelect: () => void import("../export/actions").then((actions) => actions.share(id)) });
 		items.push({
 			label: t("chatExport"),
 			submenu: () => [

@@ -1,0 +1,62 @@
+/* The Share dialog (web/src/share/dialog.ts), on the workspace dialog's styles. */
+
+.share-dialog-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--sp-2);
+	margin-block-end: var(--sp-3);
+}
+
+.share-note {
+	font-size: var(--fs-sm);
+	color: var(--text-dim);
+	text-wrap: pretty;
+}
+
+.share-note:first-child {
+	font-size: var(--fs-md);
+	color: var(--text);
+}
+
+.share-stale {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--sp-2);
+	padding: var(--sp-2);
+	background: var(--field);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--r-sm);
+}
+
+.share-stale .share-note {
+	flex: 1 1 14rem;
+}
+
+.share-dialog .ws-form-error:not(:empty) {
+	margin-block-end: var(--sp-2);
+}
+
+.share-dialog .ws-form-actions {
+	flex-wrap: wrap;
+}
+
+/* Revoking sits apart from the everyday buttons. */
+.share-dialog .ws-button.danger {
+	margin-inline-end: auto;
+}
+
+/* The reset zeroes margins; a modal dialog centres itself with auto. */
+.share-dialog {
+	margin: auto;
+}
+
+/* On a phone three buttons don't fit one row: Copy gets its own, first. */
+@media (max-width: 480px) {
+	.share-dialog .ws-form-actions .primary {
+		flex: 1 1 100%;
+		justify-content: center;
+		order: -1;
+	}
+}

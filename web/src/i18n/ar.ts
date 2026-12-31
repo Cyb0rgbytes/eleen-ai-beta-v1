@@ -262,6 +262,7 @@ export const ar: Partial<Record<MessageKey, string>> = {
 	// M5.3 export
 	exportChat: "تصدير المحادثة",
 	chatExport: "تصدير",
+	chatShare: "مشاركة رابط",
 	exportMarkdown: "Markdown (.md)",
 	exportJson: "JSON (.json)",
 	exportJsonTree: "JSON بكل الفروع (.json)",

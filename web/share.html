@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The Worker puts the chat's title here and in og:title (src/api/share.ts). -->
+    <title>Shared chat - EleenAI</title>
+    <!-- Also sent as X-Robots-Tag. Not in robots.txt: a crawler must be able to read this to obey it. -->
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="EleenAI">
+    <meta property="og:title" content="Shared chat">
+    <meta property="og:description" content="A chat shared from EleenAI, an AI assistant in English and Arabic.">
+    <meta property="og:image" content="https://eleenai.xyz/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- Theme and language before first paint. No sign-in script: this page is public. -->
+    <script src="/prefs.js"></script>
+    <link rel="stylesheet" href="/src/styles/share.css">
+</head>
+<body>
+    <header class="share-bar">
+        <a href="https://eleenai.xyz/" class="share-logo"><img src="/logo.webp" alt="EleenAI" width="160" height="40"></a>
+        <nav>
+            <a id="share-lang" href="?lang=ar" lang="ar" hreflang="ar">العربية</a>
+            <a class="share-start" data-share-i18n="start" href="https://app.eleenai.xyz/">Start chatting</a>
+        </nav>
+    </header>
+    <main id="shared-chat" class="shared-chat" aria-busy="true">
+        <p class="share-status" role="status" data-share-i18n="loading">Loading the chat…</p>
+        <noscript><p>This page needs JavaScript to show the chat.</p></noscript>
+    </main>
+    <footer class="share-foot">
+        <p data-share-i18n="mistakes">EleenAI can make mistakes. Check anything important.</p>
+        <p>
+            <a id="share-report" data-share-i18n="report" href="mailto:security@eleenai.xyz">Report this chat</a>
+            <a data-share-i18n="terms" href="https://eleenai.xyz/terms">Terms</a>
+            <a data-share-i18n="privacy" href="https://eleenai.xyz/privacy">Privacy</a>
+        </p>
+    </footer>
+    <script type="module" src="/src/share/main.ts"></script>
+</body>
+</html>
