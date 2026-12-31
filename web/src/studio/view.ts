@@ -15,7 +15,7 @@ import { t } from "../i18n";
 import { ts } from "../i18n/studio";
 import { icon } from "../ui/icons";
 import type { StudioKey } from "../i18n/studio";
-import { CAMERA_MOVES, IDEAS, KINDS, modelBadge, promptLimit, withCamera, type StudioKind } from "./catalog";
+import { CAMERA_MOVES, IDEAS, KINDS, modelBadge, PROMPT_MAX, promptLimit, withCamera, type StudioKind } from "./catalog";
 import { createGallery, type Creation, type CreationKind, type CreationStatus } from "./gallery";
 import { addToHistory, readHistory, removeFromHistory } from "./history";
 
@@ -264,7 +264,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 
 	const BADGES = {
 		free: { name: "studioModelFree", lead: { image: "studioModelFreeLead", video: "studioModelFreeLead" } },
-		fast: { name: "studioModelFast", lead: { image: "studioModelFastLead", video: "studioModelFastLead" } },
+		fast: { name: "studioModelFast", lead: { image: "studioModelFastLeadImage", video: "studioModelFastLead" } },
 		best: { name: "studioModelBest", lead: { image: "studioModelBestLeadImage", video: "studioModelBestLead" } },
 	} as const;
 
@@ -344,6 +344,10 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		}
 		if (next === "audio") return;
 		const words = WORDS[next];
+		// Camera words are only added to clips, so only clips leave room for them.
+		prompt.maxLength = next === "video" ? promptLimit() : PROMPT_MAX;
+		if (prompt.value.length > prompt.maxLength) prompt.value = prompt.value.slice(0, prompt.maxLength);
+		countUp();
 		promptLabel.textContent = ts(words.prompt);
 		prompt.placeholder = ts(words.placeholder);
 		spec.textContent = ts(words.spec);
@@ -396,7 +400,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 
 	async function refreshBalance() {
 		const fresh = await loadStudio().catch(() => null);
-		if (fresh) {
+		if (typeof fresh?.balance === "number") {
 			balance = fresh.balance;
 			showBalance();
 			updateGenerate();

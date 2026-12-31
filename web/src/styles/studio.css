@@ -455,6 +455,10 @@
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.is-aspects .studio-choice-list {
+	grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr));
+}
+
 .studio-choice {
 	position: relative;
 	display: flex;
