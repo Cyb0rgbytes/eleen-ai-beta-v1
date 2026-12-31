@@ -299,6 +299,36 @@ describe("the studio", () => {
 		expect(dialog.textContent).toContain("A kitten");
 	});
 
+	it.each(["succeeded", "failed"])("confirms deletion of a %s job and keeps its history until success", async (status) => {
+		const entry = { id: "x", kind: "image" as const, prompt: "A kitten", model: "Flux", credits: 0, createdAt: 1 };
+		addToHistory(entry);
+		const mock = stubFetch(
+			() => json({}, 503),
+			() => json({ jobs: [{ ...entry, status, label: entry.model, mediaUrl: status === "failed" ? null : fileUrl("x") }] }),
+		);
+		stop = renderStudio(root, state);
+		const button = (selector: string) => root.querySelector<HTMLButtonElement>(selector)!;
+		await vi.waitFor(() => expect(button("button.studio-card, .studio-card-remove")).toBeTruthy());
+		button("button.studio-card, .studio-card-remove").click();
+		button(".studio-delete").click();
+		const cancel = button(".studio-dialog-actions button");
+		expect(document.activeElement).toBe(cancel);
+		cancel.click();
+		expect(document.activeElement).toBe(button(".studio-delete"));
+		expect(mock).toHaveBeenCalledTimes(1);
+		button(".studio-delete").click();
+		button(".studio-delete").click();
+		await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain("Try again"));
+		expect(root.querySelector(".studio-card")).not.toBeNull();
+		expect(readHistory()).toEqual([entry]);
+		mock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+		button(".studio-delete").click();
+		await vi.waitFor(() => expect(root.querySelector(".studio-card")).toBeNull());
+		expect(mock).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: "/api/media/jobs/x" }), expect.objectContaining({ method: "DELETE" }));
+		expect(readHistory()).toEqual([]);
+		expect(document.activeElement).toBe(root.querySelector(".studio-gallery-title"));
+	});
+
 	it("falls back to this browser's list when the server's can't be read", async () => {
 		addToHistory({ id: "job-1", prompt: "Old clip", model: "H3 Max", credits: 110, createdAt: 1 });
 		const mock = stubFetch(() => json({ id: "job-1", kind: "video", status: "succeeded", mediaUrl: fileUrl("job-1"), prompt: "Old clip", label: "H3 Max", credits: 110, createdAt: 1 }));
