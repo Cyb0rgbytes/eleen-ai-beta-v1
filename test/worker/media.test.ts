@@ -11,6 +11,7 @@ import { handleGenerate, handleMediaFile, handleMediaJob, handleMediaJobs, handl
 import { addCredits, balance, holdState } from "../../src/lib/credits";
 import { MEDIA_MODELS, publicModels } from "../../src/media/registry";
 import { signMediaUrl } from "../../src/media/signed";
+import { listMedia } from "../../src/db/media-items";
 import type { Env } from "../../src/types";
 import { ORIGIN, send } from "./helpers";
 
@@ -624,6 +625,67 @@ describe("images", () => {
 describe("listing creations", () => {
 	const list = (testEnv: Env, userId: string, query = "") =>
 		handleMediaJobs(new Request(`${ORIGIN}/api/media/jobs${query}`), testEnv, ctx, userId);
+	const remove = (testEnv: Env, userId: string, id: string) =>
+		handleMediaJob(new Request(`${ORIGIN}/api/media/jobs/${id}`, { method: "DELETE" }), testEnv, ctx, userId, [id]);
+	const row = (id: string) => env.DB.prepare("SELECT * FROM media_jobs WHERE id = ?1").bind(id).first();
+
+	it("guards deletion and keeps a running job's hold", async () => {
+		fakeFal();
+		const user = await funded();
+		const { id, testEnv } = await started(user);
+		expect((await send(`/api/media/jobs/${id}`, null, { method: "DELETE" })).response.status).toBe(401);
+		expect((await remove(studioEnv("other"), user, id)).status).toBe(404);
+		expect((await remove(testEnv, "someone-else", id)).status).toBe(404);
+		expect((await remove(testEnv, user, crypto.randomUUID())).status).toBe(404);
+		expect((await remove(testEnv, user, id)).status).toBe(409);
+		expect(await holdState(env.DB, id)).toBe("open");
+		expect(await row(id)).toMatchObject({ status: "running", deleted_at: null, prompt: "A kitten" });
+	});
+
+	it("deletes a failed job without changing its refund or spend", async () => {
+		fakeFal({ status: { status: "COMPLETED", error: "Failed" } });
+		const user = await funded();
+		const { id, testEnv } = await started(user);
+		await poll(testEnv, user, id);
+		const day = await jobDay(id);
+		const before = await spent(day);
+		expect((await remove(testEnv, user, id)).status).toBe(204);
+		expect(await row(id)).toMatchObject({ status: "failed", deleted_at: expect.any(Number), prompt: "", r2_key: null });
+		expect(await holdState(env.DB, id)).toBe("released");
+		expect(await balance(env.DB, user)).toBe(1000);
+		expect(await spent(day)).toBe(before);
+		expect(await (await list(testEnv, user)).json()).toEqual({ jobs: [], next: null });
+	});
+
+	it("preserves the key on R2 failure, then removes the file and prompt but keeps billing and replay protection", async () => {
+		const fetchMock = fakeFal({ status: { status: "COMPLETED" } });
+		const user = await funded();
+		const { id, testEnv } = await started(user);
+		const { mediaUrl } = await (await poll(testEnv, user, id)).json<{ mediaUrl: string }>();
+		const url = new URL(mediaUrl, ORIGIN);
+		const key = `u/${user}/${id}.mp4`;
+		const day = await jobDay(id);
+		const before = await spent(day);
+		const original = await row(id);
+		expect(await listMedia(testEnv, user)).toHaveLength(1);
+		const broken = { delete: async () => { throw new Error("R2 unavailable"); } } as unknown as R2Bucket;
+		expect((await remove({ ...testEnv, MEDIA: broken }, user, id)).status).toBe(503);
+		expect(await row(id)).toEqual(original);
+		expect(await env.MEDIA.head(key)).not.toBeNull();
+		expect((await remove(testEnv, user, id)).status).toBe(204);
+		expect(await env.MEDIA.head(key)).toBeNull();
+		expect(await row(id)).toEqual({ ...original, prompt: "", r2_key: null, deleted_at: expect.any(Number) });
+		expect((await remove(testEnv, user, id)).status).toBe(404);
+		expect((await poll(testEnv, user, id)).status).toBe(404);
+		expect(await (await list(testEnv, user)).json()).toEqual({ jobs: [], next: null });
+		expect(await listMedia(testEnv, user)).toEqual([]);
+		expect((await handleMediaFile(new Request(url), testEnv, url)).status).toBe(404);
+		expect((await handleGenerate(videoRequest(job({ id })), testEnv, ctx, user)).status).toBe(404);
+		expect(submits(fetchMock)).toBe(1);
+		expect(await holdState(env.DB, id)).toBe("charged");
+		expect(await balance(env.DB, user)).toBe(1000 - model.credits);
+		expect(await spent(day)).toBe(before);
+	});
 
 	it("lists only the person's own jobs, newest first, with a cursor", async () => {
 		fakeFal();

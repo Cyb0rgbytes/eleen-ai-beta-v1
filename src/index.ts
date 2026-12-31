@@ -811,7 +811,7 @@ const PARAM_ROUTES: readonly (RouteDefinition & { pattern: RegExp })[] = [
 	{
 		pattern: /^\/api\/media\/jobs\/([^/]+)$/,
 		guest: false,
-		methods: ["GET"],
+		methods: ["GET", "DELETE"],
 		bucket: "mediaread",
 		handler: handleMediaJob,
 	},

@@ -28,7 +28,7 @@ export interface Creation {
 
 export interface GalleryOptions {
 	onReuse(prompt: string, kind: CreationKind): void;
-	onRemove(id: string): void;
+	onRemove(id: string): Promise<void>;
 }
 
 export interface Gallery {
@@ -89,6 +89,7 @@ export function createGallery(options: GalleryOptions): Gallery {
 	const head = el("div", "studio-gallery-head");
 	const title = el("h2", "studio-gallery-title", ts("studioCreations"));
 	title.id = "studio-creations-title";
+	title.tabIndex = -1;
 	head.append(title, el("p", "studio-gallery-lead", ts("studioCreationsLead")));
 
 	const grid = el("ul", "studio-grid");
@@ -120,12 +121,51 @@ export function createGallery(options: GalleryOptions): Gallery {
 	const reuse = el("button", "studio-secondary");
 	reuse.type = "button";
 	reuse.append(icon("arrow-clockwise"), el("span", undefined, ts("studioReuse")));
-	actions.append(download, reuse);
+	const remove = el("button", "studio-secondary studio-delete");
+	remove.append(icon("trash"), ts("studioRemove"));
+	const cancel = el("button", "studio-secondary", ts("studioCancel"));
+	const confirm = el("button", "studio-secondary studio-delete", ts("studioRemove"));
+	const question = el("p", undefined, ts("studioDeleteQuestion"));
+	question.id = "studio-delete-question";
+	cancel.setAttribute("aria-describedby", question.id);
+	confirm.setAttribute("aria-describedby", question.id);
+	const error = el("p", "studio-status");
+	error.dataset.kind = "error";
+	error.setAttribute("role", "alert");
+	function showActions() {
+		actions.replaceChildren(...(current?.mediaUrl ? [download] : []), reuse, remove);
+	}
+	remove.addEventListener("click", () => {
+		error.textContent = "";
+		actions.replaceChildren(question, cancel, confirm, error);
+		cancel.focus();
+	});
+	cancel.addEventListener("click", () => {
+		showActions();
+		remove.focus();
+	});
+	confirm.addEventListener("click", async () => {
+		if (!current || confirm.disabled) return;
+		close.disabled = cancel.disabled = confirm.disabled = true;
+		error.textContent = "";
+		try {
+			await options.onRemove(current.id);
+			if (element.isConnected) title.focus();
+		} catch {
+			error.textContent = ts("studioDeleteError");
+		} finally {
+			close.disabled = cancel.disabled = confirm.disabled = false;
+			if (dialog.open) cancel.focus();
+		}
+	});
+	dialog.addEventListener("cancel", (event) => {
+		if (confirm.disabled) event.preventDefault();
+	});
 	side.append(dialogHead, dialogPrompt, facts, actions, el("p", "studio-fine", ts("studioMadeWithAi")));
 	dialog.append(stage, side);
 	// A click on the backdrop (the dialog element itself) closes it.
 	dialog.addEventListener("click", (event) => {
-		if (event.target === dialog) dialog.close();
+		if (event.target === dialog && !confirm.disabled) dialog.close();
 	});
 	dialog.addEventListener("close", () => {
 		stage.querySelector("video")?.pause();
@@ -144,10 +184,13 @@ export function createGallery(options: GalleryOptions): Gallery {
 		facts.append(el("dt", undefined, term), el("dd", undefined, value));
 	}
 
-	function openDetails(item: Creation, url: string, opener: HTMLElement) {
-		current = item;
+	function openDetails(item: Creation, url: string | null, opener: HTMLElement) {
+		current = { ...item, mediaUrl: url };
+		showActions();
 		let video: HTMLVideoElement | null = null;
-		if (item.kind === "audio") {
+		if (!url) {
+			stage.replaceChildren(el("p", "studio-dialog-side", ts("studioCardFailed")));
+		} else if (item.kind === "audio") {
 			const audio = el("audio", "studio-dialog-audio");
 			audio.src = url;
 			audio.controls = true;
@@ -171,7 +214,7 @@ export function createGallery(options: GalleryOptions): Gallery {
 		facts.replaceChildren();
 		if (item.model) fact(ts("studioDetailModel"), item.model);
 		if (item.credits) fact(ts("studioDetailCredits"), String(item.credits));
-		download.href = url;
+		if (url) download.href = url;
 		dialog.addEventListener("close", () => opener.focus(), { once: true });
 		dialog.showModal();
 		if (video && !prefersReducedMotion()) void video.play().catch(() => undefined);
@@ -202,8 +245,8 @@ export function createGallery(options: GalleryOptions): Gallery {
 		body.append(promptText("studio-card-prompt", item.prompt), el("span", "studio-card-meta", ts("studioCardFailed")));
 		const remove = el("button", "studio-icon-button studio-card-remove");
 		remove.type = "button";
-		remove.append(icon("x"), el("span", "sr-only", ts("studioRemove")));
-		remove.addEventListener("click", () => options.onRemove(item.id));
+		remove.append(icon("trash"), el("span", "sr-only", ts("studioRemove")));
+		remove.addEventListener("click", () => openDetails(item, null, remove));
 		card.append(body, remove);
 		return card;
 	}

@@ -56,7 +56,7 @@ export async function listMedia(env: Env, userId: string): Promise<MediaItem[]> 
 			SELECT id, 'image' AS kind, prompt, model, created_at FROM media_items WHERE user_id = ?1
 			UNION ALL
 			SELECT id, 'video' AS kind, prompt, model, created_at
-				FROM media_jobs WHERE user_id = ?1 AND status = 'succeeded' AND r2_key IS NOT NULL
+				FROM media_jobs WHERE user_id = ?1 AND deleted_at IS NULL AND status = 'succeeded' AND r2_key IS NOT NULL
 		) ORDER BY created_at DESC LIMIT ?2`,
 	)
 		.bind(userId, MEDIA_PAGE)

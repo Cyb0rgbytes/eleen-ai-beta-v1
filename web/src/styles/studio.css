@@ -1139,6 +1139,10 @@ button.studio-card:focus-visible .studio-card-overlay {
 	font-weight: 600;
 }
 
+.studio-dialog-actions .studio-delete {
+	color: var(--danger);
+}
+
 .studio-dialog-actions {
 	display: grid;
 	gap: var(--sp-1);

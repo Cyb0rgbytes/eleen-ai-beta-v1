@@ -65,6 +65,7 @@ interface JobRow {
 	status_url: string | null;
 	response_url: string | null;
 	r2_key: string | null;
+	deleted_at: number | null;
 	prompt: string;
 	created_at: number;
 }
@@ -266,7 +267,7 @@ export async function handleGenerate(request: Request, env: Env, _ctx: Execution
 	if (voice === null) return reply(422, { error: "Unknown voice.", reason: "bad-option" });
 
 	const existing = await env.DB.prepare("SELECT * FROM media_jobs WHERE id = ?1").bind(id).first<JobRow>();
-	if (existing) return existing.user_id === userId ? reply(200, await jobView(env, existing)) : notFound();
+	if (existing) return existing.user_id === userId && existing.deleted_at === null ? reply(200, await jobView(env, existing)) : notFound();
 
 	// Before any money moves, so a refused prompt costs nothing.
 	const moderation = await moderatePrompt(env, userId, prompt);
@@ -368,7 +369,7 @@ export async function handleMediaJobs(request: Request, env: Env, _ctx: Executio
 	const url = new URL(request.url);
 	const before = Number(url.searchParams.get("before") ?? Number.MAX_SAFE_INTEGER);
 	if (!Number.isSafeInteger(before) || before < 0) return reply(422, { error: "Invalid cursor.", reason: "bad-cursor" });
-	const { results } = await env.DB.prepare("SELECT * FROM media_jobs WHERE user_id = ?1 AND created_at < ?2 ORDER BY created_at DESC LIMIT ?3")
+	const { results } = await env.DB.prepare("SELECT * FROM media_jobs WHERE user_id = ?1 AND deleted_at IS NULL AND created_at < ?2 ORDER BY created_at DESC LIMIT ?3")
 		.bind(userId, before, LIST_LIMIT + 1)
 		.all<JobRow>();
 	const page = results.slice(0, LIST_LIMIT);
@@ -378,7 +379,7 @@ export async function handleMediaJobs(request: Request, env: Env, _ctx: Executio
 }
 
 export async function handleMediaJob(
-	_request: Request,
+	request: Request,
 	env: Env,
 	_ctx: ExecutionContext,
 	userId: string,
@@ -386,8 +387,26 @@ export async function handleMediaJob(
 ): Promise<Response> {
 	if (!canUseStudio(env, userId) || !isUuid(rawId)) return notFound();
 	const job = await getJob(env.DB, rawId.toLowerCase(), userId);
-	if (!job) return notFound();
-	return reply(200, await jobView(env, await advanceJob(env, job)));
+	if (!job || job.deleted_at !== null) return notFound();
+	if (request.method === "DELETE") {
+		if (job.status === "running") return reply(409, { error: "This job is still running." });
+		// Keep the key until R2 confirms removal. Repeating a delete in R2 is safe.
+		if (job.r2_key) {
+			try {
+				await env.MEDIA.delete(job.r2_key);
+			} catch {
+				return reply(503, { error: "Could not delete this creation. Try again." });
+			}
+		}
+		const removed = await env.DB.prepare(
+			"UPDATE media_jobs SET deleted_at = ?3, prompt = '', r2_key = NULL WHERE id = ?1 AND user_id = ?2 AND deleted_at IS NULL RETURNING id",
+		)
+			.bind(job.id, userId, Date.now())
+			.first();
+		return removed ? new Response(null, { status: 204 }) : notFound();
+	}
+	const current = await advanceJob(env, job);
+	return current.deleted_at === null ? reply(200, await jobView(env, current)) : notFound();
 }
 
 /**
@@ -401,7 +420,8 @@ export async function handleMediaFile(request: Request, env: Env, url: URL): Pro
 
 	// A Studio clip, or an image from the chat (the Images library). Both ids
 	// are random UUIDs, and the signature already proved who it was minted for.
-	const job = await env.DB.prepare("SELECT r2_key FROM media_jobs WHERE id = ?1").bind(id).first<{ r2_key: string | null }>();
+	const job = await env.DB.prepare("SELECT r2_key, deleted_at FROM media_jobs WHERE id = ?1").bind(id).first<Pick<JobRow, "r2_key" | "deleted_at">>();
+	if (job?.deleted_at != null) return new Response("Not found", { status: 404 });
 	const key = job?.r2_key ?? (await imageObjectKey(env.DB, id));
 	if (!key) return new Response("Not found", { status: 404 });
 

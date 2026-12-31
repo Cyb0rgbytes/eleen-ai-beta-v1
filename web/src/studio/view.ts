@@ -443,7 +443,8 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 			countUp();
 			prompt.focus();
 		},
-		onRemove(id) {
+		async onRemove(id) {
+			await request(`/api/media/jobs/${encodeURIComponent(id)}`, { method: "DELETE", auth: true });
 			removeFromHistory(id);
 			creations = creations.filter((c) => c.id !== id);
 			gallery.render(creations);
