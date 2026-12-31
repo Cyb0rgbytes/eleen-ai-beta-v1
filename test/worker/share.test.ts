@@ -3,7 +3,7 @@
  * a migrated D1. What matters most: a link shows one branch up to one message
  * and nothing else about its owner, and it dies when it should.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import { setTestAuthenticator } from "../../src/lib/auth";
 import { SHARE_TOKEN, type ShareInfo, type SharedChat } from "../../src/shared/share";
@@ -230,5 +230,30 @@ describe("the public side", () => {
 		await send(path, null);
 		await env.DB.prepare("UPDATE usage_counters SET units = 300 WHERE key LIKE 'share:%'").run();
 		expect((await send(path, null)).response.status).toBe(429);
+	});
+});
+
+describe("reporting a chat", () => {
+	const mail = { RESEND_API_KEY: "re_test", EMAIL_FROM: "EleenAI <hello@mail.eleenai.xyz>", OWNER_EMAIL: "owner@eleenai.xyz" };
+	afterEach(() => vi.restoreAllMocks());
+
+	it("emails the owner the link, once a day per chat, and nothing from the chat", async () => {
+		const sent = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}"));
+		const info = await share(ALICE, (await turn(ALICE, "In confidence")).conversationId);
+		const path = `/api/v1/shared/${tokenOf(info)}/report`;
+		for (let i = 0; i < 2; i++) expect((await send(path, null, { method: "POST" }, undefined, mail)).response.status).toBe(204);
+		const [first, second] = sent.mock.calls.map(([, init]) => init!);
+		expect(String(first!.body)).toContain(info.url);
+		expect(String(first!.body)).not.toContain("confidence");
+		const key = (init: RequestInit) => new Headers(init.headers).get("idempotency-key");
+		expect(key(first!)).toBe(key(second!));
+	});
+
+	it("says so when email is off, and 404s a link that isn't live", async () => {
+		const sent = vi.spyOn(globalThis, "fetch");
+		const token = tokenOf(await share(ALICE, (await turn(ALICE, "Hi")).conversationId));
+		expect((await send(`/api/v1/shared/${token}/report`, null, { method: "POST" })).response.status).toBe(503);
+		expect((await send(`/api/v1/shared/${"x".repeat(token.length)}/report`, null, { method: "POST" }, undefined, mail)).response.status).toBe(404);
+		expect(sent).not.toHaveBeenCalled();
 	});
 });

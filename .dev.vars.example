@@ -1,0 +1,14 @@
+# Local secrets for `npm run dev`. Copy to .dev.vars and fill in what you need.
+# In production each one is set with:  npx wrangler secret put NAME
+
+CLERK_SECRET_KEY=
+GEMINI_API_KEY=
+KEY_ENCRYPTION_KEY=
+
+# Studio's paid models. Optional.
+FAL_KEY=
+ELEVENLABS_API_KEY=
+
+# Email (docs/INTEGRATIONS.md). Empty: nothing is sent. POSTHOG_KEY and
+# SENTRY_DSN are public and live in wrangler.jsonc "vars".
+RESEND_API_KEY=

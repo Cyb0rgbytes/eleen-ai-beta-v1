@@ -38,6 +38,7 @@ import { icon } from "./ui/icons";
 import { planRose } from "./account/plan-change";
 import { showToast } from "./ui/toast";
 import { initCookieNotice } from "./privacy/cookie-notice";
+import { count, startWhenIdle } from "./observe/idle";
 import { initWorkspace, type WorkspaceShell } from "./workspace/shell";
 
 declare global {
@@ -64,6 +65,7 @@ function safely<T>(name: string, start: () => T): T | undefined {
 		return start();
 	} catch (error) {
 		console.error(`${name} failed to start:`, error);
+		window.earlyErrors?.push(new ErrorEvent("error", { error }));
 		return undefined;
 	}
 }
@@ -114,6 +116,7 @@ function onAuthChange(state: AuthState, previous: AuthState): void {
 	setGreetingName(document, state.status === "signed-in" ? state.name : null);
 	if (state.status === "signed-in" && previous.status !== "signed-in") {
 		showToast(t("welcomeBack", { name: state.name }), "success");
+		if (previous.status === "guest") count("signed_in");
 	} else if (state.status === "guest" && previous.status === "signed-in") {
 		showToast(t("signedOut"));
 	}
@@ -257,7 +260,9 @@ async function boot(): Promise<void> {
 	}
 }
 
+startWhenIdle();
 boot().catch((error: unknown) => {
+	window.earlyErrors?.push(new ErrorEvent("error", { error }));
 	console.error("Boot failed:", error);
 	enableComposerFallback();
 });

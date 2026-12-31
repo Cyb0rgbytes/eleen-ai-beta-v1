@@ -62,6 +62,11 @@
             <h2>Who your messages are sent to</h2>
             <p>To answer you, your messages go to the model you picked. The free models run on Cloudflare Workers AI. Paid models are reached through Cloudflare AI Gateway, which sends your messages to that model's provider (OpenAI, Anthropic, Google or DeepSeek) to be answered.</p>
 
+            <h2 id="visits">Page visits and errors</h2>
+            <p>We count visits to our pages and a few actions, such as starting a chat, with <strong>PostHog</strong>, which stores the counts in the EU. Each count holds the page's address without its search terms or any private link, the site you came from, your browser, system, screen size, language and time zone. It never holds your messages, name, email or account id, and nothing is stored on your device. To count each visitor once a day, PostHog turns your network address and browser into a code that changes daily, then drops the address. <strong>Do Not Track</strong> and <strong>Global Privacy Control</strong> switch this off.</p>
+            <p>When something breaks, a technical report goes to <strong>Sentry</strong>: the error, where in our code it happened and the page's address without private links. We remove email addresses and keys from it, and never attach your messages.</p>
+            <p>If you report a shared chat, its link is emailed to us through <strong>Resend</strong>, our email provider. We do not ask who you are.</p>
+
             <h2>Voice</h2>
             <ul>
                 <li><strong>Voice recordings</strong> are sent to a speech-to-text model to be turned into text, then discarded. We do not store the audio.</li>
@@ -110,6 +115,11 @@
 
             <h2>إلى من تُرسل رسائلك</h2>
             <p>للرد عليك، تُرسل رسائلك إلى النموذج الذي اخترته. تعمل النماذج المجانية على Cloudflare Workers AI. أما النماذج المدفوعة فتصل إليها عبر Cloudflare AI Gateway، التي ترسل رسائلك إلى مزوّد ذلك النموذج (OpenAI أو Anthropic أو Google أو DeepSeek) ليجيب عنها.</p>
+
+            <h2 id="visits-ar">زيارات الصفحات والأخطاء</h2>
+            <p>نُحصي زيارات صفحاتنا وبعض الإجراءات، مثل بدء محادثة، عبر <strong>PostHog</strong> الذي يخزّن الإحصاءات في الاتحاد الأوروبي. يتضمن كل إحصاء عنوان الصفحة دون كلمات البحث أو أي رابط خاص، والموقع الذي جئت منه، ومتصفحك ونظامك وحجم شاشتك ولغتك ومنطقتك الزمنية. ولا يتضمن أبدًا رسائلك أو اسمك أو بريدك أو معرّف حسابك، ولا يُخزَّن شيء على جهازك. ولإحصاء كل زائر مرة واحدة يوميًا، يحوّل PostHog عنوان شبكتك ومتصفحك إلى رمز يتغيّر كل يوم، ثم يتخلّص من العنوان. توقف إشارتا <strong>Do Not Track</strong> و<strong>Global Privacy Control</strong> ذلك.</p>
+            <p>عند حدوث خلل، يُرسل تقرير تقني إلى <strong>Sentry</strong>: الخطأ، وموضعه في شيفرتنا، وعنوان الصفحة دون الروابط الخاصة. نزيل منه عناوين البريد والمفاتيح، ولا نرفق رسائلك أبدًا.</p>
+            <p>إذا أبلغت عن محادثة مشتركة، يُرسل رابطها إلينا بالبريد عبر <strong>Resend</strong>، مزوّد البريد لدينا. ولا نسألك من أنت.</p>
 
             <h2>الصوت</h2>
             <ul>

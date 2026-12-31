@@ -107,3 +107,11 @@
 		}, 6000);
 	});
 })();
+
+/* Errors thrown before web/src/observe has loaded wait here for it. */
+window.earlyErrors = [];
+["error", "unhandledrejection"].forEach(function (type) {
+	window.addEventListener(type, function (event) {
+		window.earlyErrors.push(event);
+	});
+});

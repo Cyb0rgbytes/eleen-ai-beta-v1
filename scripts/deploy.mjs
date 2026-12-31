@@ -45,4 +45,8 @@ const result = spawnSync(
 	["wrangler", "deploy", "--var", `BUILD_SHA:${stamp}`, ...passthrough],
 	{ stdio: "inherit", shell: process.platform === "win32" },
 );
-process.exit(result.status ?? 1);
+if (result.status !== 0) process.exit(result.status ?? 1);
+
+// The site is live either way, so a failed upload is only a warning.
+const maps = spawnSync(process.execPath, ["scripts/sentry-maps.mjs"], { stdio: "inherit" });
+if (maps.status !== 0) console.warn("The deploy succeeded, but the Sentry source maps were not uploaded.");

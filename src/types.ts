@@ -1,8 +1,14 @@
+import type { EmailEnv } from "./lib/email";
+import type { RelayEnv } from "./observe/relay";
+
 /**
  * Type definitions for the EleenAI chat application.
  */
 
-export interface Env {
+export interface Env extends RelayEnv, EmailEnv {
+	/** Where reports about shared chats are emailed (src/api/share.ts). */
+	OWNER_EMAIL?: string;
+
 	/**
 	 * Binding for the Workers AI API.
 	 */
