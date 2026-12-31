@@ -768,3 +768,35 @@ describe("audio", () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 });
+
+describe("Kling and Seedance", () => {
+	const generate = (testEnv: Env, userId: string, body: Record<string, unknown>) =>
+		handleGenerate(new Request(`${ORIGIN}/api/media/generate`, { method: "POST", body: JSON.stringify(body) }), testEnv, ctx, userId);
+
+	for (const id of ["kling-4", "seedance-2-fast"]) {
+		it(`${id}: sends the registry's options with the chosen shape, holds its price and stores the clip`, async () => {
+			const clipModel = MEDIA_MODELS.find((m) => m.id === id)!;
+			const fetchMock = fakeFal({ status: { status: "COMPLETED" } });
+			const userId = await funded();
+			const testEnv = studioEnv(userId);
+			const body = job({ model: id, quotedCredits: clipModel.credits, options: { aspect: "9:16" } });
+			expect((await generate(testEnv, userId, body)).status).toBe(202);
+			const [, init] = fetchMock.mock.calls.find(([url]) => String(url).endsWith(clipModel.endpoint))!;
+			expect(JSON.parse((init as RequestInit).body as string)).toEqual({ prompt: "A kitten", ...clipModel.input, aspect_ratio: "9:16" });
+			expect(await balance(env.DB, userId)).toBe(1000 - clipModel.credits);
+
+			const done = (await (await poll(testEnv, userId, body.id)).json()) as { status: string; kind: string; videoUrl: string };
+			expect(done).toMatchObject({ status: "succeeded", kind: "video" });
+			expect(done.videoUrl).toMatch(/^\/api\/media\/file\//);
+			expect(await holdState(env.DB, body.id)).toBe("charged");
+		});
+	}
+
+	it("refuses a shape the clip models don't offer", async () => {
+		const fetchMock = fakeFal();
+		const userId = await funded();
+		const kling = MEDIA_MODELS.find((m) => m.id === "kling-4")!;
+		expect((await generate(studioEnv(userId), userId, job({ model: kling.id, quotedCredits: kling.credits, options: { aspect: "4:3" } }))).status).toBe(422);
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+});

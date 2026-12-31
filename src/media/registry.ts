@@ -76,6 +76,9 @@ const ELEVEN_VOICES: readonly MediaVoice[] = [
 
 const CLIP_768P = { duration: 5, resolution: "768P", aspect_ratio: "16:9", prompt_expansion_mode: "disabled" };
 
+/** Shapes Kling 4 and Seedance 2 both offer. 16:9 first, as for H3. */
+const CLIP_ASPECTS = ["16:9", "9:16", "1:1"] as const;
+
 export const MEDIA_MODELS: readonly MediaModel[] = [
 	{
 		id: "h3-max-turbo",
@@ -96,6 +99,28 @@ export const MEDIA_MODELS: readonly MediaModel[] = [
 		input: CLIP_768P,
 		credits: 110, // $0.08/s at 768P
 		costMicros: 456_000,
+	},
+	{
+		id: "kling-4",
+		label: "Kling 4",
+		kind: "video",
+		provider: "fal",
+		endpoint: "kling/v4/text-to-video",
+		input: { duration: 5, resolution: "720p", hdr: false, aspect_ratio: "16:9" },
+		credits: 210, // $0.157/s at 720p SDR
+		costMicros: 895_000,
+		aspects: CLIP_ASPECTS,
+	},
+	{
+		id: "seedance-2-fast",
+		label: "Seedance 2 Fast",
+		kind: "video",
+		provider: "fal",
+		endpoint: "bytedance/seedance-2.0/fast/text-to-video",
+		input: { duration: "5", resolution: "720p", aspect_ratio: "16:9", generate_audio: true },
+		credits: 325, // $0.2419/s at 720p, with sound
+		costMicros: 1_379_000,
+		aspects: CLIP_ASPECTS,
 	},
 	{
 		id: "flux-schnell",
