@@ -6,7 +6,7 @@
     <title>EleenAI Studio</title>
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <meta name="description" content="EleenAI Studio is coming soon: video generation next to your chat assistant.">
+    <meta name="description" content="EleenAI Studio: make images, video and sound next to your chat assistant.">
     <!-- Search for Agents (src/agent/search.ts): the site-wide search endpoint, and the ARD catalog. -->
     <meta name="agent:instructions" content="Use this search API for keyword or natural-language queries across EleenAI's documentation instead of crawling its pages. Results are returned in Markdown.">
     <meta name="agent:endpoint" content="https://eleenai.xyz/.well-known/search?q={query}">
@@ -29,6 +29,7 @@
     <main class="studio">
         <div class="studio-top">
             <a href="/"><img src="/logo.webp" alt="EleenAI, back to the chat" width="160" height="40"></a>
+            <a class="studio-back-link" href="/">Back to the chat</a>
         </div>
         <!-- web/src/studio fills this. The text is the no-JavaScript fallback. -->
         <div id="studio-root">

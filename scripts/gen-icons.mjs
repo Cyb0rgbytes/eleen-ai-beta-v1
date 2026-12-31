@@ -90,6 +90,9 @@ const ICONS = {
 	"arrows-out": { mirror: false }, // artifact: full screen
 	eye: { mirror: false }, // artifact: preview
 	"arrow-elbow-down-left": { mirror: false }, // code block: wrap long lines
+	"video-camera": { mirror: false }, // Studio: video tab
+	"music-notes": { mirror: false }, // Studio: audio tab
+	"film-strip": { mirror: false }, // Studio: the chat sidebar entry
 };
 
 const SOURCE = "node_modules/@phosphor-icons/core/assets/regular";
