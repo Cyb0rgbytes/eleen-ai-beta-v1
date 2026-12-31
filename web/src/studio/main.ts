@@ -3,6 +3,7 @@
  * otherwise, so a failure of Clerk or the network leaves "Coming soon", not a
  * broken page.
  */
+import { startWhenIdle } from "../observe/idle";
 import "../styles/studio.css";
 import { initAuth, type AuthState } from "../auth/clerk";
 import { ts } from "../i18n/studio";
@@ -47,3 +48,4 @@ if (root) {
 	renderTeaser(root);
 	void initAuth((state) => void show(state)).then(show);
 }
+startWhenIdle();

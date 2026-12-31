@@ -11,6 +11,7 @@ import { STALE_STREAMING_MS, getConversation } from "../db/conversations";
 import { deleteShare, getShare, putShare, readShared, sharedTitle, type ShareRow } from "../db/shares";
 import { historyRoute, noContent, notFound, readBody, reply } from "./history";
 import { APEX_ORIGIN, isProductionHost } from "../lib/hosts";
+import { sendEmail } from "../lib/email";
 import { ValidationError, isUuid } from "../lib/validate";
 import { SHARE_TOKEN, type ShareInfo } from "../shared/share";
 
@@ -77,6 +78,23 @@ export async function handleShared(_request: Request, env: Env, _ctx: ExecutionC
 	const response = chat ? reply(200, chat) : notFound();
 	for (const [name, value] of Object.entries(PRIVATE_HEADERS)) response.headers.set(name, value);
 	return response;
+}
+
+/**
+ * Someone reported a shared chat: the link is emailed to the owner, at most
+ * once a day per chat (the idempotency key). 503 while email is off, and the
+ * page then opens the reader's own mail app instead.
+ */
+export async function handleShareReport(request: Request, env: Env, _ctx: ExecutionContext, _userId: string, [token]: readonly string[]): Promise<Response> {
+	if (!token || !SHARE_TOKEN.test(token) || (await sharedTitle(env.DB, token)) === null) return notFound();
+	if (!env.OWNER_EMAIL) return reply(503, { error: "Reports by email are off." });
+	const result = await sendEmail(env, {
+		to: env.OWNER_EMAIL,
+		subject: "A shared chat was reported",
+		text: `Someone reported this shared chat:\n\n${shareUrl(new URL(request.url), token)}\n\nOpen it to review. Nothing has been removed.`,
+		idempotencyKey: `share-report/${token}/${new Date().toISOString().slice(0, 10)}`,
+	});
+	return result === "sent" ? noContent() : reply(503, { error: "The report could not be sent." });
 }
 
 const SHARE_PAGE = /^\/(?:s\/([^/]+)|share(?:\.html)?)\/?$/;

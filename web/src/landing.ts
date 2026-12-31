@@ -12,6 +12,7 @@
 
 import { AR, AR_ATTRS, COOKIES, DEMO_EXTRAS, EXAMPLES, HEADLINE, TOGGLE, type Example, type LandingLang } from "./landing-i18n";
 import { initCookieNotice, prefsAllowed } from "./privacy/cookie-notice";
+import { startWhenIdle } from "./observe/idle";
 import { registerLandingWebMcp } from "./landing-webmcp";
 
 const LANG_KEY = "eleen.lang";
@@ -277,3 +278,4 @@ tiltOrb();
 demo();
 languageToggle();
 reveal();
+startWhenIdle();

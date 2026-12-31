@@ -50,7 +50,7 @@ import {
 	handleSearch,
 } from "./api/history";
 import { handleFile, handleFiles } from "./api/files";
-import { handleConversationShare, handleShared, sharePage, sharePageToken } from "./api/share";
+import { handleConversationShare, handleShared, handleShareReport, sharePage, sharePageToken } from "./api/share";
 import { canUseStudio, handleGenerate, handleMediaFile, handleMediaJob, handleMediaJobs, handleStudio, handleVideo, sweepMediaJobs } from "./api/media";
 import { PURGE_CRON, SWEEP_CRON } from "./lib/crons";
 import { purgeModerationLog } from "./media/moderation";
@@ -58,6 +58,8 @@ import { MEDIA_FILE_PREFIX } from "./media/signed";
 import { handlePaymentWebhook, WEBHOOK_PREFIX } from "./billing/webhook";
 import { FileNotFound, loadTurnFiles } from "./files/chat";
 import { buildFileContext } from "./files/context";
+import { handleRelay } from "./observe/relay";
+import { withErrorReports } from "./observe/sentry";
 import { webForTurn } from "./chat/web";
 import { SILENT, TurnStopped, activityResponse, createStepReader, type ActivityReporter } from "./chat/activity";
 import { handleCheckFinish, handleCheckFix, handleCheckReview, handleCheckStart } from "./api/check";
@@ -278,14 +280,14 @@ const HANDLERS: AgentHandlers = {
 	search: handleWebSearch,
 };
 
-export default {
+const worker = {
 	async fetch(
 		request: Request,
 		env: Env,
 		ctx: ExecutionContext,
 	): Promise<Response> {
 		const url = new URL(request.url);
-		const response = await route(request, env, ctx, url);
+		const response = (await relay(request, env, ctx)) ?? (await route(request, env, ctx, url));
 
 		// Applied at the boundary so no handler can be added later that
 		// forgets them. Existing values are preserved, so a handler that set
@@ -332,6 +334,17 @@ export default {
 		}
 	},
 } satisfies ExportedHandler<Env>;
+
+/** Uncaught and logged errors go to Sentry when SENTRY_DSN is set (src/observe/sentry.ts). */
+export default withErrorReports<Env>(worker);
+
+/** /relay/*: page counts and browser errors, through our own address (src/observe/relay.ts). */
+function relay(request: Request, env: Env, ctx: ExecutionContext): Promise<Response | null> {
+	return handleRelay(request, env, {
+		allow: async (key) => !env.BURST || (await env.BURST.limit({ key })).success,
+		waitUntil: (work) => ctx.waitUntil(work),
+	});
+}
 
 async function route(
 	request: Request,
@@ -808,6 +821,13 @@ const PARAM_ROUTES: readonly (RouteDefinition & { pattern: RegExp })[] = [
 		methods: ["GET"],
 		bucket: "share",
 		handler: handleShared,
+	},
+	{
+		pattern: /^\/api\/v1\/shared\/([^/]+)\/report$/,
+		guest: true,
+		methods: ["POST"],
+		bucket: "share",
+		handler: handleShareReport,
 	},
 	{
 		pattern: /^\/api\/v1\/folders\/([^/]+)$/,

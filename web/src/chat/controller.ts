@@ -24,6 +24,7 @@
  * A chat started in guest or history-off mode stays a client-history chat
  * exactly as before; it is never migrated.
  */
+import { count } from "../observe/idle";
 import type { ChatMessage, ChatRequestBody, ResponseMode } from "../../../src/shared/chat";
 import type { ConversationSummary, MessageStatus, StoredMessage } from "../../../src/shared/history";
 import { MAX_COMPARE_LANES, type SearchMeta } from "../../../src/shared/stream";
@@ -602,7 +603,10 @@ export function createChat(options: ChatControllerOptions): ChatApi {
 
 		// A chat's mode is fixed by its first message; a chat already under
 		// way never changes into the other kind.
-		if (isFresh()) saved = isSavedMode();
+		if (isFresh()) {
+			saved = isSavedMode();
+			count("chat_started");
+		}
 		else if (saved && !isSavedMode()) leaveSavedMode();
 
 		speaker.stop();

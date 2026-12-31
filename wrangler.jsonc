@@ -168,6 +168,15 @@
 		// deploy to switch checking off (src/harness/model.ts).
 		"CODE_DAILY_SPEND_MICROS": "1000000",
 		// Landing page on eleenai.xyz, the chat on app.eleenai.xyz (docs/DOMAINS.md).
-		"HOST_SPLIT": "on"
+		"HOST_SPLIT": "on",
+		// Page counts, error reports and email (docs/INTEGRATIONS.md). The first two
+		// are public by design; empty means off. RESEND_API_KEY is a secret.
+		"POSTHOG_KEY": "",
+		"POSTHOG_HOST": "https://eu.i.posthog.com",
+		"SENTRY_DSN": "",
+		"SENTRY_ENVIRONMENT": "production",
+		"EMAIL_FROM": "EleenAI <hello@mail.eleenai.xyz>",
+		"EMAIL_REPLY_TO": "security@eleenai.xyz",
+		"OWNER_EMAIL": "security@eleenai.xyz"
 	}
 }

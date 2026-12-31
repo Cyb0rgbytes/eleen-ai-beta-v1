@@ -6,6 +6,7 @@ import { SHARE_TOKEN, type SharedChat } from "../../../src/shared/share";
 import { ApiError, request } from "../api/client";
 import { currentLang } from "../i18n";
 import { ts, type ShareKey } from "../i18n/share";
+import { startWhenIdle } from "../observe/idle";
 import { drawChat, drawProblem } from "./page";
 
 const main = document.getElementById("shared-chat")!;
@@ -23,6 +24,27 @@ if (currentLang() === "ar") {
 }
 const report = document.getElementById("share-report") as HTMLAnchorElement;
 report.href += `?subject=${encodeURIComponent("Shared chat report")}&body=${encodeURIComponent(location.origin + location.pathname)}`;
+
+const reported = document.getElementById("share-reported")!;
+report.addEventListener("click", (event) => {
+	if (!SHARE_TOKEN.test(token)) return; // Nothing to name: the mail link still works.
+	event.preventDefault();
+	if (reported.textContent) return;
+	reported.textContent = ts("reporting");
+	request(`/api/v1/shared/${token}/report`, { method: "POST" }).then(
+		() => {
+			reported.textContent = ts("reported");
+			reported.tabIndex = -1;
+			reported.focus();
+			report.hidden = true;
+		},
+		() => {
+			// Email is off, or down: the reader's own mail app instead.
+			reported.textContent = "";
+			location.href = report.href;
+		},
+	);
+});
 
 async function load(): Promise<void> {
 	main.setAttribute("aria-busy", "true");
@@ -45,3 +67,4 @@ async function load(): Promise<void> {
 }
 
 void load();
+startWhenIdle();
