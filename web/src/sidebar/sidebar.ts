@@ -210,6 +210,19 @@ export function createSidebar(options: SidebarOptions): Sidebar {
 	}
 	nav.append(navList);
 
+	// Studio lives on its own page; this is the door to it from the chat.
+	const studio = el("a", "sidebar-studio");
+	studio.href = "/studio";
+	studio.dataset.focusKey = "studio";
+	const studioGlyph = el("span", "sidebar-studio-glyph");
+	studioGlyph.append(icon("film-strip"));
+	const studioText = el("span", "sidebar-studio-text");
+	const studioName = el("span", "sidebar-studio-name", t("navStudio"));
+	studioName.append(el("span", "sidebar-studio-new", t("navStudioNew")));
+	studioText.append(studioName, el("span", "sidebar-studio-hint", t("navStudioHint")));
+	studio.append(studioGlyph, studioText, icon("caret-right"));
+	nav.append(studio);
+
 	function markView(name: ViewName = currentView().name) {
 		const active = name === "project" ? "projects" : name;
 		for (const [key, link] of navItems) {

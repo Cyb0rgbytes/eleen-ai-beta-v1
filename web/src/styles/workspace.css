@@ -63,6 +63,83 @@
 	border-radius: var(--r-pill);
 }
 
+/* The door to Studio (its own page), under the workspace links. The border
+   is the brand gradient, painted on the card's own background layers. */
+.sidebar-studio {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-2);
+	margin-block-start: var(--sp-1);
+	padding: var(--sp-1) var(--sp-2);
+	color: var(--text);
+	text-decoration: none;
+	background:
+		linear-gradient(var(--surface-solid), var(--surface-solid)) padding-box,
+		var(--grad) border-box;
+	border: 1px solid transparent;
+	border-radius: var(--r-md);
+	transition:
+		transform var(--dur-state) var(--ease),
+		box-shadow var(--dur-reveal) var(--ease);
+}
+
+.sidebar-studio:hover {
+	transform: translateY(-1px);
+	box-shadow: var(--glow-card-hover);
+}
+
+.sidebar-studio-glyph {
+	display: grid;
+	flex: none;
+	place-items: center;
+	inline-size: 34px;
+	block-size: 34px;
+	color: var(--on-accent);
+	background: var(--grad-button);
+	border-radius: var(--r-sm);
+}
+
+.sidebar-studio-glyph .icon {
+	inline-size: 18px;
+	block-size: 18px;
+}
+
+.sidebar-studio-text {
+	display: grid;
+	flex: 1;
+	min-inline-size: 0;
+	line-height: 1.3;
+}
+
+.sidebar-studio-name {
+	font-size: var(--fs-sm);
+	font-weight: 600;
+	color: var(--text-strong);
+}
+
+.sidebar-studio-new {
+	margin-inline-start: 0.4rem;
+	padding: 0 0.35rem;
+	font-size: 0.6875rem;
+	font-weight: 600;
+	color: var(--accent-text);
+	background: var(--accent-soft);
+	border-radius: var(--r-pill);
+}
+
+.sidebar-studio-hint {
+	overflow: hidden;
+	font-size: var(--fs-xs);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--text-dim);
+}
+
+.sidebar-studio > .icon {
+	flex: none;
+	color: var(--text-faint);
+}
+
 /* ── The region ──────────────────────────────────────────────────────── */
 
 .workspace {
