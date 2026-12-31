@@ -21,6 +21,8 @@ The browser never talks to PostHog or Sentry. It posts to `/relay/*` on eleenai.
 
 The free plan has one project and keeps data for 1 year, which is the longest the privacy policy allows. Several sites can share that project: filter by `Host`. Adding a card gives more projects but keeps data for 2 years; update the policy first.
 
+**Real-visitor speed.** Every page load also sends its Core Web Vitals. In PostHog, open Web analytics > Web vitals. Good is LCP under 2.5 s, INP under 200 ms and CLS under 0.1, for 75% of visits.
+
 To count a click, add `data-track="name"` to the element. Never put personal data in the name.
 
 ## Sentry

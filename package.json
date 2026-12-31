@@ -57,7 +57,8 @@
 		"marked": "18.1.1",
 		"motion": "14.3.0",
 		"prismjs": "1.30.0",
-		"sucrase": "3.35.1"
+		"sucrase": "3.35.1",
+		"web-vitals": "6.2.3"
 	},
 	"overrides": {
 		"zod": "4.6.6",

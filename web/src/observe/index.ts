@@ -7,7 +7,11 @@
  * user id, addresses lose their query and any secret in the path, and Do Not
  * Track or Global Privacy Control turns it off. Sentry's code is downloaded
  * only when something actually breaks.
+ *
+ * Each page load also reports its Core Web Vitals (how fast it showed and
+ * responded), in PostHog's own $web_vitals format.
  */
+import { onCLS, onFCP, onINP, onLCP, type Metric } from "web-vitals";
 import { scrubText } from "../../../src/observe/scrub";
 import "./idle";
 
@@ -68,10 +72,9 @@ function flush(): void {
 }
 
 /** Count something. Never pass content, names or ids. */
-export function track(event: string, props: Props = {}): void {
+export function track(event: string, props: Props = {}, path = cleanPath()): void {
 	if (!events) return;
 	const agent = navigator.userAgent;
-	const path = cleanPath();
 	let referrer = "$direct";
 	try {
 		if (document.referrer) referrer = new URL(document.referrer).origin;
@@ -119,6 +122,20 @@ function pageview(): void {
 	track("$pageview");
 }
 
+/** Measures this load; the values are final only when the page is left. */
+function measure(): () => void {
+	const path = cleanPath();
+	let vitals: Props = {};
+	const keep = ({ name, value }: Metric) => {
+		vitals[`$web_vitals_${name}_value`] = name === "CLS" ? Math.round(value * 1000) / 1000 : Math.round(value);
+	};
+	for (const watch of [onLCP, onINP, onCLS, onFCP]) watch(keep);
+	return () => {
+		if (Object.keys(vitals).length) track("$web_vitals", vitals, path);
+		vitals = {};
+	};
+}
+
 /** Report a failure the page handled. */
 export function report(error: unknown): void {
 	if (!errors || reports >= MAX_REPORTS) return;
@@ -162,6 +179,8 @@ export async function start(): Promise<void> {
 	events = true;
 	const query = new URLSearchParams(location.search);
 	campaign = Object.fromEntries(UTM.flatMap((key) => (query.get(key) ? [[key, scrubText(query.get(key)!, 80)]] : [])));
+	// Before our own listeners below, so its values are in when they run.
+	const sendVitals = measure();
 	pageview();
 	// In-page navigation: the Navigation API where it exists, else back/forward.
 	const navigation = (window as Window & { navigation?: EventTarget }).navigation;
@@ -173,10 +192,13 @@ export async function start(): Promise<void> {
 		if (name) track(name);
 	});
 	addEventListener("pagehide", () => {
+		sendVitals();
 		track("$pageleave", { $prev_pageview_pathname: lastPath });
 		flush();
 	});
 	document.addEventListener("visibilitychange", () => {
-		if (document.visibilityState === "hidden") flush();
+		if (document.visibilityState !== "hidden") return;
+		sendVitals();
+		flush();
 	});
 }

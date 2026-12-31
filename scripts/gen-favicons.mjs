@@ -7,6 +7,7 @@
  * and icon-maskable-192.png / icon-maskable-512.png on the deep background
  * with the mark inside the maskable safe zone (the centre circle of 80%
  * diameter, so the mark's square spans at most 0.8 / sqrt 2, about 57%).
+ * Also mark.webp: the chat header's 40px mark, at three times its size.
  * Also logo.webp (M5.5): the header lockup at three times its 50px display
  * height, since the 2000px PNG is the page's LCP element on phones.
  * Rerun after the logo changes: node scripts/gen-favicons.mjs
@@ -32,6 +33,7 @@ async function square(size, { background = { r: 0, g: 0, b: 0, alpha: 0 }, pad =
 
 await (await square(32, { pad: 1 })).toFile("web/public/favicon-32.png");
 await (await square(192, { pad: 8 })).toFile("web/public/favicon-192.png");
+await sharp(await (await square(120, { pad: 5 })).toBuffer()).webp({ quality: 88, alphaQuality: 90, effort: 6 }).toFile("web/public/mark.webp");
 await (await square(180, { background: DEEP, pad: 22 })).toFile("web/public/apple-touch-icon.png");
 await (await square(512, { pad: 20 })).toFile("web/public/icon-512.png");
 // Maskable: 22% padding each side keeps the mark inside the safe circle.

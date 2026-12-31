@@ -22,6 +22,13 @@ const signals = (given: object) =>
 	vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Windows NT 10.0) Chrome/150.0", language: "en-US", doNotTrack: null, ...given });
 const flush = () => window.dispatchEvent(new Event("pagehide"));
 
+type Report = (metric: { name: string; value: number }) => void;
+const vitals: Record<string, Report> = {};
+vi.mock("web-vitals", () => {
+	const on = (name: string) => (report: Report) => void (vitals[name] = report);
+	return { onLCP: on("LCP"), onINP: on("INP"), onCLS: on("CLS"), onFCP: on("FCP") };
+});
+
 // Each test loads its own copy of the module; the last one's listeners go with it.
 const added: Parameters<typeof window.removeEventListener>[] = [];
 const add = window.addEventListener.bind(window);
@@ -54,6 +61,18 @@ describe("page counts", () => {
 		});
 		expect(JSON.stringify(posts)).not.toMatch(/AbCdEfGh|secret=1/);
 		expect([document.cookie, localStorage.length, sessionStorage.length]).toEqual(["", 0, 0]);
+	});
+
+	it("sends the load's Core Web Vitals once, for the page they were measured on", async () => {
+		await load({ events: true, errors: null });
+		vitals.LCP!({ name: "LCP", value: 1234.56 });
+		vitals.CLS!({ name: "CLS", value: 0.01234 });
+		history.replaceState(null, "", "/somewhere-else");
+		flush();
+		flush();
+		const sent = posts.flatMap((post) => post.body.batch).filter((e) => e.event === "$web_vitals");
+		expect(sent).toHaveLength(1);
+		expect(sent[0]!.properties).toMatchObject({ $web_vitals_LCP_value: 1235, $web_vitals_CLS_value: 0.012, $pathname: "/s/[token]" });
 	});
 
 	it.each([{ doNotTrack: "1" }, { globalPrivacyControl: true }])("respects %o", async (signal) => {
