@@ -3,7 +3,7 @@ import { loadStudio } from "./access";
 import { renderStudio } from "./view";
 import { HISTORY_LIMIT, addToHistory, readHistory } from "./history";
 import { modelBadge, promptLimit, withCamera, PROMPT_MAX, elapsed } from "./catalog";
-import { safeClipUrl } from "./gallery";
+import { safeClipUrl } from "./creation";
 import { readProposal } from "./chat";
 
 const SIG = "a".repeat(64);
@@ -46,10 +46,6 @@ beforeEach(() => {
 	document.body.append(root);
 	localStorage.clear();
 	vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
-	// happy-dom has no modal dialogs; these are enough for the details view.
-	HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-		this.open = true;
-	};
 });
 
 afterEach(() => {
@@ -71,6 +67,10 @@ async function submit(prompt = "A kitten") {
 	await vi.waitFor(() => expect(status()).not.toMatch(/^Starting your/));
 }
 
+const card = (id = "") => root.querySelector<HTMLButtonElement>(id ? `.strip-item[data-id="${id}"]` : ".strip-item[data-id]");
+const cards = () => [...root.querySelectorAll<HTMLButtonElement>(".strip-item[data-id]")];
+const stage = () => root.querySelector(".studio-stage") as HTMLElement;
+const stageButton = (name: string) => [...stage().querySelectorAll("button")].find((b) => b.textContent === name) as HTMLButtonElement;
 const tab = (name: string) => root.querySelector(`#studio-tab-${name}`) as HTMLButtonElement;
 const posts = (mock: ReturnType<typeof stubFetch>) => mock.mock.calls.filter(([, init]) => init?.method === "POST");
 
@@ -89,9 +89,23 @@ describe("loadStudio", () => {
 });
 
 describe("the studio", () => {
-	it("opens on images: Flux is free and chosen, with shapes only for Nano Banana", () => {
+	it("opens on Video, with the first model chosen and the camera on the stage", () => {
 		stubFetch(() => json({}));
 		stop = renderStudio(root, state);
+		expect(tab("video").getAttribute("aria-selected")).toBe("true");
+		expect((root.querySelector('input[name="model"]:checked') as HTMLInputElement).value).toBe("h3-max-turbo");
+		expect(stage().textContent).toContain("Camera sample");
+		const orbit = root.querySelector('input[name="camera"][value="orbit"]') as HTMLInputElement;
+		orbit.checked = true;
+		orbit.dispatchEvent(new Event("change", { bubbles: true }));
+		expect(stage().querySelector(".stage-sample")?.getAttribute("aria-label")).toContain("Orbit");
+		expect(root.querySelector(".camera-added bdi")?.textContent).toBe("Camera: smooth orbit around the subject.");
+	});
+
+	it("offers images: Flux is free and chosen, with shapes only for Nano Banana", () => {
+		stubFetch(() => json({}));
+		stop = renderStudio(root, state);
+		tab("image").click();
 		expect(tab("image").getAttribute("aria-selected")).toBe("true");
 		const models = [...root.querySelectorAll<HTMLLabelElement>(".studio-model")];
 		expect(models.map((m) => m.querySelector(".studio-model-price")?.textContent)).toEqual(["Free", "19 credits", "35 credits"]);
@@ -113,6 +127,7 @@ describe("the studio", () => {
 			return json({ id: "x", kind: "image", status: "running", mediaUrl: null }, 202);
 		});
 		stop = renderStudio(root, state);
+		tab("image").click();
 		(root.querySelector('input[name="model"][value="nano-banana-2"]') as HTMLInputElement).checked = true;
 		root.querySelector(".is-models")!.dispatchEvent(new Event("change"));
 		(root.querySelector('input[name="aspect"][value="9:16"]') as HTMLInputElement).checked = true;
@@ -122,23 +137,22 @@ describe("the studio", () => {
 		expect(JSON.parse(init?.body as string)).toMatchObject({ prompt: "A fox", model: "nano-banana-2", quotedCredits: 19, options: { aspect: "9:16" } });
 		expect(status()).toContain("Making your image");
 		await vi.advanceTimersByTimeAsync(3000);
-		await vi.waitFor(() => expect(root.querySelector("button.studio-card.is-image img")).not.toBeNull());
-		expect(root.querySelector("button.studio-card video")).toBeNull();
-		(root.querySelector("button.studio-card.is-image") as HTMLButtonElement).click();
-		const dialog = root.querySelector("dialog") as HTMLDialogElement;
-		expect(dialog.querySelector(".studio-dialog-image")?.getAttribute("src")).toBe(fileUrl("x"));
-		expect(dialog.querySelector("a[download]")?.textContent).toContain("Download image");
+		await vi.waitFor(() => expect(card()?.querySelector("img")).not.toBeNull());
+		expect(card()!.querySelector("video")).toBeNull();
+		expect(stage().querySelector(".stage-media img")?.getAttribute("src")).toBe(fileUrl("x"));
+		expect(stage().querySelector("a[download]")?.textContent).toContain("Download image");
 	});
 
 	it("shows a free Flux image as soon as the server answers, sending no shape", async () => {
 		const mock = stubFetch(() => json({ id: "x", kind: "image", status: "succeeded", mediaUrl: fileUrl("x") }));
 		stop = renderStudio(root, state);
+		tab("image").click();
 		await submit("A lighthouse");
 		const body = JSON.parse(posts(mock)[0]![1]?.body as string);
 		expect(body).toMatchObject({ model: "flux-schnell", quotedCredits: 0 });
 		expect(body.options).toBeUndefined();
 		expect(status()).toBe("Your image is ready.");
-		expect(root.querySelector("button.studio-card.is-image img")?.getAttribute("src")).toBe(fileUrl("x"));
+		expect(card()?.querySelector("img")?.getAttribute("src")).toBe(fileUrl("x"));
 		expect(root.querySelector(".studio-balance")?.textContent).toContain("1,000");
 	});
 
@@ -157,10 +171,10 @@ describe("the studio", () => {
 		);
 		addToHistory({ id: "stale", prompt: "Only here", model: "m", credits: 1, createdAt: 1 });
 		stop = renderStudio(root, state);
-		await vi.waitFor(() => expect(root.querySelectorAll(".studio-card")).toHaveLength(3));
+		await vi.waitFor(() => expect(cards()).toHaveLength(3));
 		expect(root.textContent).not.toContain("Only here");
-		expect(root.querySelector("button.studio-card.is-image img")).not.toBeNull();
-		expect(root.querySelector("button.studio-card:not(.is-image) video")).not.toBeNull();
+		expect(card("i")!.querySelector("img")).not.toBeNull();
+		expect(card("v")!.querySelector("video")).not.toBeNull();
 		await vi.advanceTimersByTimeAsync(8000);
 		expect(mock.mock.calls.some(([url]) => String(url).includes("/api/media/jobs/r"))).toBe(true);
 	});
@@ -186,7 +200,7 @@ describe("the studio", () => {
 		expect((root.querySelector("textarea") as HTMLTextAreaElement).maxLength).toBe(1000);
 	});
 
-	it("sends the chosen voice and shows the audio, with a player in its details", async () => {
+	it("sends the chosen voice and shows the audio, with a player on the stage", async () => {
 		const mock = stubFetch(() => json({ id: "x", kind: "audio", status: "succeeded", mediaUrl: fileUrl("x"), prompt: "Hello there", label: "Aura voice", credits: 0, createdAt: 1 }));
 		stop = renderStudio(root, state);
 		tab("audio").click();
@@ -194,12 +208,9 @@ describe("the studio", () => {
 		await submit("Hello there");
 		expect(JSON.parse(posts(mock)[0]![1]?.body as string)).toMatchObject({ model: "aura-voice", quotedCredits: 0, options: { voice: "orion" } });
 		expect(status()).toBe("Your audio is ready.");
-		const card = root.querySelector("button.studio-card.is-audio") as HTMLButtonElement;
-		expect(card.textContent).toContain("Hello there");
-		card.click();
-		const dialog = root.querySelector("dialog") as HTMLDialogElement;
-		expect(dialog.querySelector("audio")?.getAttribute("src")).toBe(fileUrl("x"));
-		expect(dialog.querySelector("a[download]")?.textContent).toContain("Download MP3");
+		expect(card()!.textContent).toContain("Hello there");
+		expect(stage().querySelector("audio")?.getAttribute("src")).toBe(fileUrl("x"));
+		expect(stage().querySelector("a[download]")?.textContent).toContain("Download MP3");
 	});
 
 	it("shows the balance and each video model's price, with the cheapest chosen", () => {
@@ -245,12 +256,14 @@ describe("the studio", () => {
 		expect(body.id).toMatch(/^[0-9a-f-]{36}$/);
 	});
 
-	it("puts a running card in the grid, holds the credits, and refuses a second click", async () => {
+	it("puts a running creation on the stage and in the strip, holds the credits, and refuses a second click", async () => {
 		const mock = stubFetch(() => json({ id: "x", status: "running" }, 202));
 		stop = renderStudio(root, state);
 		tab("video").click();
 		await submit();
-		expect(root.querySelector(".studio-card.is-running")?.textContent).toContain("A kitten");
+		expect(card()?.textContent).toContain("A kitten");
+		expect(stage().querySelector('[role="progressbar"]')).not.toBeNull();
+		expect(stage().textContent).toContain("A kitten");
 		expect(root.querySelector(".studio-balance")?.textContent).toContain("945");
 		expect(generateButton().disabled).toBe(true);
 		root.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -264,10 +277,10 @@ describe("the studio", () => {
 		await submit();
 		expect(status()).toContain("Not enough credits.");
 		expect(generateButton().disabled).toBe(false);
-		expect(root.querySelector(".studio-card")).toBeNull();
+		expect(card()).toBeNull();
 	});
 
-	it("turns the card into a playable clip when the job finishes, and opens its details", async () => {
+	it("turns it into a playable clip when the job finishes, if it is still being watched", async () => {
 		stubFetch((url) => {
 			if (url.includes("/api/media/jobs/")) return json({ id: "x", kind: "video", status: "succeeded", mediaUrl: fileUrl("x"), prompt: "A kitten", label: "H3 Max Turbo", credits: 55, createdAt: 1 });
 			if (url.includes("/api/media/studio")) return json({ ...state, balance: 945 });
@@ -277,15 +290,12 @@ describe("the studio", () => {
 		tab("video").click();
 		await submit();
 		await vi.advanceTimersByTimeAsync(8000);
-		await vi.waitFor(() => expect(root.querySelector("button.studio-card.is-done")).not.toBeNull());
-		const card = root.querySelector("button.studio-card.is-done") as HTMLButtonElement;
-		expect(card.querySelector("video")?.getAttribute("src")).toContain("/api/media/file/x");
+		await vi.waitFor(() => expect(card()?.querySelector("video")).toBeTruthy());
+		expect(card()!.querySelector("video")?.getAttribute("src")).toContain("/api/media/file/x");
 		await vi.waitFor(() => expect(root.querySelector(".studio-balance")?.textContent).toContain("945"));
-		card.click();
-		const dialog = root.querySelector("dialog") as HTMLDialogElement;
-		expect(dialog.open).toBe(true);
-		expect(dialog.querySelector("a[download]")?.getAttribute("href")).toContain("/api/media/file/x");
-		expect(dialog.textContent).toContain("A kitten");
+		expect(stage().querySelector("video")?.getAttribute("src")).toContain("/api/media/file/x");
+		expect(stage().querySelector("a[download]")?.getAttribute("href")).toContain("/api/media/file/x");
+		expect(stage().textContent).toContain("A kitten");
 	});
 
 	it.each(["succeeded", "failed"])("confirms deletion of a %s job and keeps its history until success", async (status) => {
@@ -296,26 +306,25 @@ describe("the studio", () => {
 			() => json({ jobs: [{ ...entry, status, label: entry.model, mediaUrl: status === "failed" ? null : fileUrl("x") }] }),
 		);
 		stop = renderStudio(root, state);
-		const button = (selector: string) => root.querySelector<HTMLButtonElement>(selector)!;
-		await vi.waitFor(() => expect(button("button.studio-card, .studio-card-remove")).toBeTruthy());
-		button("button.studio-card, .studio-card-remove").click();
-		button(".studio-delete").click();
-		const cancel = button(".studio-dialog-actions button");
-		expect(document.activeElement).toBe(cancel);
-		cancel.click();
-		expect(document.activeElement).toBe(button(".studio-delete"));
+		await vi.waitFor(() => expect(card()?.classList.contains("is-running")).toBe(false));
+		card()!.click();
+		stageButton("Delete").click();
+		expect(document.activeElement).toBe(stageButton("Cancel"));
+		stageButton("Cancel").click();
+		expect(document.activeElement).toBe(stageButton("Delete"));
 		expect(mock).toHaveBeenCalledTimes(1);
-		button(".studio-delete").click();
-		button(".studio-delete").click();
-		await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain("Try again"));
-		expect(root.querySelector(".studio-card")).not.toBeNull();
+		stageButton("Delete").click();
+		stageButton("Delete").click();
+		await vi.waitFor(() => expect(stage().querySelector('[role="alert"]')?.textContent).toContain("Try again"));
+		expect(card()).not.toBeNull();
 		expect(readHistory()).toEqual([entry]);
 		mock.mockResolvedValueOnce(new Response(null, { status: 204 }));
-		button(".studio-delete").click();
-		await vi.waitFor(() => expect(root.querySelector(".studio-card")).toBeNull());
+		stageButton("Delete").click();
+		await vi.waitFor(() => expect(card()).toBeNull());
 		expect(mock).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: "/api/media/jobs/x" }), expect.objectContaining({ method: "DELETE" }));
 		expect(readHistory()).toEqual([]);
-		expect(document.activeElement).toBe(root.querySelector(".studio-gallery-title"));
+		expect(stage().textContent).toContain("Camera sample");
+		expect(document.activeElement).toBe(root.querySelector("#studio-creations-title"));
 	});
 
 	it("falls back to this browser's list when the server's can't be read", async () => {
@@ -323,7 +332,7 @@ describe("the studio", () => {
 		const mock = stubFetch(() => json({ id: "job-1", kind: "video", status: "succeeded", mediaUrl: fileUrl("job-1"), prompt: "Old clip", label: "H3 Max", credits: 110, createdAt: 1 }));
 		stop = renderStudio(root, state);
 		await vi.waitFor(() => expect(mock.mock.calls.some(([url]) => String(url).includes("/api/media/jobs/job-1"))).toBe(true));
-		await vi.waitFor(() => expect(root.querySelector("button.studio-card.is-done")).not.toBeNull());
+		await vi.waitFor(() => expect(card("job-1")?.querySelector("video")).toBeTruthy());
 	});
 
 	it("drops a clip the server no longer knows", async () => {
@@ -331,8 +340,7 @@ describe("the studio", () => {
 		stubFetch(() => json({}, 404));
 		stop = renderStudio(root, state);
 		await vi.waitFor(() => expect(readHistory()).toEqual([]));
-		await vi.waitFor(() => expect(root.querySelector(".studio-card")).toBeNull());
-		expect(root.querySelector(".studio-card")).toBeNull();
+		await vi.waitFor(() => expect(card()).toBeNull());
 	});
 
 	it("picks up the single job the first Studio page stored", async () => {
@@ -347,16 +355,125 @@ describe("the studio", () => {
 		addToHistory({ id: "evil", prompt: "x", model: "m", credits: 1, createdAt: 1 });
 		stubFetch(() => json({ id: "evil", kind: "video", status: "succeeded", mediaUrl: "https://evil.example/clip.mp4", prompt: "x", label: "m", credits: 1, createdAt: 1 }));
 		stop = renderStudio(root, state);
-		await vi.waitFor(() => expect(root.querySelector(".studio-card.is-failed")).not.toBeNull());
+		await vi.waitFor(() => expect(card("evil")?.textContent).toContain("Not made"));
+		card("evil")!.click();
 		expect(root.querySelector("video")).toBeNull();
-		expect(root.querySelector("img")).toBeNull();
+		expect(root.innerHTML).not.toContain("evil.example");
 	});
 
 	it("puts server text in as text, not markup", async () => {
 		stubFetch(() => json({ error: "<img src=x onerror=alert(1)>" }, 500));
 		stop = renderStudio(root, state);
 		await submit();
-		expect(root.querySelector("img")).toBeNull();
+		expect(root.querySelector('img[src="x"]')).toBeNull();
+		expect(status()).toContain("<img");
+	});
+});
+
+/** A finished job as the server lists it. */
+const listed = (id: string, createdAt: number, patch = {}) => ({ id, kind: "image", status: "succeeded", mediaUrl: fileUrl(id), prompt: `Picture ${id}`, label: "Flux Schnell", credits: 0, createdAt, ...patch });
+
+describe("the stage and the strip together", () => {
+	it("leaves the stage alone when something else was opened, and says the new one is ready", async () => {
+		let id = "";
+		stubFetch(
+			(url, init) => {
+				if (url.includes("/api/media/jobs/")) return json({ ...listed(id, 9), kind: "video", prompt: "A kitten", label: "H3 Max Turbo", credits: 55 });
+				if (url.includes("/api/media/studio")) return json(state);
+				id = JSON.parse(init?.body as string).id;
+				return json({ id, status: "running" }, 202);
+			},
+			() => json({ jobs: [listed("old", 1)], next: null }),
+		);
+		stop = renderStudio(root, state);
+		await vi.waitFor(() => expect(card("old")).not.toBeNull());
+		await submit();
+		card("old")!.click();
+		await vi.advanceTimersByTimeAsync(8000);
+		await vi.waitFor(() => expect(card(id)?.querySelector("video")).toBeTruthy());
+		expect(stage().textContent).toContain("Picture old");
+		expect(card("old")!.getAttribute("aria-current")).toBe("true");
+		expect(status()).toBe("Your video is ready.");
+	});
+
+	it("keeps an open creation through changes of tab and camera move, until it is closed", async () => {
+		stubFetch(() => json({}), () => json({ jobs: [listed("old", 1)], next: null }));
+		stop = renderStudio(root, state);
+		await vi.waitFor(() => expect(card("old")).not.toBeNull());
+		card("old")!.click();
+		tab("audio").click();
+		tab("video").click();
+		root.querySelector<HTMLInputElement>('input[name="camera"][value="fpv"]')!.click();
+		expect(stage().textContent).toContain("Picture old");
+		stageButton("Close").click();
+		expect(stage().textContent).toContain("Camera sample");
+		expect(stage().querySelector(".stage-sample")?.getAttribute("aria-label")).toContain("FPV");
+		expect(document.activeElement).toBe(card("old"));
+	});
+
+	it("loads older ones from the server's cursor, without repeats, until there are none", async () => {
+		const asked: string[] = [];
+		vi.stubGlobal("fetch", vi.fn(async (url: URL | string) => {
+			asked.push(String(url));
+			return String(url).includes("before=") ? json({ jobs: [listed("b", 20), listed("c", 10)], next: null }) : json({ jobs: [listed("a", 30), listed("b", 20)], next: 20 });
+		}));
+		stop = renderStudio(root, state);
+		const older = () => root.querySelector(".strip-older") as HTMLButtonElement;
+		await vi.waitFor(() => expect(older().hidden).toBe(false));
+		older().click();
+		await vi.waitFor(() => expect(cards().map((c) => c.dataset.id)).toEqual(["a", "b", "c"]));
+		expect(asked.at(-1)).toMatch(/\/api\/media\/jobs\?before=20$/);
+		expect(older().hidden).toBe(true);
+	});
+
+	it("shows examples only when the server says there are no creations", async () => {
+		stubFetch(() => json({}), () => json({ jobs: [], next: null }));
+		stop = renderStudio(root, state);
+		await vi.waitFor(() => expect(root.querySelectorAll(".is-example")).toHaveLength(5));
+		root.querySelector<HTMLButtonElement>(".is-example")!.click();
+		expect(root.querySelector("textarea")!.value).toContain("horse");
+		stop();
+		const failed = stubFetch(() => json({}));
+		stop = renderStudio(root, state);
+		await vi.waitFor(() => expect(failed).toHaveBeenCalled());
+		await vi.advanceTimersByTimeAsync(0);
+		expect(root.querySelector(".is-example")).toBeNull();
+	});
+
+	it("brings a creation opened from this browser's list up to date when the server's arrives", async () => {
+		addToHistory({ id: "a", prompt: "Mine", model: "m", credits: 1, createdAt: 1 });
+		addToHistory({ id: "gone", prompt: "Gone", model: "m", credits: 1, createdAt: 2 });
+		for (const id of ["a", "gone"]) {
+			stubFetch(() => json({}), () => json({ jobs: [listed("a", 1)], next: null }));
+			stop = renderStudio(root, state);
+			card(id)!.click();
+			expect(stage().querySelector('[role="progressbar"]')).not.toBeNull();
+			await vi.waitFor(() => expect(card("gone")).toBeNull());
+			expect(stage().textContent).toContain(id === "a" ? "Picture a" : "Camera sample");
+			stop();
+		}
+	});
+
+	it("empties the stage when the server no longer knows what is on it", async () => {
+		stubFetch((url) => (url.includes("/api/media/jobs/") ? json({}, 404) : json({ id: "x", status: "running" }, 202)));
+		stop = renderStudio(root, state);
+		await submit();
+		await vi.advanceTimersByTimeAsync(8000);
+		await vi.waitFor(() => expect(stage().textContent).toContain("Camera sample"));
+		expect(card()).toBeNull();
+	});
+
+	it("uses a clip's prompt again without adding its camera words twice", async () => {
+		stubFetch(() => json({}), () => json({ jobs: [listed("v", 1, { kind: "video", prompt: "A kitten. Camera: crane shot rising upward." })], next: null }));
+		stop = renderStudio(root, state);
+		await vi.waitFor(() => expect(card("v")).not.toBeNull());
+		tab("image").click();
+		card("v")!.click();
+		stageButton("Use prompt again").click();
+		expect(tab("video").getAttribute("aria-selected")).toBe("true");
+		expect(root.querySelector("textarea")!.value).toBe("A kitten.");
+		expect(root.querySelector<HTMLInputElement>('input[name="camera"]:checked')!.value).toBe("crane");
+		expect(root.querySelector(".camera-added")?.textContent).toContain("crane shot");
 	});
 });
 
@@ -453,7 +570,8 @@ describe("the chat", () => {
 		await vi.waitFor(() => expect(root.querySelector(".studio-proposal-note")?.textContent).toContain("Started"));
 		const [, init] = mock.mock.calls.find(([url]) => String(url).includes("/api/media/generate"))!;
 		expect(JSON.parse(init?.body as string)).toMatchObject({ model: "nano-banana-2", quotedCredits: 19, prompt: "A red fox in snow", options: { aspect: "9:16" } });
-		expect(root.querySelector(".studio-card.is-running")).not.toBeNull();
+		expect(card("x") ?? card()).not.toBeNull();
+		expect(stage().querySelector('[role="progressbar"]')).not.toBeNull();
 	});
 
 	it("opens a proposal in the panel to change it first", async () => {

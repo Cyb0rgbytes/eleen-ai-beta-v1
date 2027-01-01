@@ -82,6 +82,8 @@ export interface Picker {
 	/** The words the chosen move adds to the prompt. */
 	added: HTMLElement;
 	value(): string;
+	/** Choose a move for the person, without telling `onChange`. */
+	choose(id: string): void;
 	onChange(heard: (id: string) => void): void;
 }
 
@@ -134,6 +136,13 @@ export function createPicker(name: string, chosen: string): Picker {
 		element,
 		added,
 		value: () => move,
+		choose(id) {
+			const input = element.querySelector<HTMLInputElement>(`input[value="${CSS.escape(id)}"]`);
+			if (!input) return;
+			input.checked = true;
+			move = id;
+			describe();
+		},
 		onChange(heard) {
 			element.addEventListener("change", (event) => {
 				move = (event.target as HTMLInputElement).value;
