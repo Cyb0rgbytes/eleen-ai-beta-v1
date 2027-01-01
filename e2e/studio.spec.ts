@@ -100,7 +100,7 @@ test("the demo changes move by keyboard, plays and pauses", async ({ page }) => 
 	await orbit.press("ArrowRight");
 	await expect(page.getByRole("radio", { name: "Crane up" })).toBeChecked();
 	await expect(page.getByRole("img", { name: /camera move: Crane up/ })).toBeVisible();
-	await expect(page.locator(".demo-added")).toContainText("Camera: crane shot rising upward.");
+	await expect(page.locator(".camera-added")).toContainText("Camera: crane shot rising upward.");
 	const slider = page.getByRole("slider", { name: "Position in the move" });
 	// Reduced motion: it rests until asked to play.
 	const resting = await slider.inputValue();

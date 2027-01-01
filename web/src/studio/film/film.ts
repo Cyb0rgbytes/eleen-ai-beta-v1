@@ -11,7 +11,8 @@
 import { ts } from "../../i18n/studio";
 import { icon } from "../../ui/icons";
 import { CAMERA_MOVES } from "../catalog";
-import { createDemo, thumbOf } from "./demo";
+import { canFilm, createPace, thumbOf } from "./camera";
+import { createDemo } from "./demo";
 import { clamp, FILM_LENGTH, filmAt, lerp, SEGMENTS, segmentStart, smooth } from "./moves";
 import type { Scene } from "./scene";
 
@@ -31,12 +32,6 @@ function button(className: string, text: string, press: () => void): HTMLButtonE
 	node.type = "button";
 	node.addEventListener("click", press);
 	return node;
-}
-
-/** Whether this browser should be asked to draw the film at all. */
-function canFilm(): boolean {
-	const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-	return !connection?.saveData && "WebGL2RenderingContext" in window;
 }
 
 /** Starts the film in `page` (`.public`). Returns what stops it. */
@@ -112,8 +107,6 @@ export function startFilm(page: HTMLElement): () => void {
 	let place: number | null = null;
 	let index = -1;
 	let docked = false;
-	let scale = 1;
-	let slow = 0;
 	let promptShown = 0;
 	let wordsShown = 0;
 	let drawn = "";
@@ -127,9 +120,10 @@ export function startFilm(page: HTMLElement): () => void {
 	reduced.addEventListener("change", setStill);
 
 	const resized = () => {
-		scene?.resize(scale);
+		scene?.resize(pace.scale());
 		drawn = "";
 	};
+	const pace = createPace(resized, () => fallBack());
 	const sizes = new ResizeObserver(resized);
 	sizes.observe(canvas);
 
@@ -141,20 +135,6 @@ export function startFilm(page: HTMLElement): () => void {
 		if (key === drawn) return;
 		drawn = key;
 		go();
-	}
-
-	/** Lower the sharpness when frames are slow, and give up if that isn't enough. */
-	function keepUp(gap: number) {
-		if (gap < 28 || gap > 250) {
-			slow = Math.max(0, slow - 1);
-			return;
-		}
-		if (++slow < 70) return;
-		if (scale > 0.45) {
-			scale -= 0.2;
-			slow = 0;
-			scene?.resize(scale);
-		} else if (gap > 50) fallBack();
 	}
 
 	function showPart(next: number) {
@@ -254,7 +234,7 @@ export function startFilm(page: HTMLElement): () => void {
 			const { pose, fade } = demo.step(seconds, time);
 			draw(`demo ${JSON.stringify(pose)} ${time} ${fade}`, () => scene?.draw(pose, time, 0, fade));
 		} else showFilm(seconds);
-		if (scene && !resting) keepUp(gap);
+		if (scene && !resting) pace.frame(gap);
 	}
 
 	function stop() {
