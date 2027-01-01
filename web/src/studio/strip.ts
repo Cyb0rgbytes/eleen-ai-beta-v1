@@ -66,15 +66,20 @@ export function createStrip(options: StripOptions): Strip {
 	element.append(head, list, empty);
 
 	older.addEventListener("click", async () => {
-		if (older.disabled) return;
-		older.disabled = true;
+		if (older.getAttribute("aria-disabled") === "true") return;
+		// Not `disabled`, which would drop the keyboard's place.
+		older.setAttribute("aria-disabled", "true");
 		problem.textContent = "";
+		const focused = document.activeElement === older;
+		const before = new Set(frames.keys());
 		try {
 			await options.onOlder();
+			const first = [...frames].find(([id]) => !before.has(id));
+			if (focused && first) first[1].button.focus();
 		} catch {
 			problem.textContent = ts("stripOlderFailed");
 		} finally {
-			older.disabled = false;
+			older.removeAttribute("aria-disabled");
 		}
 	});
 

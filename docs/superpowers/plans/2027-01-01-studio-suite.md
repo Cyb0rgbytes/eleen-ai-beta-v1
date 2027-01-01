@@ -48,10 +48,10 @@
 - `sample.ts`: `createSample(): { element: HTMLElement; controls: HTMLElement; setMove(id: string): void; setOn(on: boolean): void; dispose(): void }`
 - `canFilm(): boolean`, moved from `film.ts` to `camera.ts`
 
-- [ ] Write failing tests: the picker has the six `CAMERA_MOVES` ids as radios in one named group; `added` holds the exact `direction` of the chosen move in an English left-to-right `bdi`, and the "adds nothing" line for Static; `setStill(true)` puts the player on `MOVES[id].still`, not playing; with `canFilm()` false the sample shows `thumbOf(move)` and changes it with `setMove`.
-- [ ] Run `npx vitest run web/src/studio/film` and see them fail. Move the code out of `demo.ts`, which then composes the picker and player. `createDemo` keeps its interface.
-- [ ] Write the sample loop: `import("./scene")` only on the first `setOn(true)`; draw only when on, visible in the viewport and in a visible tab; drop sharpness when slow, then fall back to the thumbnail using the same thresholds as `film.ts`; do the same on `webglcontextlost`.
-- [ ] Run the tests, then the existing demo browser tests (`npx playwright test e2e/studio.spec.ts`): all pass unchanged. Commit.
+- [x] Write failing tests: the picker has the six `CAMERA_MOVES` ids as radios in one named group; `added` holds the exact `direction` of the chosen move in an English left-to-right `bdi`, and the "adds nothing" line for Static; `setStill(true)` puts the player on `MOVES[id].still`, not playing; with `canFilm()` false the sample shows `thumbOf(move)` and changes it with `setMove`.
+- [x] Run `npx vitest run web/src/studio/film` and see them fail. Move the code out of `demo.ts`, which then composes the picker and player. `createDemo` keeps its interface.
+- [x] Write the sample loop: `import("./scene")` only on the first `setOn(true)`; draw only when on, visible in the viewport and in a visible tab; drop sharpness when slow, then fall back to the thumbnail using the same thresholds as `film.ts`; do the same on `webglcontextlost`.
+- [x] Run the tests, then the existing demo browser tests (`npx playwright test e2e/studio.spec.ts`): all pass unchanged. Commit.
 
 ### Task 2: Stage
 
@@ -63,15 +63,15 @@
 - `Stage { element: HTMLElement; showIdle(kind: CreationKind, move: string): void; show(item: Creation): void; shown(): string | null; focus(): void; destroy(): void }`. `shown()` is the creation's id, or null when idle.
 - `blocks.ts`: `createBlocks(): { element: HTMLCanvasElement; run(): void; clear(): Promise<void>; stop(): void }`
 
-- [ ] Write failing tests, one per state:
+- [x] Write failing tests, one per state:
   - idle video: label "Camera sample"; idle image and audio: a picture labelled "Example"
   - running: the prompt, `role="progressbar"` with no `aria-valuenow`, elapsed time that advances each second, and no Delete
   - succeeded: `img`, `video[controls]` or `audio[controls]`, with model, credits, prompt, Download, "Use prompt again", Delete and the "Made with AI" line
   - failed, or an address `safeClipUrl` rejects: the `studioCardFailed` text, no media element, Delete offered
-- [ ] Add: `show()` with the same id, status and a new signed address keeps the same `video` node. A change from running to succeeded calls `clear()`.
-- [ ] Add the delete promises from `view.test.ts`: confirmation focuses Cancel; Cancel returns focus to Delete; an error is announced and can be retried; two clicks send one request.
-- [ ] See them fail, implement, see them pass. Blocks use the preview's pattern (`DEV` in `docs/studio-redesign/source/tpl.html`) at 54 rows, scaled up without smoothing, in token colours. Clearing takes 900 ms. Reduced motion: one still frame, and `clear()` resolves at once.
-- [ ] Style: media uses `object-fit: contain` on the dark stage; a clip starts by itself only without reduced motion. Commit.
+- [x] Add: `show()` with the same id, status and a new signed address keeps the same `video` node. A change from running to succeeded calls `clear()`.
+- [x] Add the delete promises from `view.test.ts`: confirmation focuses Cancel; Cancel returns focus to Delete; an error is announced and can be retried; two clicks send one request.
+- [x] See them fail, implement, see them pass. Blocks use the preview's pattern (`DEV` in `docs/studio-redesign/source/tpl.html`) at 54 rows, scaled up without smoothing, in token colours. Clearing takes 900 ms. Reduced motion: one still frame, and `clear()` resolves at once.
+- [x] Style: media uses `object-fit: contain` on the dark stage; a clip starts by itself only without reduced motion. Commit.
 
 ### Task 3: Filmstrip
 
@@ -83,11 +83,11 @@
 - `createStrip(options: { onOpen(item: Creation): void; onExample(text: string): void; onOlder(): Promise<void> }): Strip`
 - `Strip { element: HTMLElement; render(items: readonly Creation[], view: { open: string | null; more: boolean; examples: boolean }): void; focusTitle(): void; destroy(): void }`
 
-- [ ] Write failing tests: order follows the list; the open item has `aria-current="true"`; running items show elapsed time; failed items can be opened; rendering again keeps the node of every unchanged id, its focus and `scrollLeft`.
-- [ ] Add: `examples: true` with no items shows five buttons under an "Examples" label, and pressing one calls `onExample` with its text; any item removes them.
-- [ ] Add: Load older appears only when `more`; it is disabled while pending, so two presses call `onOlder` once; a rejection shows "Couldn't load older creations. Try again." and enables it again.
-- [ ] See them fail, implement, see them pass. Copy the five pictures from `docs/studio-redesign/source/out/`, renaming `jelly` to `jellyfish`. Write each example's text in both languages from what the picture shows.
-- [ ] The strip is a list in a `tabindex="0"` scroller with a visible scrollbar. A vertical wheel scrolls it sideways only while it can still move, so the page is never trapped. Commit.
+- [x] Write failing tests: order follows the list; the open item has `aria-current="true"`; running items show elapsed time; failed items can be opened; rendering again keeps the node of every unchanged id, its focus and `scrollLeft`.
+- [x] Add: `examples: true` with no items shows five buttons under an "Examples" label, and pressing one calls `onExample` with its text; any item removes them.
+- [x] Add: Load older appears only when `more`; it is disabled while pending, so two presses call `onOlder` once; a rejection shows "Couldn't load older creations. Try again." and enables it again.
+- [x] See them fail, implement, see them pass. Copy the five pictures from `docs/studio-redesign/source/out/`, renaming `jelly` to `jellyfish`. Write each example's text in both languages from what the picture shows.
+- [x] The strip is a list in a `tabindex="0"` scroller with a visible scrollbar. A vertical wheel scrolls it sideways only while it can still move, so the page is never trapped. Commit.
 
 ### Task 4: Put the suite together
 
@@ -95,8 +95,8 @@
 
 **Consumes:** Tasks 1 to 3. `renderStudio(root, state): () => void` keeps its signature.
 
-- [ ] Rewrite the grid and dialog tests in `view.test.ts` against the stage and strip, keeping every promise they check. Change "opens on images" to "opens on Video, with H3 Max Turbo chosen". Price, id, polling, history and chat tests keep their assertions; only tab selection is added where they relied on Image.
-- [ ] Add failing tests:
+- [x] Rewrite the grid and dialog tests in `view.test.ts` against the stage and strip, keeping every promise they check. Change "opens on images" to "opens on Video, with H3 Max Turbo chosen". Price, id, polling, history and chat tests keep their assertions; only tab selection is added where they relied on Image.
+- [x] Add failing tests:
   - starting a creation puts it on the stage; finishing updates it there
   - opening another creation first: on finish the stage still shows the other one, the strip has the finished one, and the status line says it is ready
   - Load older requests `/api/media/jobs?before=<next>` with the server's `next`, appends, drops duplicate ids, and hides when `next` is null
@@ -104,20 +104,20 @@
   - deleting the open creation returns to idle and focuses the strip's title
   - changing tab or camera move while a creation is open leaves it open
   - a 404 for the creation on the stage returns the stage to idle
-- [ ] See them fail. Replace the gallery calls, pass the picker's `value()` to `withCamera`, and set the opening tab to Video. `start()`, `check()` and `schedule()` change only where they called the gallery.
-- [ ] Desktop layout: the suite fills `100dvh` under the top bar; the panel scrolls inside and its Generate stays at the bottom. Below 600px of height the page scrolls normally.
-- [ ] At 860px and below: tabs, stage, strip, panel, with Generate fixed to the bottom above the safe area. Generate brings the stage into view, without animation under reduced motion. Chat hides the fixed Generate.
-- [ ] Delete the unused grid, card and dialog styles and strings. Run `NODE_OPTIONS=--no-experimental-webstorage npx vitest run web/src/studio` from `M:`; all pass. Commit.
+- [x] See them fail. Replace the gallery calls, pass the picker's `value()` to `withCamera`, and set the opening tab to Video. `start()`, `check()` and `schedule()` change only where they called the gallery.
+- [x] Desktop layout: the suite fills `100dvh` under the top bar; the panel scrolls inside and its Generate stays at the bottom. Below 600px of height the page scrolls normally.
+- [x] At 860px and below: tabs, stage, strip, panel, with Generate fixed to the bottom above the safe area. Generate brings the stage into view, without animation under reduced motion. Chat hides the fixed Generate.
+- [x] Delete the unused grid, card and dialog styles and strings. Run `NODE_OPTIONS=--no-experimental-webstorage npx vitest run web/src/studio` from `M:`; all pass. Commit.
 
 ### Task 5: Check it in real browsers
 
 **Files:** Modify `e2e/studio.spec.ts`, `DESIGN.md`, `scripts/check-bundle-size.mjs`
 
-- [ ] Rewrite the Details browser test for the stage: start, finish, delete with confirmation, focus on `#studio-creations-title`, empty history. Keep the failed image, chat and Arabic tests, selecting Image where needed.
-- [ ] Add browser tests: 390px in English and Arabic has no sideways overflow and Generate is visible; WebGL off still generates; keyboard only can choose a move, generate, open from the strip and close; 48 creations plus Load older works.
-- [ ] Confirm the public page's budgets are unchanged and no example picture is requested there. Add a 400 KB limit for the five examples.
-- [ ] Add the studio's layout and states to the Studio section of `DESIGN.md`.
-- [ ] Take screenshots at 1440 by 900 and 390 by 844, English and Arabic, normal and reduced motion, for idle, running, done, failed and empty. Look at each one and fix what is wrong.
-- [ ] Run an automated accessibility check, then Firefox. WebKit on Windows cannot draw a resized WebGL canvas, so use it with the still fallback only.
-- [ ] Run `npm run check`, all unit and worker tests, `npx playwright test e2e/studio.spec.ts`, and `graphify update .`. Commit, then open the pull request.
-- [ ] The owner tries it signed in after deployment. Only an invited account can check the real thing.
+- [x] Rewrite the Details browser test for the stage: start, finish, delete with confirmation, focus on `#studio-creations-title`, empty history. Keep the failed image, chat and Arabic tests, selecting Image where needed.
+- [x] Add browser tests: 390px in English and Arabic has no sideways overflow and Generate is visible; WebGL off still generates; keyboard only can choose a move, generate, open from the strip and close; 48 creations plus Load older works.
+- [x] Confirm the public page's budgets are unchanged and no example picture is requested there. Add a 400 KB limit for the five examples.
+- [x] Add the studio's layout and states to the Studio section of `DESIGN.md`.
+- [x] Take screenshots at 1440 by 900 and 390 by 844, English and Arabic, normal and reduced motion, for idle, running, done, failed and empty. Look at each one and fix what is wrong.
+- [x] Run an automated accessibility check, then Firefox. WebKit on Windows cannot draw a resized WebGL canvas, so use it with the still fallback only.
+- [x] Run `npm run check`, all unit and worker tests, `npx playwright test e2e/studio.spec.ts`, and `graphify update .`. Commit, then open the pull request.
+- [x] The owner tries it signed in after deployment. Only an invited account can check the real thing.

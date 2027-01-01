@@ -7,7 +7,7 @@ import { ts } from "../i18n/studio";
 import { icon } from "../ui/icons";
 import { createBlocks, type Blocks } from "./blocks";
 import { elapsed } from "./catalog";
-import { el, prefersReducedMotion, standing, type Creation, type CreationKind, type CreationStatus } from "./creation";
+import { el, expiry, prefersReducedMotion, standing, type Creation, type CreationKind, type CreationStatus } from "./creation";
 import { EXAMPLES } from "./examples";
 import { createSample } from "./film/sample";
 
@@ -15,6 +15,8 @@ export interface StageOptions {
 	onReuse(prompt: string, kind: CreationKind): void;
 	onRemove(id: string): Promise<void>;
 	onClose(): void;
+	/** A file's address has run out, or its file didn't load. Ends with `show` if there is a new one. */
+	onStale(id: string): Promise<void>;
 }
 
 export interface Stage {
@@ -28,6 +30,9 @@ export interface Stage {
 	focus(): void;
 	destroy(): void;
 }
+
+/** How long before its address runs out a creation's is renewed. */
+const RENEW_MS = 60_000;
 
 /** The longest a finished creation stays covered while its file loads. */
 const COVER_MS = 4000;
@@ -64,6 +69,10 @@ export function createStage(options: StageOptions): Stage {
 	let status: CreationStatus | null = null;
 	let blocks: Blocks | null = null;
 	let download: HTMLAnchorElement | null = null;
+	/** The address last asked to be renewed, so each is asked for once. */
+	let renewed: string | null = null;
+	/** The file on the stage did not load. */
+	let broken = false;
 	/** Changes whenever the stage shows something else, so late work is dropped. */
 	let scene = 0;
 
@@ -81,8 +90,26 @@ export function createStage(options: StageOptions): Stage {
 		blocks?.element.remove();
 		blocks = null;
 		download = null;
+		broken = false;
+		renewed = null;
 		sample.setOn(false);
 		sample.element.hidden = true;
+	}
+
+	/** Ask for a new address, once for each old one. */
+	async function renew(url: string): Promise<void> {
+		if (!current || renewed === url) return;
+		renewed = url;
+		await options.onStale(current.id);
+	}
+
+	async function failed(url: string) {
+		broken = true;
+		const now = scene;
+		await renew(url);
+		if (scene !== now || !broken) return;
+		for (const node of media.children) (node as HTMLElement).hidden = true;
+		media.append(el("p", "stage-message", ts("stageNoFile")));
 	}
 
 	/** Puts a finished creation on the stage. Resolves when there is something to see. */
@@ -94,7 +121,7 @@ export function createStage(options: StageOptions): Stage {
 			media.replaceChildren(image);
 			return new Promise((resolve) => {
 				image.addEventListener("load", resolve, { once: true });
-				image.addEventListener("error", resolve, { once: true });
+				image.addEventListener("error", () => resolve(failed(url)), { once: true });
 			});
 		}
 		const player = el(item.kind === "audio" ? "audio" : "video") as HTMLMediaElement;
@@ -102,6 +129,7 @@ export function createStage(options: StageOptions): Stage {
 		player.controls = true;
 		player.preload = "metadata";
 		player.setAttribute("aria-label", item.prompt);
+		const trouble = new Promise((resolve) => player.addEventListener("error", () => resolve(failed(url)), { once: true }));
 		if (item.kind === "audio") {
 			const glyph = el("span", "stage-glyph");
 			glyph.append(icon("music-notes"));
@@ -112,7 +140,7 @@ export function createStage(options: StageOptions): Stage {
 		media.replaceChildren(player);
 		return new Promise((resolve) => {
 			player.addEventListener("loadeddata", resolve, { once: true });
-			player.addEventListener("error", resolve, { once: true });
+			void trouble.then(resolve);
 		});
 	}
 
@@ -229,7 +257,11 @@ export function createStage(options: StageOptions): Stage {
 		const time = bar.querySelector<HTMLElement>(".stage-time");
 		if (time) time.textContent = ts("studioElapsed", { time: elapsed(Date.now() - Number(time.dataset.started)) });
 	}
-	const tick = setInterval(tell, 1000);
+	const tick = setInterval(() => {
+		tell();
+		const url = current && standing(current).url;
+		if (url && expiry(url) - Date.now() < RENEW_MS) void renew(url);
+	}, 1000);
 
 	return {
 		element,
@@ -261,6 +293,10 @@ export function createStage(options: StageOptions): Stage {
 				// The same thing with a fresh address: leave what is playing alone.
 				current = item;
 				if (download && next.url) download.href = next.url;
+				if (broken && next.url && next.url !== renewed) {
+					broken = false;
+					void play(item, next.url).then(start);
+				}
 				return;
 			}
 			const finishing = current?.id === item.id && status === "running";

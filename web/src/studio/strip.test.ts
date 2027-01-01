@@ -96,6 +96,15 @@ describe("the filmstrip", () => {
 		expect(strip.element.textContent).toContain("Nothing here yet");
 	});
 
+	it("moves the keyboard on to the first older one", async () => {
+		strip.render([made("a")], { ...plain, more: true });
+		options.onOlder.mockImplementationOnce(async () => strip.render([made("a"), made("b"), made("c")], plain));
+		older().focus();
+		older().click();
+		expect(document.activeElement).toBe(older());
+		await vi.waitFor(() => expect(document.activeElement).toBe(items()[1]));
+	});
+
 	it("loads older ones once for two presses, and lets a failure be tried again", async () => {
 		strip.render([made("a")], plain);
 		expect(older().hidden).toBe(true);

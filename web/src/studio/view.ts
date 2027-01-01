@@ -108,6 +108,8 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	let next: number | null = null;
 	/** Whether the server has said what there is. Until then nothing is "empty". */
 	let known = false;
+	/** The job being sent. It is on the page, and counts as running, from the press. */
+	let sending: string | null = null;
 	const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 	// ── Toolbar: balance ────────────────────────────────────────────────
@@ -174,7 +176,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	prompt.id = "studio-prompt";
 	prompt.required = true;
 	prompt.maxLength = promptLimit();
-	prompt.rows = 5;
+	prompt.rows = 3;
 	const countUp = () => {
 		counter.textContent = ts("studioCount", { count: prompt.value.length, max: prompt.maxLength });
 		updateGenerate();
@@ -398,9 +400,15 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	// ── Stage and filmstrip ─────────────────────────────────────────────
 	/** Put a prompt back in the form, with its camera words as a choice again. */
 	function reuse(text: string, from: CreationKind) {
-		selectTab(from);
-		const { prompt: words, move } = from === "video" ? splitCamera(text) : { prompt: text, move: null };
-		if (move) picker.choose(move);
+		if (from !== "video") return write(text, from);
+		const { prompt: words, move } = splitCamera(text);
+		// A clip without camera words was Static: don't add the current move's.
+		picker.choose(move ?? "static");
+		write(words, from);
+	}
+
+	function write(words: string, to: CreationKind) {
+		selectTab(to);
 		prompt.value = words.slice(0, prompt.maxLength);
 		countUp();
 		prompt.focus();
@@ -415,6 +423,10 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 			drop(id);
 			if (watched) strip.focusTitle();
 		},
+		async onStale(id) {
+			const fresh = await ask(id).catch(() => null);
+			if (fresh && !disposed) update(id, fresh);
+		},
 		onClose() {
 			const was = stage.shown();
 			rest();
@@ -426,7 +438,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 			open(item);
 			stage.focus();
 		},
-		onExample: (text) => reuse(text, kind === "audio" || tab === "chat" ? "video" : kind),
+		onExample: (text) => write(text, kind === "audio" || tab === "chat" ? "video" : kind),
 		async onOlder() {
 			if (next === null) return;
 			const page = await loadCreations(next);
@@ -476,6 +488,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 
 	async function refreshBalance() {
 		const fresh = await loadStudio().catch(() => null);
+		if (disposed) return;
 		if (typeof fresh?.balance === "number") {
 			balance = fresh.balance;
 			showBalance();
@@ -485,16 +498,24 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 
 	const kindOf = (id: string): CreationKind => creations.find((c) => c.id === id)?.kind ?? "video";
 
+	/** Where a creation is now, with a fresh address for its file. */
+	async function ask(id: string): Promise<Creation> {
+		const job = (await (await request(`/api/media/jobs/${encodeURIComponent(id)}`, { auth: true })).json()) as Job;
+		return { ...toCreation(job), id };
+	}
+
 	async function check(id: string, announce: boolean) {
 		timers.delete(id);
 		// A hidden tab doesn't need a video yet. It carries on when it's back.
 		if (document.hidden) return schedule(id, announce);
 		try {
-			const job = (await (await request(`/api/media/jobs/${encodeURIComponent(id)}`, { auth: true })).json()) as Job;
-			if (job.status === "running") return schedule(id, announce);
-			update(id, { ...toCreation(job), id });
-			if (announce) finished(job);
+			const now = await ask(id);
+			if (disposed) return;
+			if (now.status === "running") return schedule(id, announce);
+			update(id, now);
+			if (announce) finished(now);
 		} catch (error) {
+			if (disposed) return;
 			if (error instanceof ApiError && error.status === 404) {
 				removeFromHistory(id);
 				return drop(id);
@@ -503,7 +524,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		}
 	}
 
-	function finished(job: Job) {
+	function finished(job: Pick<Creation, "kind" | "status">) {
 		const words = WORDS[job.kind];
 		say(ts(job.status === "succeeded" ? words.done : words.failed), job.status === "succeeded" ? "info" : "error");
 		void refreshBalance();
@@ -544,6 +565,15 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		const id = crypto.randomUUID();
 		const aspect = model.aspects ? choice.aspect : undefined;
 		const voice = model.voices ? choice.voice : undefined;
+		const entry = { id, kind: of, prompt: text, model: model.label, credits: model.credits, createdAt: Date.now() };
+		// On the stage at once: some models answer only when they have finished,
+		// and nothing else can start meanwhile.
+		sending = id;
+		creations = [{ ...entry, status: "running", mediaUrl: null }, ...creations];
+		open(creations[0]!);
+		updateGenerate();
+		// On a phone the stage is above the form.
+		if (stage.element.getBoundingClientRect().top < 0) stage.element.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
 		const options = { ...(aspect ? { aspect } : {}), ...(voice ? { voice } : {}) };
 		try {
 			const response = await request("/api/media/generate", {
@@ -552,28 +582,23 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 				body: { id, prompt: text, model: model.id, quotedCredits: model.credits, ...(aspect || voice ? { options } : {}) },
 			});
 			const job = (await response.json()) as Partial<Job>;
-			const entry = { id, kind: of, prompt: text, model: model.label, credits: model.credits, createdAt: Date.now() };
+			sending = null;
 			addToHistory(entry);
-			const now: Creation =
-				job.status === "succeeded" || job.status === "failed"
-					? { ...entry, status: job.status, mediaUrl: job.mediaUrl ?? null }
-					: { ...entry, status: "running", mediaUrl: null };
-			creations = [now, ...creations.filter((c) => c.id !== id)];
+			if (disposed) return null;
 			balance -= model.credits;
 			showBalance();
-			open(now);
-			// On a phone the stage is above the form.
-			if (stage.element.getBoundingClientRect().top < 0) stage.element.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-			updateGenerate();
-			if (now.status === "running") {
+			if (job.status === "succeeded" || job.status === "failed") {
+				update(id, { status: job.status, mediaUrl: job.mediaUrl ?? null });
+				finished({ kind: of, status: job.status });
+			} else {
 				say(ts(words.working));
 				schedule(id, true);
-			} else {
-				finished({ ...now, label: now.model } as Job);
 			}
 			return null;
 		} catch (error) {
-			updateGenerate();
+			sending = null;
+			if (disposed) return null;
+			drop(id);
 			if (error instanceof ApiError && error.status === 403) return ts("studioBlocked");
 			return error instanceof ApiError ? error.message : t("errorGeneric");
 		}
@@ -592,7 +617,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		if (disposed) return;
 		if (listed) {
 			const { items } = listed;
-			const started = creations.filter((c) => !items.some((l) => l.id === c.id) && (timers.has(c.id) || c.status !== "running"));
+			const started = creations.filter((c) => !items.some((l) => l.id === c.id) && (timers.has(c.id) || c.id === sending || c.status !== "running"));
 			creations = [...started, ...items];
 			next = listed.next;
 			known = true;
@@ -609,11 +634,16 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	const dispose = () => {
 		if (disposed) return;
 		disposed = true;
+		window.removeEventListener("pagehide", leave);
 		for (const timer of timers.values()) clearTimeout(timer);
 		timers.clear();
 		stage.destroy();
 		strip.destroy();
 	};
-	window.addEventListener("pagehide", dispose, { once: true });
+	// A page kept for the Back button carries on when it comes back.
+	const leave = (event: PageTransitionEvent) => {
+		if (!event.persisted) dispose();
+	};
+	window.addEventListener("pagehide", leave);
 	return dispose;
 }

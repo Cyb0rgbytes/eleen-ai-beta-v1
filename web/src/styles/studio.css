@@ -255,8 +255,24 @@
 	padding: 0;
 }
 
+.studio-stage {
+	align-self: start;
+}
+
+.stage-view {
+	aspect-ratio: 16 / 10;
+}
+
 /* The whole suite fits the window where there is room for it. */
-@media (min-width: 861px) and (min-height: 600px) {
+@media (min-width: 861px) and (min-height: 720px), (min-width: 1280px) and (min-height: 600px) {
+	.studio-stage {
+		align-self: stretch;
+	}
+
+	.stage-view {
+		aspect-ratio: auto;
+	}
+
 	:root[data-view="studio"] .studio {
 		display: flex;
 		flex-direction: column;
@@ -276,6 +292,31 @@
 
 	.studio-suite {
 		block-size: 100%;
+	}
+}
+
+/* A laptop's window: the camera moves matter more than the room around them. */
+@media (min-width: 861px) and (max-height: 820px) {
+	textarea.studio-prompt {
+		min-block-size: 4.75rem;
+	}
+
+	.studio-form .studio-chips {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.studio-chips .studio-chip {
+		flex: none;
+	}
+
+	button.studio-generate {
+		min-block-size: 48px;
+	}
+
+	p.studio-hint[data-kind="info"] {
+		display: none;
 	}
 }
 
@@ -396,6 +437,8 @@
 
 .studio-fields {
 	display: grid;
+	/* A row that scrolls sideways would otherwise be squeezed flat. */
+	grid-auto-rows: max-content;
 	align-content: start;
 	gap: var(--sp-3);
 }
@@ -857,7 +900,6 @@
 
 .stage-view {
 	position: relative;
-	min-block-size: 16rem;
 	overflow: hidden;
 	background: var(--film-bg);
 	border-radius: var(--r-lg);
@@ -1176,9 +1218,36 @@
 	border-style: dashed;
 }
 
+.strip-older[aria-disabled="true"] {
+	cursor: progress;
+	opacity: 0.6;
+}
+
+/* Narrow windows: the actions go under the words, which keep to one line. */
+@media (min-width: 861px) and (max-width: 1279px) {
+	.stage-about {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.stage-actions {
+		grid-row: auto;
+		grid-column: 1;
+		justify-content: flex-start;
+	}
+
+	.stage-prompt {
+		max-block-size: 1.5em;
+	}
+}
+
 /* ── Phones: tabs, stage, filmstrip, panel ──────────────────────────────── */
 
 @media (max-width: 860px) {
+	/* Whatever takes the focus stops above the fixed Generate. */
+	:root[data-view="studio"] {
+		scroll-padding-block-end: calc(6rem + env(safe-area-inset-bottom));
+	}
+
 	.studio-suite {
 		grid-template: "bar" auto "stage" auto "strip" auto "panel" auto / minmax(0, 1fr);
 		/* Generate is fixed over the end of the page. */
@@ -1201,11 +1270,6 @@
 
 	.studio-stage {
 		scroll-margin-block-start: var(--sp-2);
-	}
-
-	.stage-view {
-		min-block-size: 0;
-		aspect-ratio: 16 / 10;
 	}
 
 	.studio-stage:not([data-state="idle"]) .stage-view {

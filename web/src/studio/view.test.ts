@@ -454,6 +454,121 @@ describe("the stage and the strip together", () => {
 		}
 	});
 
+	/** A server that answers a start only when told to. */
+	function slowStart(list = () => json({ jobs: [listed("old", 1)], next: null })) {
+		let answer = (_: Response) => {};
+		const mock = vi.fn((url: URL | string, init?: RequestInit) => {
+			if (init?.method === "POST") return new Promise<Response>((resolve) => (answer = resolve));
+			return Promise.resolve(isList(String(url)) ? list() : json({ status: "running" }));
+		});
+		vi.stubGlobal("fetch", mock);
+		return { posts: () => mock.mock.calls.filter(([, init]) => init?.method === "POST"), answer: (response: Response) => answer(response) };
+	}
+	const press = (text: string) => {
+		const field = root.querySelector("textarea") as HTMLTextAreaElement;
+		field.value = text;
+		field.dispatchEvent(new Event("input"));
+		root.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+	};
+
+	it("never starts a second paid job while the first is being sent", async () => {
+		const server = slowStart();
+		stop = renderStudio(root, state);
+		press("A kitten");
+		press("A kitten!");
+		await vi.waitFor(() => expect(server.posts().length).toBeGreaterThan(0));
+		tab("image").click();
+		press("A fox");
+		expect(generateButton().disabled).toBe(true);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(server.posts()).toHaveLength(1);
+		server.answer(json({ error: "No." }, 402));
+		await vi.waitFor(() => expect(status()).toContain("No."));
+		expect(generateButton().disabled).toBe(false);
+		expect(stage().querySelector('[role="progressbar"]')).toBeNull();
+	});
+
+	it("shows a job on the stage as soon as it is sent, and leaves it if something else is opened", async () => {
+		const server = slowStart();
+		stop = renderStudio(root, state);
+		await vi.waitFor(() => expect(card("old")).not.toBeNull());
+		press("A kitten");
+		expect(stage().querySelector('[role="progressbar"]')).not.toBeNull();
+		expect(stage().textContent).toContain("A kitten");
+		card("old")!.click();
+		await vi.waitFor(() => expect(server.posts()).toHaveLength(1));
+		server.answer(json({ kind: "video", status: "succeeded", mediaUrl: fileUrl("x") }));
+		await vi.waitFor(() => expect(status()).toBe("Your video is ready."));
+		expect(stage().textContent).toContain("Picture old");
+		expect(cards()).toHaveLength(2);
+	});
+
+	it("keeps a job that is being sent when the server's list arrives without it", async () => {
+		const server = slowStart();
+		stop = renderStudio(root, state);
+		press("A kitten");
+		await vi.waitFor(() => expect(card("old")).not.toBeNull());
+		expect(cards()).toHaveLength(2);
+		expect(stage().textContent).toContain("A kitten");
+		server.answer(json({ status: "running" }, 202));
+		await vi.waitFor(() => expect(status()).toContain("Making your video"));
+	});
+
+	it("survives being kept for the Back button", async () => {
+		stubFetch(() => json({}), () => json({ jobs: [listed("old", 1)], next: null }));
+		stop = renderStudio(root, state);
+		await vi.waitFor(() => expect(card("old")).not.toBeNull());
+		card("old")!.click();
+		window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
+		expect(stage().querySelector(".stage-media img")).not.toBeNull();
+		window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: false }));
+		expect(stage().querySelector(".stage-media img")).toBeNull();
+	});
+
+	it("asks for a new address when a creation's has run out", async () => {
+		const fresh = `/api/media/file/old?exp=1999999999&sig=${SIG}`;
+		const mock = stubFetch(() => json(listed("old", 1, { mediaUrl: fresh })), () => json({ jobs: [listed("old", 1)], next: null }));
+		stop = renderStudio(root, state);
+		await vi.waitFor(() => expect(card("old")).not.toBeNull());
+		card("old")!.click();
+		stage().querySelector(".stage-media img")!.dispatchEvent(new Event("error"));
+		await vi.waitFor(() => expect(stage().querySelector(".stage-media img")?.getAttribute("src")).toBe(fresh));
+		expect(stage().querySelector("a[download]")?.getAttribute("href")).toBe(fresh);
+		expect(mock.mock.calls.filter(([url]) => String(url).endsWith("/api/media/jobs/old"))).toHaveLength(1);
+	});
+
+	it("goes back to Static with a clip that had no camera words, but lets an example keep the move", async () => {
+		const pick = () => root.querySelector<HTMLInputElement>('input[name="camera"][value="orbit"]')!.click();
+		const move = () => root.querySelector<HTMLInputElement>('input[name="camera"]:checked')!.value;
+		stubFetch(() => json({}), () => json({ jobs: [listed("v", 1, { kind: "video", prompt: "A kitten" })], next: null }));
+		stop = renderStudio(root, state);
+		await vi.waitFor(() => expect(card("v")).not.toBeNull());
+		pick();
+		card("v")!.click();
+		stageButton("Use prompt again").click();
+		expect(move()).toBe("static");
+		stop();
+		stubFetch(() => json({}), () => json({ jobs: [], next: null }));
+		stop = renderStudio(root, state);
+		await vi.waitFor(() => expect(root.querySelector(".is-example")).not.toBeNull());
+		pick();
+		root.querySelector<HTMLButtonElement>(".is-example")!.click();
+		expect(move()).toBe("orbit");
+	});
+
+	it("does nothing with an answer that comes after the studio has closed", async () => {
+		const server = slowStart();
+		stop = renderStudio(root, state);
+		press("A kitten");
+		await vi.waitFor(() => expect(server.posts()).toHaveLength(1));
+		stop();
+		const before = vi.getTimerCount();
+		server.answer(json({ status: "succeeded", mediaUrl: fileUrl("x") }));
+		await vi.waitFor(() => expect(readHistory()).toHaveLength(1));
+		expect(vi.getTimerCount()).toBe(before);
+		expect(stage().querySelector("video")).toBeNull();
+	});
+
 	it("empties the stage when the server no longer knows what is on it", async () => {
 		stubFetch((url) => (url.includes("/api/media/jobs/") ? json({}, 404) : json({ id: "x", status: "running" }, 202)));
 		stop = renderStudio(root, state);

@@ -32,6 +32,9 @@ export function safeClipUrl(url: string | null): string | null {
 	return url;
 }
 
+/** When a signed address stops working, in milliseconds. */
+export const expiry = (url: string): number => Number(CLIP_URL.exec(url)?.[2] ?? 0) * 1000;
+
 /** Where a creation stands. One whose file can't be shown counts as failed. */
 export function standing(item: Creation): { status: CreationStatus; url: string | null } {
 	const url = safeClipUrl(item.mediaUrl);

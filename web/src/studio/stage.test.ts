@@ -16,7 +16,7 @@ const made = (patch: Partial<Creation> = {}): Creation => ({
 });
 
 let stage: Stage;
-const options = { onReuse: vi.fn(), onRemove: vi.fn(async () => {}), onClose: vi.fn() };
+const options = { onReuse: vi.fn(), onRemove: vi.fn(async () => {}), onClose: vi.fn(), onStale: vi.fn(async () => {}) };
 const find = <T extends HTMLElement>(selector: string) => stage.element.querySelector<T>(selector);
 const button = (name: string) => [...stage.element.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === name);
 const label = () => find(".stage-label")?.textContent;
@@ -25,6 +25,7 @@ beforeEach(() => {
 	vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
 	for (const option of Object.values(options)) option.mockReset();
 	options.onRemove.mockResolvedValue(undefined);
+	options.onStale.mockResolvedValue(undefined);
 	stage = createStage(options);
 	document.body.append(stage.element);
 });
@@ -110,6 +111,28 @@ describe("the stage", () => {
 		stage.show(made());
 		await vi.advanceTimersByTimeAsync(5000);
 		await vi.waitFor(() => expect(find(".stage-blocks")).toBeNull());
+	});
+
+	it("says so when a file still can't be loaded with a new address", async () => {
+		stage.show(made());
+		find("video")!.dispatchEvent(new Event("error"));
+		expect(options.onStale).toHaveBeenCalledWith("x");
+		await vi.waitFor(() => expect(find(".stage-message")?.textContent).toContain("couldn't be loaded"));
+		expect(options.onStale).toHaveBeenCalledTimes(1);
+	});
+
+	it("renews the address before it runs out, without touching what is playing", () => {
+		vi.setSystemTime(1900000000_000 - 120_000);
+		stage.show(made());
+		const video = find("video");
+		vi.advanceTimersByTime(30_000);
+		expect(options.onStale).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(40_000);
+		expect(options.onStale).toHaveBeenCalledTimes(1);
+		const fresh = `/api/media/file/x?exp=1900003600&sig=${"b".repeat(64)}`;
+		stage.show(made({ mediaUrl: fresh }));
+		expect(find("video")).toBe(video);
+		expect(find("a[download]")?.getAttribute("href")).toBe(fresh);
 	});
 
 	it("closes back to whatever the studio shows when idle", () => {

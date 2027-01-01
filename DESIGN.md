@@ -279,7 +279,7 @@ The picture and its shading are physical. In Arabic the text and controls mirror
 
 ### The studio itself (2027-01)
 
-`/studio` for invited accounts is laid out like an editing suite: tabs on top, a panel that says what to make, a **stage** (`stage.ts`) and a **filmstrip** (`strip.ts`). From 861 px wide and 600 px tall it fits the window: the panel's fields scroll inside it and Generate stays below them. On phones the order is tabs, stage, filmstrip, panel, with Generate fixed to the bottom.
+`/studio` for invited accounts is laid out like an editing suite: tabs on top, a panel that says what to make, a **stage** (`stage.ts`) and a **filmstrip** (`strip.ts`). From 1280 by 600 px, or 861 by 720, it fits the window: the panel's fields scroll inside it and Generate stays below them. On phones the order is tabs, stage, filmstrip, panel, with Generate fixed to the bottom.
 
 The stage shows one thing at a time and its label says what:
 
