@@ -68,7 +68,15 @@ const scriptKB = [...scripts, `assets/${scene}`].reduce((sum, file) => sum + gzi
 const picturesKB = pictures.reduce((sum, name) => sum + statSync(join(dist, "assets", name)).size, 0) / 1024;
 console.log(`${scriptKB.toFixed(1).padStart(7)} KB  Studio's public page JS (gzip), budget ${SCRIPT_KB} KB`);
 console.log(`${picturesKB.toFixed(1).padStart(7)} KB  Studio's film pictures, budget ${PICTURES_KB} KB`);
-if (scriptKB > SCRIPT_KB || picturesKB > PICTURES_KB) {
+const EXAMPLES_KB = 400;
+const examples = assets.filter((name) => /^(horse|falcon|jellyfish|bottle|village)-[\w-]+\.webp$/.test(name));
+const examplesKB = examples.reduce((sum, name) => sum + statSync(join(dist, "assets", name)).size, 0) / 1024;
+console.log(`${examplesKB.toFixed(1).padStart(7)} KB  Studio's examples, budget ${EXAMPLES_KB} KB`);
+if (examples.length !== 5) {
+	console.error("Studio's five examples are not in the build as expected.");
+	process.exit(2);
+}
+if (scriptKB > SCRIPT_KB || picturesKB > PICTURES_KB || examplesKB > EXAMPLES_KB) {
 	console.error("Over budget.");
 	process.exit(1);
 }

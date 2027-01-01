@@ -84,7 +84,18 @@ export function isSignedIn(): boolean {
 type AuthListener = (state: AuthState) => void;
 const listeners = new Set<AuthListener>();
 
+/** What the Studio keeps in this browser (studio/history.ts): prompts, which
+ *  the next person to sign in here must not see. */
+const PRIVATE_KEYS = ["eleenai.studio.history", "eleenai.studio.job"];
+
 function emit(state: AuthState): void {
+	if (state.status === "guest") {
+		try {
+			for (const key of PRIVATE_KEYS) localStorage.removeItem(key);
+		} catch {
+			// Storage off: nothing was kept.
+		}
+	}
 	for (const listener of listeners) {
 		try {
 			listener(state);

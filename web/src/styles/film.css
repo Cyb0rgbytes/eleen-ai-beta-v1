@@ -172,7 +172,7 @@
 	color: var(--text-dim);
 }
 
-:is(.film-words, .demo-added) bdi {
+:is(.film-words, .camera-added) bdi {
 	color: var(--accent-text);
 }
 
@@ -451,7 +451,7 @@
 	box-shadow: var(--glow-stage);
 }
 
-.demo-label {
+.stage-label {
 	position: absolute;
 	inset-block-start: var(--sp-2);
 	inset-inline-start: var(--sp-2);
@@ -463,14 +463,14 @@
 	border-radius: var(--r-pill);
 }
 
-.demo-controls {
+.camera-controls {
 	display: flex;
 	align-items: center;
 	gap: var(--sp-3);
 	margin-block-start: var(--sp-2);
 }
 
-.demo-controls input {
+.camera-controls input {
 	--done: 0%;
 	flex: 1;
 	min-inline-size: 0;
@@ -480,19 +480,19 @@
 	cursor: pointer;
 }
 
-.demo-controls input::-webkit-slider-runnable-track {
+.camera-controls input::-webkit-slider-runnable-track {
 	block-size: 4px;
 	background: linear-gradient(90deg, var(--accent) var(--done), var(--line-strong) var(--done));
 	border-radius: var(--r-pill);
 }
 
-.demo-controls input::-moz-range-track {
+.camera-controls input::-moz-range-track {
 	block-size: 4px;
 	background: linear-gradient(90deg, var(--accent) var(--done), var(--line-strong) var(--done));
 	border-radius: var(--r-pill);
 }
 
-.demo-controls input::-webkit-slider-thumb {
+.camera-controls input::-webkit-slider-thumb {
 	appearance: none;
 	inline-size: 16px;
 	block-size: 16px;
@@ -501,7 +501,7 @@
 	border-radius: var(--r-pill);
 }
 
-.demo-controls input::-moz-range-thumb {
+.camera-controls input::-moz-range-thumb {
 	inline-size: 16px;
 	block-size: 16px;
 	background: var(--text-strong);
@@ -509,14 +509,14 @@
 	border-radius: var(--r-pill);
 }
 
-.demo-added {
+.camera-added {
 	min-block-size: 3.2em;
 	margin-block-start: var(--sp-3);
 	font-size: var(--fs-sm);
 	color: var(--text-dim);
 }
 
-.demo-added bdi {
+.camera-added bdi {
 	display: block;
 	font-weight: 600;
 }

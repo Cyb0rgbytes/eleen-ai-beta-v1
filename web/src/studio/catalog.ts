@@ -70,6 +70,12 @@ export function withCamera(prompt: string, moveId: string): string {
 	return `${text}${/[.!?]$/.test(text) ? "" : "."} ${move.direction}`;
 }
 
+/** The other way round: a prompt that was sent, as the person's words and a move. */
+export function splitCamera(sent: string): { prompt: string; move: string | null } {
+	const move = CAMERA_MOVES.find((m) => m.direction && sent.endsWith(` ${m.direction}`));
+	return move ? { prompt: sent.slice(0, -move.direction.length - 1), move: move.id } : { prompt: sent, move: null };
+}
+
 /** The longest prompt the person can type and still leave room for any camera words. */
 export function promptLimit(): number {
 	return PROMPT_MAX - Math.max(...CAMERA_MOVES.map((m) => m.direction.length + 2));

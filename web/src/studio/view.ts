@@ -2,8 +2,10 @@
  * The studio, for allow-listed accounts only (access.ts). Everyone else gets
  * the public page (public.ts).
  *
- * The studio is a create panel (Image, Video and Audio tabs) beside a grid
- * of the person's creations, which the server lists.
+ * It is laid out like an editing suite: a panel that says what to make, a
+ * stage (stage.ts) that shows one thing at a time, and a filmstrip (strip.ts)
+ * of the person's creations, which the server lists. This file holds the
+ * form, the jobs, the prices and the credits.
  *
  * A price is only ever sent back as it was shown, so the server can refuse to
  * charge one the person didn't see. Text from the server goes in with
@@ -15,10 +17,13 @@ import { ts } from "../i18n/studio";
 import { icon } from "../ui/icons";
 import type { StudioKey } from "../i18n/studio";
 import { loadStudio, type StudioModel, type StudioState } from "./access";
-import { MODEL_LEADS, CAMERA_MOVES, IDEAS, KINDS, modelBadge, PROMPT_MAX, promptLimit, withCamera, type StudioKind } from "./catalog";
+import { MODEL_LEADS, IDEAS, KINDS, modelBadge, PROMPT_MAX, promptLimit, splitCamera, withCamera, type StudioKind } from "./catalog";
 import { createStudioChat, type Proposal } from "./chat";
-import { createGallery, type Creation, type CreationKind, type CreationStatus } from "./gallery";
+import { el, prefersReducedMotion, type Creation, type CreationKind, type CreationStatus } from "./creation";
+import { createPicker } from "./film/camera";
 import { addToHistory, readHistory, removeFromHistory } from "./history";
+import { createStage } from "./stage";
+import { createStrip } from "./strip";
 
 interface Job {
 	id: string;
@@ -82,29 +87,29 @@ const toCreation = (job: Job): Creation => ({
 	mediaUrl: job.mediaUrl,
 });
 
-/** The person's creations, newest first, or null when the list can't be read. */
-async function loadCreations(): Promise<Creation[] | null> {
+/** A page of the person's creations, newest first, or null when it can't be read. */
+async function loadCreations(before?: number): Promise<{ items: Creation[]; next: number | null } | null> {
 	try {
-		const { jobs } = (await (await request("/api/media/jobs", { auth: true })).json()) as { jobs: Job[] };
-		return jobs.map(toCreation);
+		const path = `/api/media/jobs${before === undefined ? "" : `?before=${before}`}`;
+		const { jobs, next } = (await (await request(path, { auth: true })).json()) as { jobs: Job[]; next?: number | null };
+		return { items: jobs.map(toCreation), next: next ?? null };
 	} catch {
 		return null;
 	}
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
-}
-
 /** Draws the studio into `root`, and returns what stops its timers. */
 export function renderStudio(root: HTMLElement, state: StudioState): () => void {
 	let balance = state.balance;
-	let kind: StudioKind = "image";
+	let kind: StudioKind = "video";
 	// Until the server's list arrives, this browser's own history stands in.
 	let creations: Creation[] = readHistory().map((entry) => ({ kind: "video", ...entry, status: "running", mediaUrl: null }));
+	/** Where the server's next page starts, or null when there is none. */
+	let next: number | null = null;
+	/** Whether the server has said what there is. Until then nothing is "empty". */
+	let known = false;
+	/** The job being sent. It is on the page, and counts as running, from the press. */
+	let sending: string | null = null;
 	const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 	// ── Toolbar: balance ────────────────────────────────────────────────
@@ -131,7 +136,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	tabPanel.id = "studio-tabpanel";
 	tabPanel.setAttribute("role", "tabpanel");
 	type Tab = StudioKind | "chat";
-	let tab: Tab = "image";
+	let tab: Tab = "video";
 	const tabButtons = new Map<Tab, HTMLButtonElement>();
 	const tabInfo: { id: Tab; icon: Parameters<typeof icon>[0]; label: string }[] = [
 		...KINDS.map((k) => ({ id: k.id as Tab, icon: k.icon, label: ts(k.label) })),
@@ -171,7 +176,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	prompt.id = "studio-prompt";
 	prompt.required = true;
 	prompt.maxLength = promptLimit();
-	prompt.rows = 5;
+	prompt.rows = 3;
 	const countUp = () => {
 		counter.textContent = ts("studioCount", { count: prompt.value.length, max: prompt.maxLength });
 		updateGenerate();
@@ -231,8 +236,10 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		return label;
 	}
 
-	const camera = choiceGroup(ts("studioCamera"), "is-camera");
-	CAMERA_MOVES.forEach((move, index) => camera.list.append(choice("camera", move.id, index === 0, [el("span", "studio-choice-text", ts(move.label))])));
+	const picker = createPicker("camera", "static");
+	const camera = el("div", "is-camera");
+	camera.append(picker.element, picker.added);
+	picker.onChange(() => idle());
 
 	const BADGES = {
 		free: { name: "studioModelFree", lead: { image: "studioModelFreeLead", video: "studioModelFreeLead", audio: "studioModelFreeLead" } },
@@ -316,9 +323,11 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	const status = el("p", "studio-status");
 	status.setAttribute("aria-live", "polite");
 
-	fields.append(promptHead, prompt, tools, models.fieldset, aspects.fieldset, voices.fieldset, camera.fieldset, spec, generate, hint, status);
-
-	panel.append(fields);
+	fields.append(promptHead, prompt, tools, camera, models.fieldset, aspects.fieldset, voices.fieldset, spec);
+	// Always in view, however long the fields are.
+	const go = el("div", "studio-go");
+	go.append(generate, hint);
+	panel.append(fields, go);
 	const chat = createStudioChat({
 		models: state.models,
 		onGenerate: (proposal) => start(proposal.model, proposal.prompt, proposal),
@@ -338,7 +347,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		},
 	});
 	tabPanel.append(panel, chat.element);
-	shell.append(tabs, tabPanel);
+	shell.append(tabPanel);
 
 	function selectTab(next: Tab) {
 		tab = next;
@@ -350,6 +359,8 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		tabPanel.setAttribute("aria-labelledby", `studio-tab-${next}`);
 		panel.hidden = next === "chat";
 		chat.element.hidden = next !== "chat";
+		// Beside Generate, or under the chat while that hides the form.
+		(next === "chat" ? shell : go).append(status);
 		if (next === "chat") chat.focus();
 		else selectKind(next);
 	}
@@ -357,11 +368,12 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 	function selectKind(next: StudioKind) {
 		kind = next;
 		spec.textContent = ts(WORDS[next].spec);
-		camera.fieldset.hidden = next !== "video";
+		camera.hidden = next !== "video";
 		// Prompt ideas and the prompt improver are written for pictures.
 		tools.hidden = next === "audio";
 		showModels(next);
 		updateGenerate();
+		idle();
 	}
 
 	const selectedModel = () => state.models.find((m) => m.id === (panel.elements.namedItem("model") as RadioNodeList | null)?.value);
@@ -385,30 +397,98 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		status.dataset.kind = kindOf;
 	};
 
-	// ── Gallery ─────────────────────────────────────────────────────────
-	const gallery = createGallery({
-		onReuse(text, from) {
-			selectTab(from);
-			prompt.value = text;
-			countUp();
-			prompt.focus();
-		},
+	// ── Stage and filmstrip ─────────────────────────────────────────────
+	/** Put a prompt back in the form, with its camera words as a choice again. */
+	function reuse(text: string, from: CreationKind) {
+		if (from !== "video") return write(text, from);
+		const { prompt: words, move } = splitCamera(text);
+		// A clip without camera words was Static: don't add the current move's.
+		picker.choose(move ?? "static");
+		write(words, from);
+	}
+
+	function write(words: string, to: CreationKind) {
+		selectTab(to);
+		prompt.value = words.slice(0, prompt.maxLength);
+		countUp();
+		prompt.focus();
+	}
+
+	const stage = createStage({
+		onReuse: reuse,
 		async onRemove(id) {
 			await request(`/api/media/jobs/${encodeURIComponent(id)}`, { method: "DELETE", auth: true });
 			removeFromHistory(id);
-			creations = creations.filter((c) => c.id !== id);
-			gallery.render(creations);
+			const watched = stage.shown() === id;
+			drop(id);
+			if (watched) strip.focusTitle();
+		},
+		async onStale(id) {
+			const fresh = await ask(id).catch(() => null);
+			if (fresh && !disposed) update(id, fresh);
+		},
+		onClose() {
+			const was = stage.shown();
+			rest();
+			if (was) strip.focusItem(was);
+		},
+	});
+	const strip = createStrip({
+		onOpen(item) {
+			open(item);
+			stage.focus();
+		},
+		onExample: (text) => write(text, kind === "audio" || tab === "chat" ? "video" : kind),
+		async onOlder() {
+			if (next === null) return;
+			const page = await loadCreations(next);
+			if (disposed) return;
+			if (!page) throw new Error("The older creations could not be read.");
+			next = page.next;
+			const fresh = page.items.filter((item) => !creations.some((c) => c.id === item.id));
+			creations = [...creations, ...fresh];
+			for (const c of fresh) if (c.status === "running") schedule(c.id, false);
+			draw();
 		},
 	});
 
+	const draw = () => strip.render(creations, { open: stage.shown(), more: next !== null, examples: known });
+
+	function open(item: Creation) {
+		stage.show(item);
+		draw();
+	}
+
+	/** Nothing open: the stage follows the tab and the camera move. */
+	function rest() {
+		stage.showIdle(kind, selectedCamera());
+		draw();
+	}
+
+	/** The same, unless a creation has the stage. */
+	function idle() {
+		if (stage.shown() === null) rest();
+	}
+
+	function drop(id: string) {
+		creations = creations.filter((c) => c.id !== id);
+		if (stage.shown() === id) rest();
+		else draw();
+		updateGenerate();
+	}
+
 	function update(id: string, patch: Partial<Creation>) {
 		creations = creations.map((c) => (c.id === id ? { ...c, ...patch } : c));
-		gallery.render(creations);
+		// Only what is still being watched changes the stage.
+		const now = creations.find((c) => c.id === id);
+		if (now && stage.shown() === id) stage.show(now);
+		draw();
 		updateGenerate();
 	}
 
 	async function refreshBalance() {
 		const fresh = await loadStudio().catch(() => null);
+		if (disposed) return;
 		if (typeof fresh?.balance === "number") {
 			balance = fresh.balance;
 			showBalance();
@@ -418,28 +498,33 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 
 	const kindOf = (id: string): CreationKind => creations.find((c) => c.id === id)?.kind ?? "video";
 
+	/** Where a creation is now, with a fresh address for its file. */
+	async function ask(id: string): Promise<Creation> {
+		const job = (await (await request(`/api/media/jobs/${encodeURIComponent(id)}`, { auth: true })).json()) as Job;
+		return { ...toCreation(job), id };
+	}
+
 	async function check(id: string, announce: boolean) {
 		timers.delete(id);
 		// A hidden tab doesn't need a video yet. It carries on when it's back.
 		if (document.hidden) return schedule(id, announce);
 		try {
-			const job = (await (await request(`/api/media/jobs/${encodeURIComponent(id)}`, { auth: true })).json()) as Job;
-			if (job.status === "running") return schedule(id, announce);
-			update(id, toCreation(job));
-			if (announce) finished(job);
+			const now = await ask(id);
+			if (disposed) return;
+			if (now.status === "running") return schedule(id, announce);
+			update(id, now);
+			if (announce) finished(now);
 		} catch (error) {
+			if (disposed) return;
 			if (error instanceof ApiError && error.status === 404) {
 				removeFromHistory(id);
-				creations = creations.filter((c) => c.id !== id);
-				gallery.render(creations);
-				updateGenerate();
-				return;
+				return drop(id);
 			}
 			schedule(id, announce);
 		}
 	}
 
-	function finished(job: Job) {
+	function finished(job: Pick<Creation, "kind" | "status">) {
 		const words = WORDS[job.kind];
 		say(ts(job.status === "succeeded" ? words.done : words.failed), job.status === "succeeded" ? "info" : "error");
 		void refreshBalance();
@@ -480,6 +565,15 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		const id = crypto.randomUUID();
 		const aspect = model.aspects ? choice.aspect : undefined;
 		const voice = model.voices ? choice.voice : undefined;
+		const entry = { id, kind: of, prompt: text, model: model.label, credits: model.credits, createdAt: Date.now() };
+		// On the stage at once: some models answer only when they have finished,
+		// and nothing else can start meanwhile.
+		sending = id;
+		creations = [{ ...entry, status: "running", mediaUrl: null }, ...creations];
+		open(creations[0]!);
+		updateGenerate();
+		// On a phone the stage is above the form.
+		if (stage.element.getBoundingClientRect().top < 0) stage.element.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
 		const options = { ...(aspect ? { aspect } : {}), ...(voice ? { voice } : {}) };
 		try {
 			const response = await request("/api/media/generate", {
@@ -488,61 +582,70 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 				body: { id, prompt: text, model: model.id, quotedCredits: model.credits, ...(aspect || voice ? { options } : {}) },
 			});
 			const job = (await response.json()) as Partial<Job>;
-			const entry = { id, kind: of, prompt: text, model: model.label, credits: model.credits, createdAt: Date.now() };
+			sending = null;
+			if (disposed) return null;
 			addToHistory(entry);
-			const now: Creation =
-				job.status === "succeeded" || job.status === "failed"
-					? { ...entry, status: job.status, mediaUrl: job.mediaUrl ?? null }
-					: { ...entry, status: "running", mediaUrl: null };
-			creations = [now, ...creations.filter((c) => c.id !== id)];
 			balance -= model.credits;
 			showBalance();
-			gallery.render(creations);
-			updateGenerate();
-			if (now.status === "running") {
+			if (job.status === "succeeded" || job.status === "failed") {
+				update(id, { status: job.status, mediaUrl: job.mediaUrl ?? null });
+				finished({ kind: of, status: job.status });
+			} else {
 				say(ts(words.working));
 				schedule(id, true);
-			} else {
-				finished({ ...now, label: now.model } as Job);
 			}
 			return null;
 		} catch (error) {
-			updateGenerate();
+			sending = null;
+			if (disposed) return null;
+			drop(id);
 			if (error instanceof ApiError && error.status === 403) return ts("studioBlocked");
 			return error instanceof ApiError ? error.message : t("errorGeneric");
 		}
 	}
 
-	const layout = el("div", "studio-layout");
-	layout.append(shell, gallery.element);
-	root.replaceChildren(toolbar, layout);
+	toolbar.insertBefore(tabs, balancePill);
+	const suite = el("div", "studio-suite");
+	suite.append(toolbar, shell, stage.element, strip.element);
+	root.replaceChildren(suite);
 
-	selectTab("image");
-	countUp();
-	gallery.render(creations);
+	let disposed = false;
+	selectTab("video");
 	// Jobs from earlier visits: the server's list, or if that can't be read,
 	// this browser's history, each asked for where it is now.
 	void loadCreations().then((listed) => {
 		if (disposed) return;
 		if (listed) {
-			const started = creations.filter((c) => !listed.some((l) => l.id === c.id) && timers.has(c.id));
-			creations = [...started, ...listed];
-			gallery.render(creations);
+			const { items } = listed;
+			const started = creations.filter((c) => !items.some((l) => l.id === c.id) && (timers.has(c.id) || c.id === sending || c.status !== "running"));
+			creations = [...started, ...items];
+			next = listed.next;
+			known = true;
+			const watched = creations.find((c) => c.id === stage.shown());
+			if (watched) open(watched);
+			else rest();
 			updateGenerate();
-			for (const c of listed) if (c.status === "running" && !timers.has(c.id)) schedule(c.id, false);
+			for (const c of items) if (c.status === "running" && !timers.has(c.id)) schedule(c.id, false);
 		} else {
-			for (const c of creations) void check(c.id, false);
+			// Not the one being sent: the server may not know it yet, and its
+			// "not found" would let a second one be paid for.
+			for (const c of creations) if (c.status === "running" && c.id !== sending && !timers.has(c.id)) void check(c.id, false);
 		}
 	});
 
-	let disposed = false;
 	const dispose = () => {
 		if (disposed) return;
 		disposed = true;
+		window.removeEventListener("pagehide", leave);
 		for (const timer of timers.values()) clearTimeout(timer);
 		timers.clear();
-		gallery.destroy();
+		stage.destroy();
+		strip.destroy();
 	};
-	window.addEventListener("pagehide", dispose, { once: true });
+	// A page kept for the Back button carries on when it comes back.
+	const leave = (event: PageTransitionEvent) => {
+		if (!event.persisted) dispose();
+	};
+	window.addEventListener("pagehide", leave);
 	return dispose;
 }

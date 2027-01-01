@@ -1,8 +1,7 @@
 /*
  * The Studio page (web/studio.html). The site's fonts and tokens, with no
  * scene. Logical properties only, so Arabic mirrors by itself. Motion is
- * transform and opacity on --ease; the only loop is the sweep on a clip that
- * is rendering, a live state (DESIGN.md section 8).
+ * transform and opacity on --ease; what loops is listed in DESIGN.md "Studio".
  */
 @import "./fonts.css";
 @import "./tokens.css";
@@ -196,7 +195,7 @@
 	-webkit-text-fill-color: transparent;
 }
 
-.studio-dialog-glyph,
+.stage-glyph,
 .studio-chat-glyph {
 	display: grid;
 	place-items: center;
@@ -210,31 +209,38 @@
 	box-shadow: var(--glow-avatar);
 }
 
-/* ── Studio: toolbar and layout ─────────────────────────────────────────── */
+/* ── Studio: the suite ──────────────────────────────────────────────────── */
+
+.studio-suite {
+	display: grid;
+	grid-template: "bar bar" auto "panel stage" minmax(0, 1fr) "strip strip" auto / clamp(20rem, 27vw, 26rem) minmax(0, 1fr);
+	gap: var(--sp-3);
+}
 
 .studio-toolbar {
-	display: flex;
-	flex-wrap: wrap;
+	display: grid;
+	grid-area: bar;
+	grid-template-columns: 1fr minmax(0, 30rem) 1fr;
 	align-items: center;
-	justify-content: space-between;
-	gap: var(--sp-2);
-	margin-block-end: var(--sp-4);
+	gap: var(--sp-3);
 }
 
 .studio-title {
-	font-size: var(--fs-xl);
-	line-height: 1.1;
+	font-size: var(--fs-lg);
+	line-height: 1.2;
 }
 
 .studio-balance {
 	display: inline-flex;
 	align-items: center;
+	justify-self: end;
 	gap: 0.4rem;
 	min-block-size: 40px;
 	padding-inline: var(--sp-3);
 	font-size: var(--fs-sm);
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 	color: var(--text-strong);
 	background: var(--accent-soft);
 	border: 1px solid var(--accent-line);
@@ -245,34 +251,151 @@
 	color: var(--accent-text);
 }
 
-.studio-layout {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-start;
-	gap: var(--sp-4);
+:root[data-view="studio"] body {
+	padding: 0;
+}
+
+.studio-stage {
+	align-self: start;
+}
+
+.stage-view {
+	aspect-ratio: 16 / 10;
+}
+
+/* The whole suite fits the window where there is room for it. */
+@media (min-width: 861px) and (min-height: 720px), (min-width: 1280px) and (min-height: 600px) {
+	.studio-stage {
+		align-self: stretch;
+	}
+
+	.stage-view {
+		aspect-ratio: auto;
+	}
+
+	:root[data-view="studio"] .studio {
+		display: flex;
+		flex-direction: column;
+		block-size: 100dvh;
+		padding-block: var(--sp-2) var(--sp-3);
+	}
+
+	:root[data-view="studio"] .studio-top {
+		margin-block-end: var(--sp-2);
+		padding-block-end: var(--sp-1);
+	}
+
+	:root[data-view="studio"] #studio-root {
+		flex: 1;
+		min-block-size: 0;
+	}
+
+	.studio-suite {
+		block-size: 100%;
+	}
+}
+
+/* A laptop's window: the camera moves matter more than the room around them. */
+@media (min-width: 861px) and (max-height: 820px) {
+	textarea.studio-prompt {
+		min-block-size: 4.75rem;
+	}
+
+	.studio-form .studio-chips {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.studio-chips .studio-chip {
+		flex: none;
+	}
+
+	button.studio-generate {
+		min-block-size: 48px;
+	}
+
+	p.studio-hint[data-kind="info"] {
+		display: none;
+	}
+}
+
+/* Wide enough for the logo, the tabs and the way back to share one row. */
+@media (min-width: 1280px) {
+	:root[data-view="studio"] .studio {
+		position: relative;
+	}
+
+	:root[data-view="studio"] .studio-top {
+		position: absolute;
+		inset-block-start: var(--sp-2);
+		inset-inline: clamp(var(--sp-3), 3vw, 2.25rem);
+		min-block-size: 54px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	.studio-toolbar {
+		padding-inline: 11.5rem;
+		margin-inline: 0;
+		grid-template-columns: 1fr 30rem 1fr;
+	}
+
+	/* The logo's row must not cover the tabs. */
+	:root[data-view="studio"] .studio-top {
+		pointer-events: none;
+	}
+
+	:root[data-view="studio"] .studio-top > a {
+		pointer-events: auto;
+	}
 }
 
 /* ── Create panel ───────────────────────────────────────────────────────── */
 
 .studio-panel {
-	display: grid;
-	gap: var(--sp-3);
-	flex: 1 1 22rem;
-	max-inline-size: 28rem;
+	display: flex;
+	flex-direction: column;
+	grid-area: panel;
+	gap: var(--sp-1);
+	min-block-size: 0;
 	padding: var(--sp-3);
 	background: var(--surface);
-	backdrop-filter: var(--blur-panel);
-	-webkit-backdrop-filter: var(--blur-panel);
 	border: 1px solid var(--line);
 	border-radius: var(--r-lg);
-	box-shadow: var(--shadow-composer);
 }
 
-@media (min-width: 64rem) {
-	.studio-panel {
-		position: sticky;
-		inset-block-start: var(--sp-3);
-	}
+.studio-tabpanel,
+.studio-form {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--sp-2);
+	min-block-size: 0;
+}
+
+.studio-form[hidden] {
+	display: none;
+}
+
+.studio-fields {
+	flex: 1;
+	min-block-size: 0;
+	/* Room for the focus rings and glows the scroller would cut off. */
+	margin: -6px;
+	padding: 6px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	/* The fade says there is more below. */
+	mask-image: linear-gradient(#000 calc(100% - 1.75rem), transparent);
+	padding-block-end: 1.75rem;
+}
+
+.studio-go {
+	display: grid;
+	gap: 0.4rem;
 }
 
 .studio-tabs {
@@ -281,29 +404,26 @@
 	gap: 4px;
 	padding: 4px;
 	background: var(--surface-sunken);
-	border-radius: var(--r-md);
+	border: 1px solid var(--line);
+	border-radius: var(--r-pill);
 }
 
 .studio-tab {
-	display: grid;
-	justify-items: center;
-	gap: 0.2rem;
-	align-content: center;
-	min-block-size: 72px;
-	padding: var(--sp-1) 0.25rem;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	min-block-size: 44px;
+	padding-inline: 0.5rem;
 	font: inherit;
 	font-size: var(--fs-sm);
 	font-weight: 600;
 	color: var(--text-dim);
 	cursor: pointer;
 	background: none;
-	border: 1px solid transparent;
-	border-radius: var(--r-sm);
+	border: 0;
+	border-radius: var(--r-pill);
 	transition: color var(--dur-state) var(--ease), background-color var(--dur-state) var(--ease);
-}
-
-.studio-tab .icon {
-	font-size: 1.25rem;
 }
 
 .studio-tab:hover {
@@ -313,13 +433,13 @@
 .studio-tab[aria-selected="true"] {
 	color: var(--on-accent);
 	background: var(--mode-active);
-	border-color: var(--line-strong);
 }
 
-
-.studio-tabpanel,
 .studio-fields {
 	display: grid;
+	/* A row that scrolls sideways would otherwise be squeezed flat. */
+	grid-auto-rows: max-content;
+	align-content: start;
 	gap: var(--sp-3);
 }
 
@@ -342,7 +462,7 @@
 
 .studio-prompt {
 	inline-size: 100%;
-	min-block-size: 8rem;
+	min-block-size: 6.5rem;
 	padding: var(--sp-2);
 	font: inherit;
 	font-size: var(--fs-md);
@@ -384,8 +504,17 @@
 	gap: var(--sp-1);
 }
 
-.is-camera .studio-choice-list {
+.is-camera .camera-picker {
 	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.is-camera legend {
+	margin-block-end: var(--sp-1);
+}
+
+.is-camera .camera-added {
+	min-block-size: 2.9em;
+	margin-block-start: var(--sp-2);
 }
 
 .is-voices .studio-choice-list {
@@ -548,10 +677,6 @@
 	color: var(--text-faint);
 }
 
-.studio-hint {
-	margin-block-start: calc(var(--sp-3) * -0.5);
-}
-
 .studio-status:empty {
 	display: none;
 }
@@ -573,7 +698,8 @@
 	display: grid;
 	grid-template-rows: minmax(0, 1fr) auto;
 	gap: var(--sp-2);
-	block-size: min(36rem, 70dvh);
+	flex: 1;
+	min-block-size: 0;
 	animation: studio-rise var(--dur-reveal) var(--ease);
 }
 
@@ -756,197 +882,189 @@
 	cursor: default;
 }
 
-/* ── Creations ──────────────────────────────────────────────────────────── */
+/* ── Stage ─────────────────────────────────────────────────────────────── */
 
-.studio-gallery {
+.studio-stage {
 	display: grid;
-	gap: var(--sp-3);
-	flex: 999 1 32rem;
+	grid-area: stage;
+	grid-template-rows: minmax(0, 1fr) auto;
+	gap: var(--sp-2);
 	min-inline-size: 0;
+	min-block-size: 0;
 }
 
-.studio-gallery-title {
-	font-family: var(--display);
-	font-size: var(--fs-lg);
-	color: var(--text-strong);
+.studio-stage h2:focus,
+.strip-title:focus {
+	outline: none;
 }
 
-.studio-gallery-lead {
-	font-size: var(--fs-sm);
-	color: var(--text-dim);
-}
-
-.studio-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-	gap: var(--sp-3);
-	list-style: none;
-}
-
-.studio-empty {
-	padding: 3rem var(--sp-3);
-	text-align: center;
-	color: var(--text-dim);
-	border: 1px dashed var(--line-strong);
-	border-radius: var(--r-lg);
-}
-
-.studio-card {
+.stage-view {
 	position: relative;
-	display: block;
-	inline-size: 100%;
-	aspect-ratio: 16 / 9;
-	padding: 0;
 	overflow: hidden;
-	font: inherit;
-	color: var(--text-strong);
-	text-align: start;
-	background: var(--surface-solid);
-	border: 1px solid var(--line);
-	border-radius: var(--r-md);
-	animation: studio-rise var(--dur-reveal) var(--ease);
-	transition: transform var(--dur-reveal) var(--ease), box-shadow var(--dur-reveal) var(--ease);
+	background: var(--film-bg);
+	border-radius: var(--r-lg);
+	box-shadow: var(--glow-stage);
 }
 
-button.studio-card {
-	cursor: pointer;
-}
-
-button.studio-card:hover {
-	transform: translateY(-3px);
-	box-shadow: var(--glow-card-hover);
-}
-
-.studio-card-video,
-.studio-card-image {
+.stage-sample,
+.stage-media,
+.stage-blocks,
+.stage-sample > * {
 	position: absolute;
 	inset: 0;
 	inline-size: 100%;
 	block-size: 100%;
+}
+
+.stage-sample > * {
 	object-fit: cover;
-	transition: transform 2400ms var(--ease);
 }
 
-button.studio-card:hover .studio-card-video,
-button.studio-card:hover .studio-card-image {
-	transform: scale(1.06);
-}
-
-.studio-pill {
-	position: absolute;
-	inset-block-start: var(--sp-1);
-	inset-inline-start: var(--sp-1);
-	padding: 0.15rem var(--sp-1);
-	font-size: var(--fs-xs);
-	font-weight: 600;
-	color: var(--text-strong);
-	background: var(--surface-plate);
-	backdrop-filter: var(--blur-plate);
-	-webkit-backdrop-filter: var(--blur-plate);
-	border-radius: var(--r-pill);
-}
-
-.studio-pill.is-live {
-	color: var(--accent-text);
-}
-
-.studio-card-play {
-	position: absolute;
-	inset-block-end: var(--sp-1);
-	inset-inline-end: var(--sp-1);
-	display: grid;
-	place-items: center;
-	inline-size: 40px;
-	block-size: 40px;
-	color: var(--text-strong);
-	background: var(--surface-plate);
-	backdrop-filter: var(--blur-plate);
-	-webkit-backdrop-filter: var(--blur-plate);
-	border-radius: 50%;
-	transition: opacity var(--dur-state) var(--ease);
-}
-
-.studio-card-overlay {
-	position: absolute;
-	inset: 0;
-	display: flex;
-	flex-direction: column;
-	justify-content: flex-end;
-	gap: 0.2rem;
-	padding: var(--sp-2);
-	padding-inline-end: 3.75rem;
-	background: linear-gradient(transparent 35%, rgb(var(--scrim-rgb) / 0.9));
+.stage-sample canvas {
 	opacity: 0;
-	transition: opacity var(--dur-reveal) var(--ease);
+	transition: opacity var(--dur-panel) var(--ease);
 }
 
-button.studio-card:hover .studio-card-overlay,
-button.studio-card:focus-visible .studio-card-overlay {
+.stage-sample.is-ready canvas {
 	opacity: 1;
 }
 
-.studio-card-prompt {
-	display: -webkit-box;
-	overflow: hidden;
-	font-size: var(--fs-sm);
-	line-height: 1.4;
-	-webkit-line-clamp: 2;
-	-webkit-box-orient: vertical;
+.stage-media {
+	display: grid;
+	gap: var(--sp-3);
+	place-content: center;
+	justify-items: center;
 }
 
-.studio-card-meta {
-	font-size: var(--fs-xs);
+/* Shown whole, whatever its shape. */
+.stage-media > :is(img, video) {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: contain;
+}
+
+.stage-media > .is-filling {
+	object-fit: cover;
+}
+
+.stage-media audio {
+	inline-size: min(28rem, 80cqi, 80vw);
+}
+
+.stage-message {
+	max-inline-size: 24rem;
+	padding: var(--sp-4);
+	text-align: center;
+	color: var(--text);
+}
+
+.stage-blocks {
+	image-rendering: pixelated;
+	pointer-events: none;
+}
+
+.stage-bar {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--sp-3);
+	min-block-size: 44px;
+}
+
+.stage-bar:empty {
+	display: none;
+}
+
+.stage-bar .camera-controls {
+	flex: 1;
+	margin: 0;
+}
+
+.stage-bar .camera-controls[hidden] {
+	display: none;
+}
+
+.stage-about {
+	display: grid;
+	flex: 1;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 0.35rem var(--sp-3);
+	min-inline-size: 0;
+}
+
+.stage-prompt {
+	max-block-size: 3em;
+	overflow-y: auto;
+	line-height: 1.5;
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+	scrollbar-width: thin;
+}
+
+.stage-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.2rem var(--sp-3);
+	font-size: var(--fs-sm);
+}
+
+.stage-facts > div {
+	display: flex;
+	gap: 0.4rem;
+}
+
+.stage-facts dt {
+	color: var(--text-faint);
+}
+
+.stage-facts dd {
+	margin: 0;
+	color: var(--text);
+}
+
+.stage-about > :is(.stage-prompt, .stage-facts, .studio-fine, .stage-time, .studio-progress) {
+	grid-column: 1;
+}
+
+.stage-time {
+	font-size: var(--fs-sm);
+	font-variant-numeric: tabular-nums;
 	color: var(--text-dim);
 }
 
-/* Audio has no picture: the brand gradient, a glyph and the prompt. */
-.studio-card.is-audio {
-	color: var(--on-accent);
-	background: var(--mode-active), var(--surface-solid);
-}
-
-.studio-card-glyph {
-	position: absolute;
-	inset: 0;
-	display: grid;
-	place-items: center;
-	padding-block-end: var(--sp-4);
-	font-size: 2.25rem;
-	opacity: 0.9;
-}
-
-.studio-card.is-audio .studio-card-overlay {
-	background: none;
-	opacity: 1;
-}
-
-.studio-card.is-running {
-	color: var(--on-accent);
-	border-color: var(--accent-line);
-	background: var(--mode-active), var(--surface-solid);
-}
-
-/* White on the brand gradient in both themes, as on the active tab. */
-.studio-card.is-running .studio-card-meta,
-.studio-card.is-audio .studio-card-meta {
-	color: inherit;
-	opacity: 0.85;
-}
-
-.studio-card-sweep {
-	position: absolute;
-	inset: 0;
-	background: linear-gradient(100deg, transparent 30%, var(--accent-soft) 50%, transparent 70%);
-	animation: studio-sweep 1.6s linear infinite;
-}
-
-.studio-card-body {
-	position: absolute;
-	inset-inline: 0;
-	inset-block-end: 0;
-	display: grid;
+.stage-actions {
+	display: flex;
+	flex-wrap: wrap;
+	grid-row: 1 / span 3;
+	grid-column: 2;
+	align-items: center;
+	align-self: start;
+	justify-content: flex-end;
 	gap: var(--sp-1);
-	padding: var(--sp-2);
+	max-inline-size: 34rem;
+	font-size: var(--fs-sm);
+}
+
+.stage-actions .studio-primary {
+	min-block-size: 44px;
+	font-size: var(--fs-sm);
+	border-radius: var(--r-sm);
+}
+
+.stage-actions .studio-delete,
+.stage-error,
+.strip-problem {
+	color: var(--danger);
+}
+
+.stage-error:empty,
+.strip-problem:empty {
+	display: none;
+}
+
+.stage-close {
+	flex: none;
 }
 
 .studio-progress {
@@ -969,125 +1087,234 @@ button.studio-card:focus-visible .studio-card-overlay {
 	animation: studio-indeterminate 1.4s var(--ease) infinite;
 }
 
-.studio-card.is-failed {
-	border-style: dashed;
-	background: var(--surface-sunken);
+/* ── Filmstrip ──────────────────────────────────────────────────────────── */
+
+.studio-strip {
+	grid-area: strip;
+	min-inline-size: 0;
 }
 
-.studio-card.is-failed .studio-card-meta {
-	color: var(--danger);
-}
-
-.studio-card-remove {
-	position: absolute;
-	inset-block-start: var(--sp-1);
-	inset-inline-end: var(--sp-1);
-	inline-size: 36px;
-	block-size: 36px;
-}
-
-/* ── Details dialog ─────────────────────────────────────────────────────── */
-
-.studio-dialog {
-	inline-size: min(70rem, calc(100vw - 2rem));
-	max-block-size: calc(100dvh - 2rem);
-	margin: auto;
-	padding: 0;
-	overflow: auto;
-	color: var(--text);
-	background: var(--surface-solid);
-	border: 1px solid var(--line-strong);
-	border-radius: var(--r-lg);
-	box-shadow: var(--shadow-toast);
-}
-
-.studio-dialog[open] {
+.strip-head {
 	display: flex;
 	flex-wrap: wrap;
-	animation: studio-rise var(--dur-panel) var(--ease);
-}
-
-.studio-dialog::backdrop {
-	background: rgb(var(--scrim-rgb) / 0.78);
-	backdrop-filter: blur(10px);
-}
-
-.studio-dialog-stage {
-	flex: 999 1 30rem;
-	min-inline-size: 0;
-	background: var(--bg-deep);
-}
-
-.studio-dialog-stage:has(audio) {
-	display: grid;
-	place-items: center;
-	align-content: center;
-	gap: var(--sp-3);
-	padding: var(--sp-4) var(--sp-3);
-}
-
-.studio-dialog-audio {
-	inline-size: min(100%, 28rem);
-}
-
-.studio-dialog-video,
-.studio-dialog-image {
-	display: block;
-	inline-size: 100%;
-	block-size: 100%;
-	max-block-size: 80dvh;
-	object-fit: contain;
-}
-
-.studio-dialog-side {
-	display: flex;
-	flex: 1 1 18rem;
-	flex-direction: column;
-	gap: var(--sp-3);
-	padding: var(--sp-4);
-}
-
-.studio-dialog-head {
-	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: var(--sp-2);
-}
-
-.studio-dialog-title {
-	font-size: var(--fs-md);
-	color: var(--text-strong);
-}
-
-.studio-dialog-prompt {
-	line-height: 1.55;
-	overflow-wrap: anywhere;
-}
-
-.studio-facts {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: var(--sp-1);
+	gap: 0 var(--sp-2);
+	min-block-size: 44px;
 	font-size: var(--fs-sm);
 }
 
-.studio-facts dt {
-	color: var(--text-faint);
-}
-
-.studio-facts dd {
-	grid-row: 2;
+.strip-title {
+	font-size: var(--fs-md);
 	font-weight: 600;
+	color: var(--text-strong);
 }
 
-.studio-dialog-actions .studio-delete {
-	color: var(--danger);
+.strip-lead,
+.strip-empty {
+	color: var(--text-dim);
 }
 
-.studio-dialog-actions {
-	display: grid;
+.strip-older {
+	margin-inline-start: auto;
+}
+
+.strip-list {
+	display: flex;
 	gap: var(--sp-1);
-	margin-block-start: auto;
+	margin: 0;
+	padding: 4px 4px var(--sp-1);
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	list-style: none;
+	scrollbar-color: var(--scrollbar-hover) transparent;
+	scrollbar-width: thin;
+}
+
+.strip-list[hidden] {
+	display: none;
+}
+
+.strip-list > li {
+	flex: none;
+}
+
+.strip-item {
+	position: relative;
+	display: block;
+	inline-size: 9.5rem;
+	aspect-ratio: 16 / 9;
+	padding: 0;
+	overflow: hidden;
+	font: inherit;
+	font-size: var(--fs-xs);
+	text-align: start;
+	color: var(--text-strong);
+	cursor: pointer;
+	background: var(--surface-solid);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--r-sm);
+	transition: border-color var(--dur-state) var(--ease);
+}
+
+.strip-item:hover {
+	border-color: var(--accent-text);
+}
+
+.strip-item[aria-current] {
+	box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+
+.strip-item:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.strip-item :is(img, video) {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: cover;
+}
+
+.strip-glyph {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	padding-block-end: 1.2rem;
+	font-size: 1.5rem;
+	color: var(--accent-text);
+}
+
+.strip-note {
+	position: absolute;
+	inset-block-start: 6px;
+	inset-inline-start: 6px;
+	padding: 0.05rem 0.45rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	background: var(--film-plate);
+	border-radius: var(--r-pill);
+}
+
+.strip-prompt {
+	position: absolute;
+	inset-inline: 0;
+	inset-block-end: 0;
+	padding: 1.1rem 0.5rem 0.35rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	background: linear-gradient(transparent, rgb(var(--film-shade-rgb) / 0.9) 60%);
+}
+
+.strip-item.is-running {
+	background: var(--mode-active);
+}
+
+.strip-item.is-failed {
+	color: var(--text-dim);
+	border-style: dashed;
+}
+
+.strip-older[aria-disabled="true"] {
+	cursor: progress;
+	opacity: 0.6;
+}
+
+/* Narrow windows: the actions go under the words, which keep to one line. */
+@media (min-width: 861px) and (max-width: 1279px) {
+	.stage-about {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.stage-actions {
+		grid-row: auto;
+		grid-column: 1;
+		justify-content: flex-start;
+	}
+
+	.stage-prompt {
+		max-block-size: 1.5em;
+	}
+}
+
+/* ── Phones: tabs, stage, filmstrip, panel ──────────────────────────────── */
+
+@media (max-width: 860px) {
+	/* Whatever takes the focus stops above the fixed Generate. */
+	:root[data-view="studio"] {
+		scroll-padding-block-end: calc(6rem + env(safe-area-inset-bottom));
+	}
+
+	.studio-suite {
+		grid-template: "bar" auto "stage" auto "strip" auto "panel" auto / minmax(0, 1fr);
+		/* Generate is fixed over the end of the page. */
+		padding-block-end: calc(7rem + env(safe-area-inset-bottom));
+	}
+
+	.studio-toolbar {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--sp-2);
+	}
+
+	.studio-tabs {
+		grid-row: 2;
+		grid-column: 1 / -1;
+	}
+
+	.studio-tab {
+		padding-inline: 0.2rem;
+	}
+
+	.studio-stage {
+		scroll-margin-block-start: var(--sp-2);
+	}
+
+	.studio-stage:not([data-state="idle"]) .stage-view {
+		aspect-ratio: 4 / 3;
+		max-block-size: 60svh;
+		inline-size: 100%;
+	}
+
+	.stage-about {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.stage-actions {
+		grid-row: auto;
+		grid-column: 1;
+		justify-content: flex-start;
+	}
+
+	.studio-fields {
+		overflow: visible;
+		mask-image: none;
+	}
+
+	.studio-chip {
+		min-block-size: 44px;
+	}
+
+	.strip-lead,
+	.studio-hint[data-kind="info"] {
+		display: none;
+	}
+
+	.studio-chat {
+		block-size: min(32rem, 70svh);
+	}
+
+	.studio-go {
+		position: fixed;
+		z-index: 5;
+		inset-inline: 0;
+		inset-block-end: 0;
+		padding: var(--sp-2) var(--sp-3) calc(var(--sp-2) + env(safe-area-inset-bottom));
+		background: var(--surface-toast);
+		border-block-start: 1px solid var(--line-strong);
+	}
 }
 
 /* ── Motion ─────────────────────────────────────────────────────────────── */
@@ -1096,15 +1323,6 @@ button.studio-card:focus-visible .studio-card-overlay {
 	from {
 		opacity: 0;
 		transform: translateY(8px);
-	}
-}
-
-@keyframes studio-sweep {
-	from {
-		transform: translateX(calc(-100% * var(--dir-sign)));
-	}
-	to {
-		transform: translateX(calc(100% * var(--dir-sign)));
 	}
 }
 
@@ -1124,9 +1342,5 @@ button.studio-card:focus-visible .studio-card-overlay {
 		animation-duration: 0ms !important;
 		animation-iteration-count: 1 !important;
 		transition-duration: 0ms !important;
-	}
-
-	.studio-card-sweep {
-		display: none;
 	}
 }

@@ -3,7 +3,7 @@
  * decides: a 404 from /api/media/studio means the public page.
  */
 import { ApiError, request } from "../api/client";
-import type { CreationKind } from "./gallery";
+import type { CreationKind } from "./creation";
 
 export interface StudioModel {
 	id: string;

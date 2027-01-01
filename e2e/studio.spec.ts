@@ -8,7 +8,7 @@ const models = [
 	{ id: "aura-voice", label: "Aura voice", kind: "audio", credits: 0, voices: [{ id: "asteria", label: "Asteria" }] },
 ];
 
-async function studio(page: Page, outcome: "succeeded" | "failed" | "teaser" = "succeeded") {
+async function studio(page: Page, outcome: "succeeded" | "failed" | "teaser" = "succeeded", list: (before: number | null) => object = () => ({ jobs: [], next: null })) {
 	const starts: { id: string; model: string; prompt: string; quotedCredits: number }[] = [];
 	const deletes: string[] = [];
 	// Only static assets from the page's own origin can pass through.
@@ -30,7 +30,7 @@ async function studio(page: Page, outcome: "succeeded" | "failed" | "teaser" = "
 			return request.isNavigationRequest() || url.origin === new URL(page.url()).origin ? route.continue() : route.abort();
 		}
 		if (path === "/api/media/studio" && outcome !== "teaser") return route.fulfill({ json: { models, balance: 1000 } });
-		if (path === "/api/media/jobs") return route.fulfill({ json: { jobs: [], next: null } });
+		if (path === "/api/media/jobs") return route.fulfill({ json: list(Number(url.searchParams.get("before")) || null) });
 		if (path === "/api/chat") {
 			expect(request.postDataJSON().studio).toBe(true);
 			const text = 'Try this.\n```studio\n{"model":"flux-schnell","prompt":"A red fox"}\n```';
@@ -100,7 +100,7 @@ test("the demo changes move by keyboard, plays and pauses", async ({ page }) => 
 	await orbit.press("ArrowRight");
 	await expect(page.getByRole("radio", { name: "Crane up" })).toBeChecked();
 	await expect(page.getByRole("img", { name: /camera move: Crane up/ })).toBeVisible();
-	await expect(page.locator(".demo-added")).toContainText("Camera: crane shot rising upward.");
+	await expect(page.locator(".camera-added")).toContainText("Camera: crane shot rising upward.");
 	const slider = page.getByRole("slider", { name: "Position in the move" });
 	// Reduced motion: it rests until asked to play.
 	const resting = await slider.inputValue();
@@ -187,7 +187,7 @@ test("the public page mirrors in Arabic and fits a 390 px phone", async ({ page 
 
 test("arrow keys select Image, Video and Audio and switch the model choices", async ({ page }) => {
 	await studio(page);
-	await page.getByRole("tab", { name: "Image" }).focus();
+	await page.getByRole("tab", { name: "Video", selected: true }).press("ArrowLeft");
 	for (const [index, name] of ["Image", "Video", "Audio"].entries()) {
 		if (index) await page.keyboard.press("ArrowRight");
 		await expect(page.getByRole("tab", { name, selected: true })).toBeFocused();
@@ -196,28 +196,27 @@ test("arrow keys select Image, Video and Audio and switch the model choices", as
 	await expect(page.getByText("Asteria")).toBeVisible();
 });
 
-test("a running clip finishes, opens in Details and is deleted only after confirmation", async ({ page }) => {
+test("a clip is made, watched on the stage and deleted only after confirmation", async ({ page }) => {
 	const { starts, deletes } = await studio(page);
-	await page.getByRole("tab", { name: "Video" }).click();
+	const stage = page.locator(".studio-stage");
+	await expect(stage.locator(".stage-label")).toHaveText("Camera sample");
 	await page.getByRole("textbox").fill("A moving train");
 	await page.getByRole("button", { name: /^Generate/ }).click();
-	await expect(page.getByRole("progressbar")).toBeVisible();
+	await expect(stage.getByRole("progressbar")).toBeVisible();
 	expect(starts).toMatchObject([{ model: "h3-max-turbo", quotedCredits: 55 }]);
-	const card = page.getByRole("button", { name: /Open: A moving train/ });
-	await expect(card).toBeVisible();
-	await card.press("Enter");
-	const dialog = page.getByRole("dialog", { name: "Details" });
-	await expect(dialog.locator("video")).toHaveAttribute("src", new RegExp(starts[0]!.id));
-	const remove = dialog.getByRole("button", { name: "Delete" });
+	await expect(stage.locator("video")).toHaveAttribute("src", new RegExp(starts[0]!.id));
+	const item = page.getByRole("button", { name: /Open: A moving train/ });
+	await expect(item).toBeVisible();
+	const remove = stage.getByRole("button", { name: "Delete" });
 	await remove.click();
-	await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+	await expect(stage.getByRole("button", { name: "Cancel" })).toBeFocused();
 	await page.keyboard.press("Enter");
 	await expect(remove).toBeFocused();
 	expect(deletes).toEqual([]);
 	await remove.click();
 	await remove.click();
-	await expect(dialog).toHaveCount(0);
-	await expect(card).toHaveCount(0);
+	await expect(item).toHaveCount(0);
+	await expect(stage.locator(".stage-label")).toHaveText("Camera sample");
 	await expect(page.locator("#studio-creations-title")).toBeFocused();
 	expect(deletes).toEqual([starts[0]!.id]);
 	expect(await page.evaluate(() => localStorage.getItem("eleenai.studio.history"))).toBe("[]");
@@ -225,6 +224,7 @@ test("a running clip finishes, opens in Details and is deleted only after confir
 
 test("a failed image leaves the form ready to try again", async ({ page }) => {
 	await studio(page, "failed");
+	await page.getByRole("tab", { name: "Image" }).click();
 	await page.getByRole("textbox").fill("A kitten");
 	const generate = page.getByRole("button", { name: /^Generate/ });
 	await generate.click();
@@ -245,12 +245,72 @@ test("Chat proposes without starting a job until Generate", async ({ page }) => 
 	expect(starts).toMatchObject([{ model: "flux-schnell", prompt: "A red fox", quotedCredits: 0 }]);
 });
 
-test("Arabic tabs move right to left and fit a 390 px phone", async ({ page }) => {
-	await page.setViewportSize({ width: 390, height: 844 });
+test("without WebGL the studio shows a still of the move and still generates", async ({ page }) => {
+	await page.addInitScript(() => Reflect.deleteProperty(window, "WebGL2RenderingContext"));
+	const { starts } = await studio(page);
+	await page.getByRole("radio", { name: "FPV" }).check({ force: true });
+	await expect(page.locator(".stage-sample img")).toHaveAttribute("src", /fpv/);
+	await expect(page.locator(".studio-stage canvas")).toHaveCount(0);
+	await page.getByRole("textbox").fill("A canyon");
+	await page.getByRole("button", { name: /^Generate/ }).click();
+	await expect(page.getByRole("progressbar")).toBeVisible();
+	expect(starts[0]!.prompt).toBe("A canyon. Camera: fast FPV drone fly-through.");
+});
+
+test("the keyboard alone can choose a move, generate, close the clip and open it again", async ({ page }) => {
+	const { starts } = await studio(page);
+	await page.getByRole("textbox").focus();
+	await page.keyboard.type("A lighthouse");
+	await page.getByRole("radio", { name: "Static" }).focus();
+	await page.keyboard.press("ArrowRight");
+	await expect(page.getByText("Camera: slow dolly in.")).toBeVisible();
+	await page.getByRole("button", { name: /^Generate/ }).press("Enter");
+	const stage = page.locator(".studio-stage");
+	await expect(stage.locator("video")).toBeAttached();
+	expect(starts[0]!.prompt).toBe("A lighthouse. Camera: slow dolly in.");
+	await stage.getByRole("button", { name: "Close" }).press("Enter");
+	const item = page.getByRole("button", { name: /Open: A lighthouse/ });
+	await expect(item).toBeFocused();
+	await page.keyboard.press("Enter");
+	await expect(stage.locator("video")).toBeAttached();
+	await expect(page.locator("#studio-stage-title")).toBeFocused();
+});
+
+test("a long list scrolls sideways by wheel and loads the older ones", async ({ page }) => {
+	const jobs = (from: number, count: number) =>
+		Array.from({ length: count }, (_, i) => ({ id: `job-${from - i}`, kind: "image", status: "failed", mediaUrl: null, prompt: `Picture ${from - i}`, label: "Flux", credits: 0, createdAt: from - i }));
+	await studio(page, "succeeded", (before) => (before ? { jobs: jobs(before - 1, 12), next: null } : { jobs: jobs(60, 48), next: 13 }));
+	const items = page.locator(".strip-item[data-id]");
+	await expect(items).toHaveCount(48);
+	const list = page.locator(".strip-list");
+	await list.hover();
+	await page.mouse.wheel(0, 400);
+	await expect.poll(() => list.evaluate((node) => node.scrollLeft)).toBeGreaterThan(200);
+	await page.getByRole("button", { name: "Load older" }).click();
+	await expect(items).toHaveCount(60);
+	await expect(page.getByRole("button", { name: "Load older" })).toBeHidden();
+});
+
+for (const [lang, generate] of [["en", /^Generate/], ["ar", /^إنشاء/]] as const) {
+	test(`the studio fits a 390 px phone, with Generate in reach (${lang})`, async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.addInitScript((value) => localStorage.setItem("eleen.lang", value), lang);
+		await studio(page);
+		await expect(page.getByRole("button", { name: generate })).toBeInViewport({ ratio: 1 });
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+		// Generate is pressed from the bottom of the form; the stage comes back into view.
+		await page.getByRole("textbox").fill("A boat");
+		await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+		await page.getByRole("button", { name: generate }).click();
+		await expect(page.getByRole("progressbar")).toBeInViewport();
+	});
+}
+
+test("Arabic tabs move right to left", async ({ page }) => {
 	await page.addInitScript(() => localStorage.setItem("eleen.lang", "ar"));
 	await studio(page);
 	await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-	await page.getByRole("tab", { name: "صورة" }).press("ArrowLeft");
+	await page.getByRole("tab", { name: "صورة" }).click();
+	await page.keyboard.press("ArrowLeft");
 	await expect(page.getByRole("tab", { name: "فيديو", selected: true })).toBeFocused();
-	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
