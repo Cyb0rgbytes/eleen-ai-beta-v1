@@ -1,0 +1,766 @@
+/*
+ * Studio's public page (web/studio.html): the scroll film, the camera demo
+ * and the closing section. DESIGN.md "Studio" lists what this page may do
+ * that the rest of the site may not.
+ *
+ * Without .is-live it is an ordinary page: the still, then the moves as a
+ * list. web/src/studio/film/film.ts adds .is-live.
+ */
+
+:root:not([data-view="studio"]) {
+	--film-edge: clamp(1.25rem, 4vw, 3.5rem);
+}
+
+:root:not([data-view="studio"]) body {
+	padding: 0;
+	/* clip, not hidden: a scroll container here would break the pinned film. */
+	overflow-x: clip;
+	background: var(--bg);
+}
+
+:root:not([data-view="studio"]) .studio {
+	position: relative;
+	max-inline-size: none;
+	padding: 0;
+}
+
+:root:not([data-view="studio"]) .studio-top {
+	position: absolute;
+	z-index: 1;
+	inset-block-start: 0;
+	inset-inline: 0;
+	margin: 0;
+	padding: 1.25rem var(--film-edge);
+	border: 0;
+}
+
+:root:not([data-view="studio"]) .studio-back-link {
+	color: var(--text-strong);
+	background: var(--film-plate);
+}
+
+/* An invited account waits for the studio on a plain page. */
+:root[data-view="studio"] .public {
+	display: none;
+}
+
+/* The HTML is in English until public.ts has translated it. */
+:root[lang="ar"] .public:not(.is-translated) [data-ts] {
+	visibility: hidden;
+}
+
+/* ── The page as a list ─────────────────────────────────────────────────── */
+
+.film {
+	position: relative;
+}
+
+.film-pin {
+	position: relative;
+	background: var(--bg);
+}
+
+.film-poster {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline: 0;
+	inline-size: 100%;
+	block-size: 100svh;
+	object-fit: cover;
+}
+
+/* Physical: it follows the picture. The text side is darkened. */
+.film-shade {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline: 0;
+	block-size: 100svh;
+	pointer-events: none;
+	background:
+		linear-gradient(90deg, rgb(var(--film-shade-rgb) / 0.78), rgb(var(--film-shade-rgb) / 0) 52%),
+		linear-gradient(0deg, rgb(var(--film-shade-rgb) / 0.82), rgb(var(--film-shade-rgb) / 0) 36%);
+}
+
+:root[dir="rtl"] .film-shade {
+	background:
+		linear-gradient(270deg, rgb(var(--film-shade-rgb) / 0.78), rgb(var(--film-shade-rgb) / 0) 52%),
+		linear-gradient(0deg, rgb(var(--film-shade-rgb) / 0.82), rgb(var(--film-shade-rgb) / 0) 36%);
+}
+
+.film-opening {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: flex-end;
+	block-size: 100svh;
+	min-block-size: 30rem;
+	padding: 6rem var(--film-edge) clamp(3rem, 10vh, 6rem);
+}
+
+.film-text :is(h1, h2),
+.demo h2,
+.film-end h2 {
+	font-family: var(--display);
+	letter-spacing: -0.035em;
+	color: var(--text-strong);
+	text-wrap: balance;
+}
+
+:root[lang="ar"] :is(.film-text, .demo, .film-end) :is(h1, h2) {
+	line-height: 1.25;
+	letter-spacing: 0;
+}
+
+.film-text h1 {
+	max-inline-size: 10ch;
+	margin-block-start: var(--sp-2);
+	font-size: clamp(2.9rem, 6.6vw, 6.4rem);
+	font-weight: 680;
+	line-height: 0.96;
+}
+
+.film-text p {
+	max-inline-size: 28rem;
+	font-size: clamp(1rem, 1.25vw, 1.2rem);
+	color: var(--film-text);
+}
+
+.film-opening p {
+	margin-block-start: 1.4rem;
+}
+
+.film-text .film-cue {
+	margin-block-start: 0.2rem;
+}
+
+/* Only true of the film. */
+.public:not(.is-live) .film-cue {
+	display: none;
+}
+
+.film-moves {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+	gap: 2.5rem var(--sp-4);
+	max-inline-size: 78rem;
+	margin-inline: auto;
+	padding: clamp(3rem, 8vh, 5rem) var(--film-edge);
+	list-style: none;
+}
+
+.film-moves h2 {
+	margin-block: var(--sp-2) 0.25rem;
+	font-size: var(--fs-xl);
+	font-weight: 650;
+}
+
+.film-moves p {
+	font-size: var(--fs-md);
+}
+
+.film-still {
+	display: block;
+	inline-size: 100%;
+	block-size: auto;
+	border-radius: var(--r-md);
+}
+
+.film-words {
+	margin-block-start: 0.4rem;
+	color: var(--text-dim);
+}
+
+:is(.film-words, .demo-added) bdi {
+	color: var(--accent-text);
+}
+
+/* ── The film ───────────────────────────────────────────────────────────── */
+
+.is-live .film-pin {
+	position: sticky;
+	inset-block-start: 0;
+	block-size: 100svh;
+	overflow: hidden;
+}
+
+.film-canvas {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	opacity: 0;
+	transition: opacity 600ms var(--ease);
+}
+
+.is-ready .film-canvas {
+	opacity: 1;
+}
+
+/* The canvas is on the demo's stage now; don't show the opening still behind it. */
+.is-docked .film-poster {
+	visibility: hidden;
+}
+
+.is-live .film-moves {
+	display: block;
+	max-inline-size: none;
+	margin: 0;
+	padding: 0;
+	position: static;
+}
+
+.is-live .film-text {
+	position: absolute;
+	display: block;
+	inset-inline-start: var(--film-edge);
+	inset-block: auto clamp(9.5rem, 23vh, 13rem);
+	inline-size: min(40rem, 84vw);
+	block-size: auto;
+	min-block-size: 0;
+	padding: 0;
+	pointer-events: none;
+}
+
+.is-live .film-moves .film-text {
+	opacity: 0;
+}
+
+.is-live .film-moves h2 {
+	margin: 0;
+	font-size: clamp(3.4rem, 9.5vw, 9rem);
+	font-weight: 700;
+	line-height: 0.92;
+	letter-spacing: -0.045em;
+}
+
+.is-live .film-moves p {
+	margin-block-start: 1.2rem;
+	font-size: clamp(1rem, 1.25vw, 1.2rem);
+}
+
+:root[lang="ar"] .is-live .film-moves h2 {
+	line-height: 1.2;
+	letter-spacing: 0;
+}
+
+.is-live .film-still {
+	display: none;
+}
+
+/* The prompt bar types these on screen; here they stay for screen readers. */
+.is-live .film-moves .film-words {
+	position: absolute;
+	margin: 0;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.film-bar,
+.film-stops,
+.film-pause {
+	opacity: var(--shown, 1);
+}
+
+.film-bar {
+	position: absolute;
+	inset-inline-start: var(--film-edge);
+	inset-block-end: clamp(1.5rem, 5vh, 3rem);
+	display: flex;
+	align-items: center;
+	gap: var(--sp-3);
+	inline-size: min(46rem, calc(100% - 2 * var(--film-edge)));
+	padding: 0.6rem;
+	padding-inline-start: 1.3rem;
+	background: var(--film-plate);
+	border: 1px solid var(--film-plate-line);
+	border-radius: var(--r-lg);
+	backdrop-filter: blur(18px) saturate(130%);
+}
+
+.film-bar .studio-primary {
+	flex: none;
+}
+
+.film-prompt {
+	flex: 1;
+	min-inline-size: 0;
+	min-block-size: 2.9em;
+	align-content: center;
+	line-height: 1.45;
+	color: var(--film-text);
+}
+
+.film-direction {
+	font-weight: 600;
+	color: transparent;
+	background: var(--film-words);
+	background-clip: text;
+	-webkit-background-clip: text;
+}
+
+.film-caret {
+	display: inline-block;
+	inline-size: 2px;
+	block-size: 1.1em;
+	margin-inline-start: 2px;
+	vertical-align: -0.18em;
+	background: var(--accent-2);
+	animation: film-blink 1.1s steps(1) infinite;
+}
+
+@keyframes film-blink {
+	50% {
+		opacity: 0;
+	}
+}
+
+.film-stops {
+	position: absolute;
+	inset-inline-end: clamp(1.25rem, 3vw, 2.75rem);
+	inset-block: 0;
+	display: grid;
+	align-content: center;
+	gap: 0.4rem;
+	pointer-events: none;
+}
+
+.film-stops:not(.is-on) {
+	opacity: 0;
+}
+
+.film-stop {
+	position: relative;
+	inline-size: clamp(4.6rem, 11.5vh, 6.8rem);
+	aspect-ratio: 16 / 9;
+	padding: 0;
+	overflow: hidden;
+	color: var(--text-strong);
+	background: none;
+	border: 0;
+	border-radius: 0.5rem;
+	opacity: 0.8;
+	transform: scale(0.9);
+	transition: opacity var(--dur-panel) var(--ease), transform var(--dur-panel) var(--ease);
+}
+
+.film-stops.is-on .film-stop {
+	pointer-events: auto;
+}
+
+.film-stop:hover,
+.film-stop[aria-current] {
+	opacity: 1;
+}
+
+.film-stop[aria-current] {
+	box-shadow: 0 0 0 2px var(--accent);
+	transform: scale(1.08);
+}
+
+.film-stop img,
+.camera-option img {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: cover;
+}
+
+.film-stop span,
+.camera-option span {
+	position: absolute;
+	inset-inline: 0;
+	inset-block-end: 0;
+	padding: 1rem 0.5rem 0.25rem;
+	font-size: var(--fs-xs);
+	font-weight: 600;
+	text-align: start;
+	background: linear-gradient(transparent, rgb(var(--film-shade-rgb) / 0.95) 60%);
+}
+
+.film-pause {
+	position: absolute;
+	inset-inline-end: clamp(1.25rem, 3vw, 2.75rem);
+	inset-block-end: clamp(1.5rem, 5vh, 3rem);
+	display: grid;
+	place-items: center;
+	inline-size: 44px;
+	block-size: 44px;
+	color: var(--text-strong);
+	background: var(--film-plate);
+	border: 1px solid var(--film-plate-line);
+	border-radius: var(--r-pill);
+}
+
+.film-light {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+
+/* ── The demo ───────────────────────────────────────────────────────────── */
+
+.demo,
+.film-end {
+	max-inline-size: 88rem;
+	margin-inline: auto;
+	padding: clamp(3rem, 9vh, 6rem) var(--film-edge);
+}
+
+.demo h2,
+.film-end h2 {
+	font-size: clamp(2.2rem, 4.4vw, 4rem);
+	font-weight: 680;
+	line-height: 1;
+}
+
+.demo h2:focus {
+	outline: none;
+}
+
+.demo-lead {
+	max-inline-size: 34rem;
+	margin-block: var(--sp-2) var(--sp-4);
+	color: var(--text-dim);
+}
+
+.demo-body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+	gap: var(--sp-4) 1.75rem;
+	align-items: start;
+}
+
+.demo-view {
+	/* The whole stage and its controls fit on one screen. */
+	inline-size: min(100%, calc((100svh - 9rem) * 16 / 9));
+	justify-self: end;
+}
+
+.demo-stage {
+	position: relative;
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	background: var(--film-bg);
+	border-radius: var(--r-lg);
+	box-shadow: var(--glow-stage);
+}
+
+.demo-label {
+	position: absolute;
+	inset-block-start: var(--sp-2);
+	inset-inline-start: var(--sp-2);
+	padding: 0.2rem 0.65rem;
+	font-size: var(--fs-xs);
+	font-weight: 600;
+	color: var(--text-strong);
+	background: var(--film-plate);
+	border-radius: var(--r-pill);
+}
+
+.demo-controls {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-3);
+	margin-block-start: var(--sp-2);
+}
+
+.demo-controls input {
+	--done: 0%;
+	flex: 1;
+	min-inline-size: 0;
+	block-size: 44px;
+	appearance: none;
+	background: none;
+	cursor: pointer;
+}
+
+.demo-controls input::-webkit-slider-runnable-track {
+	block-size: 4px;
+	background: linear-gradient(90deg, var(--accent) var(--done), var(--line-strong) var(--done));
+	border-radius: var(--r-pill);
+}
+
+.demo-controls input::-moz-range-track {
+	block-size: 4px;
+	background: linear-gradient(90deg, var(--accent) var(--done), var(--line-strong) var(--done));
+	border-radius: var(--r-pill);
+}
+
+.demo-controls input::-webkit-slider-thumb {
+	appearance: none;
+	inline-size: 16px;
+	block-size: 16px;
+	margin-block-start: -6px;
+	background: var(--text-strong);
+	border-radius: var(--r-pill);
+}
+
+.demo-controls input::-moz-range-thumb {
+	inline-size: 16px;
+	block-size: 16px;
+	background: var(--text-strong);
+	border: 0;
+	border-radius: var(--r-pill);
+}
+
+.demo-added {
+	min-block-size: 3.2em;
+	margin-block-start: var(--sp-3);
+	font-size: var(--fs-sm);
+	color: var(--text-dim);
+}
+
+.demo-added bdi {
+	display: block;
+	font-weight: 600;
+}
+
+.camera-picker {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--sp-1);
+	min-inline-size: 0;
+	border: 0;
+}
+
+.camera-option {
+	position: relative;
+	aspect-ratio: 1.4;
+	overflow: hidden;
+	color: var(--text-strong);
+	border-radius: var(--r-sm);
+	cursor: pointer;
+}
+
+.camera-option input {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.camera-option img {
+	opacity: 0.55;
+	transition: opacity var(--dur-reveal) var(--ease), transform 800ms var(--ease);
+}
+
+.camera-option:is(:hover, :has(:checked)) img {
+	opacity: 1;
+	transform: scale(1.08);
+}
+
+.camera-option:has(:checked) {
+	box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+
+.camera-option:has(:focus-visible) {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 5px;
+}
+
+.camera-option svg {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline: 0;
+	inline-size: 100%;
+	block-size: 78%;
+	fill: none;
+	stroke: var(--text-strong);
+	stroke-width: 1.6;
+	stroke-linecap: round;
+	pointer-events: none;
+}
+
+.glyph-path {
+	stroke-opacity: 0.45;
+	stroke-dasharray: 1.5 3;
+}
+
+.glyph-dot {
+	fill: var(--accent-2);
+	stroke: none;
+	offset-rotate: 0deg;
+}
+
+.camera-option svg > * {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: 2.4s infinite paused var(--ease);
+}
+
+.camera-option svg > .is-riding {
+	animation-name: glyph-ride;
+	animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.camera-option svg > .is-pushing {
+	animation-name: glyph-push;
+}
+
+.camera-option svg > .is-shaking {
+	animation: glyph-shake 0.9s infinite paused linear;
+}
+
+.camera-option:is(:hover, :focus-within) svg > * {
+	animation-play-state: running;
+}
+
+@keyframes glyph-ride {
+	from {
+		offset-distance: 0%;
+	}
+	to {
+		offset-distance: 100%;
+	}
+}
+
+@keyframes glyph-push {
+	from {
+		transform: scale(0.6);
+	}
+	to {
+		transform: scale(1.35);
+	}
+}
+
+@keyframes glyph-shake {
+	0%,
+	100% {
+		transform: none;
+	}
+	20% {
+		transform: translate(1.5px, -1px) rotate(2deg);
+	}
+	45% {
+		transform: translate(-1px, 1.5px) rotate(-2deg);
+	}
+	70% {
+		transform: translate(1px, 1px) rotate(1deg);
+	}
+}
+
+/* ── The end ────────────────────────────────────────────────────────────── */
+
+.film-end h2 {
+	max-inline-size: 16ch;
+}
+
+.film-end ul {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+	gap: var(--sp-4) 2.5rem;
+	margin-block: 2.5rem;
+	list-style: none;
+}
+
+.film-end li {
+	color: var(--text-dim);
+}
+
+.film-end strong {
+	display: block;
+	margin-block-end: 0.25rem;
+	font-size: var(--fs-lg);
+	font-weight: 600;
+	color: var(--text-strong);
+}
+
+.film-end p {
+	margin-block-end: var(--sp-3);
+	color: var(--text-dim);
+}
+
+.film-end .studio-primary {
+	padding-inline: 1.75rem;
+}
+
+/* ── Phones ─────────────────────────────────────────────────────────────── */
+
+@media (max-width: 860px) {
+	/* The logo and the link share one narrow row. */
+	:root:not([data-view="studio"]) .studio-top {
+		padding-block: var(--sp-2);
+	}
+
+	.is-live .film-shade,
+	:root[dir="rtl"] .is-live .film-shade {
+		background:
+			linear-gradient(180deg, rgb(var(--film-shade-rgb) / 0.94), rgb(var(--film-shade-rgb) / 0.66) 28%, rgb(var(--film-shade-rgb) / 0) 50%),
+			linear-gradient(0deg, rgb(var(--film-shade-rgb) / 0.85), rgb(var(--film-shade-rgb) / 0) 36%);
+	}
+
+	.is-live .film-text {
+		inset-block: 5.25rem auto;
+	}
+
+	.is-live .film-text p:not(.film-cue),
+	.is-live .film-moves p {
+		margin-block-start: 0.9rem;
+	}
+
+	.film-bar {
+		gap: 0.6rem;
+		padding-inline-start: var(--sp-3);
+		font-size: var(--fs-sm);
+	}
+
+	.film-stops {
+		inset-inline: 0;
+		inset-block: auto 8.2rem;
+		display: flex;
+		padding: 0.6rem var(--film-edge);
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.film-stops.is-on {
+		pointer-events: auto;
+	}
+
+	.film-stop {
+		flex: none;
+		inline-size: 5rem;
+	}
+
+	.film-stop,
+	.film-stop[aria-current] {
+		transform: none;
+	}
+
+	.film-pause {
+		inset-block: 4.6rem auto;
+		inset-inline-end: var(--film-edge);
+	}
+
+	.demo-body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.demo-view {
+		inline-size: 100%;
+	}
+
+	.camera-picker {
+		grid-template-columns: repeat(3, 1fr);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.film-caret,
+	.camera-option svg > *,
+	.camera-option svg > .is-shaking {
+		animation: none;
+	}
+
+	.film-canvas,
+	.film-stop,
+	.camera-option img {
+		transition: none;
+	}
+}

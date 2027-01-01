@@ -54,7 +54,8 @@
 		}
 		theme = light ? "light" : "dark";
 	}
-	root.setAttribute("data-theme", theme);
+	/* A page with one look (Studio is dark only) keeps it, whatever is saved. */
+	root.setAttribute("data-theme", root.getAttribute("data-theme-lock") || theme);
 	if (lang === "ar" || lang === "en") {
 		root.lang = lang;
 		root.dir = lang === "ar" ? "rtl" : "ltr";
@@ -106,6 +107,20 @@
 			if (!document.documentElement.hasAttribute("data-booted")) reloadFresh();
 		}, 6000);
 	});
+})();
+
+/* Studio: a browser that has made something there belongs to an invited
+   account, so it waits for the studio instead of flashing the public page.
+   A display hint only: the server still decides (web/src/studio/main.ts). */
+(function () {
+	if (!document.documentElement.hasAttribute("data-theme-lock")) return;
+	try {
+		if ((window.localStorage.getItem("eleenai.studio.history") || "").length > 2) {
+			document.documentElement.setAttribute("data-view", "studio");
+		}
+	} catch (e) {
+		/* Storage unavailable: start on the public page. */
+	}
 })();
 
 /* Errors thrown before web/src/observe has loaded wait here for it. */
