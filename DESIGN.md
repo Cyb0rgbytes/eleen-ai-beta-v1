@@ -277,6 +277,21 @@ Exceptions, for `/studio` only:
 
 The picture and its shading are physical. In Arabic the text and controls mirror and the diver moves to the other side of the frame. Camera words stay English and left to right, since that is what the model receives. The scene lives in `web/src/studio/film/`; its limits (60 KB of our script, 400 KB of pictures) are checked by `scripts/check-bundle-size.mjs`.
 
+### The studio itself (2027-01)
+
+`/studio` for invited accounts is laid out like an editing suite: tabs on top, a panel that says what to make, a **stage** (`stage.ts`) and a **filmstrip** (`strip.ts`). From 861 px wide and 600 px tall it fits the window: the panel's fields scroll inside it and Generate stays below them. On phones the order is tabs, stage, filmstrip, panel, with Generate fixed to the bottom.
+
+The stage shows one thing at a time and its label says what:
+
+- **Camera sample** (Video) or **Example** (Image, Audio) when nothing is open. The sample is always the diver, never the person's own shot.
+- A creation being made: violet blocks (`blocks.ts`), the prompt and the real time so far. Never a percentage, because the providers give none.
+- A finished creation, shown whole and never cropped, with its model, credits, download, "Use prompt again" and Delete. Delete asks first, in the same place, with the focus on Cancel.
+- A failed one, with the reason and that credits came back.
+
+A creation that finishes takes the stage only if it is still the one being watched. The filmstrip keeps its items between draws, so polling never moves the focus, the scroll position or a playing clip. Someone with no creations sees five labelled examples instead.
+
+The four exceptions above apply here too. The camera sample can be paused and rests while it is covered; the blocks hold still with reduced motion. Without WebGL the sample is a still of the chosen move.
+
 ### Toasts
 
 Bottom inline-end, `--surface-solid`, one line, auto-dismiss at 4s with a visible dismiss control. Icons from the inline SVG set, never emoji glyphs; the mojibake incident came from a `charset` header, but emoji in UI strings is not worth the risk in either case.

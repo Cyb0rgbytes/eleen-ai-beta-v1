@@ -54,6 +54,8 @@ export function createStage(options: StageOptions): Stage {
 	const sample = createSample();
 	const media = el("div", "stage-media");
 	const label = el("span", "stage-label");
+	// The heading above says the same.
+	label.setAttribute("aria-hidden", "true");
 	view.append(sample.element, media, label);
 	const bar = el("div", "stage-bar");
 	element.append(title, view, bar);
@@ -145,11 +147,15 @@ export function createStage(options: StageOptions): Stage {
 		return text;
 	}
 
-	const close = () => button("studio-icon-button stage-close", ts("studioClose"), () => options.onClose(), "x");
+	function close(): HTMLButtonElement {
+		const shut = button("studio-icon-button stage-close", ts("studioClose"), () => options.onClose(), "x");
+		shut.lastElementChild!.className = "sr-only";
+		return shut;
+	}
 
 	function showRunning(item: Creation) {
 		blocks = createBlocks();
-		view.append(blocks.element);
+		label.before(blocks.element);
 		blocks.run();
 		const text = about(item);
 		const progress = el("div", "studio-progress");

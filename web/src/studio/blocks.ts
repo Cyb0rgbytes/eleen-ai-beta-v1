@@ -58,7 +58,9 @@ export function createBlocks(): Blocks {
 				const when = noise(x, y) * 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(x * 0.21 + Math.sin(y * 0.17) * 2 + 3));
 				const open = smooth(when - 0.12, when + 0.12, front);
 				const flicker = noise(x + beat, y + beat);
-				const light = flicker * flicker * 0.7;
+				// Slow swells, so it reads as something forming rather than as static.
+				const swell = 0.5 + 0.5 * Math.sin(x * 0.09 + Math.sin(y * 0.11 + beat * 0.05) * 1.8 + beat * 0.07);
+				const light = flicker * flicker * (0.12 + 0.88 * swell * swell);
 				const rim = open * (1 - open) * 1.6;
 				const i = (y * columns + x) * 4;
 				for (let c = 0; c < 3; c++) picture.data[i + c] = dark[c]! + (violet[c]! - dark[c]!) * light + edge[c]! * rim;

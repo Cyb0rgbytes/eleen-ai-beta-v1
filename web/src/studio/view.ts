@@ -345,8 +345,7 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		},
 	});
 	tabPanel.append(panel, chat.element);
-	// Outside the form, so it is also heard while the chat is open.
-	shell.append(tabPanel, status);
+	shell.append(tabPanel);
 
 	function selectTab(next: Tab) {
 		tab = next;
@@ -358,6 +357,8 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 		tabPanel.setAttribute("aria-labelledby", `studio-tab-${next}`);
 		panel.hidden = next === "chat";
 		chat.element.hidden = next !== "chat";
+		// Beside Generate, or under the chat while that hides the form.
+		(next === "chat" ? shell : go).append(status);
 		if (next === "chat") chat.focus();
 		else selectKind(next);
 	}

@@ -78,10 +78,10 @@ export function createStudioChat(options: StudioChatOptions): { element: HTMLEle
 	const element = el("section", "studio-chat");
 	element.setAttribute("aria-label", ts("studioChat"));
 
-	const log = el("ol", "studio-chat-log");
+	const log = el("div", "studio-chat-log");
 	log.setAttribute("role", "log");
 	log.setAttribute("aria-live", "polite");
-	const intro = el("li", "studio-chat-intro");
+	const intro = el("div", "studio-chat-intro");
 	const glyph = el("span", "studio-chat-glyph");
 	glyph.append(icon("chat-circle"));
 	intro.append(glyph, el("strong", undefined, ts("studioChatTitle")), el("span", undefined, ts("studioChatLead")));
@@ -106,8 +106,8 @@ export function createStudioChat(options: StudioChatOptions): { element: HTMLEle
 		log.scrollTop = log.scrollHeight;
 	};
 
-	function bubble(role: Turn["role"], text: string): HTMLLIElement {
-		const item = el("li", `studio-chat-msg is-${role}`);
+	function bubble(role: Turn["role"], text: string): HTMLDivElement {
+		const item = el("div", `studio-chat-msg is-${role}`);
 		const body = el("p", "studio-chat-text", text);
 		body.dir = "auto";
 		item.append(body);
