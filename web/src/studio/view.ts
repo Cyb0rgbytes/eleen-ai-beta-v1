@@ -583,8 +583,8 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 			});
 			const job = (await response.json()) as Partial<Job>;
 			sending = null;
-			addToHistory(entry);
 			if (disposed) return null;
+			addToHistory(entry);
 			balance -= model.credits;
 			showBalance();
 			if (job.status === "succeeded" || job.status === "failed") {
@@ -627,7 +627,9 @@ export function renderStudio(root: HTMLElement, state: StudioState): () => void 
 			updateGenerate();
 			for (const c of items) if (c.status === "running" && !timers.has(c.id)) schedule(c.id, false);
 		} else {
-			for (const c of creations) void check(c.id, false);
+			// Not the one being sent: the server may not know it yet, and its
+			// "not found" would let a second one be paid for.
+			for (const c of creations) if (c.status === "running" && c.id !== sending && !timers.has(c.id)) void check(c.id, false);
 		}
 	});
 

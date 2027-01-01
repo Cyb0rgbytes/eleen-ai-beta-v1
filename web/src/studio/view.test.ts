@@ -514,6 +514,25 @@ describe("the stage and the strip together", () => {
 		await vi.waitFor(() => expect(status()).toContain("Making your video"));
 	});
 
+	it("keeps a job that is being sent when the list fails and the server doesn't know it yet", async () => {
+		let sent = 0;
+		vi.stubGlobal(
+			"fetch",
+			vi.fn((url: URL | string, init?: RequestInit) => {
+				if (init?.method !== "POST") return Promise.resolve(json({}, isList(String(url)) ? 500 : 404));
+				sent++;
+				return new Promise<Response>(() => {});
+			}),
+		);
+		stop = renderStudio(root, state);
+		press("A kitten");
+		for (let i = 0; i < 20; i++) await vi.advanceTimersByTimeAsync(0);
+		expect(cards()).toHaveLength(1);
+		press("A kitten");
+		await vi.advanceTimersByTimeAsync(0);
+		expect(sent).toBe(1);
+	});
+
 	it("survives being kept for the Back button", async () => {
 		stubFetch(() => json({}), () => json({ jobs: [listed("old", 1)], next: null }));
 		stop = renderStudio(root, state);
@@ -564,8 +583,10 @@ describe("the stage and the strip together", () => {
 		stop();
 		const before = vi.getTimerCount();
 		server.answer(json({ status: "succeeded", mediaUrl: fileUrl("x") }));
-		await vi.waitFor(() => expect(readHistory()).toHaveLength(1));
+		await vi.advanceTimersByTimeAsync(0);
 		expect(vi.getTimerCount()).toBe(before);
+		// It may have closed because the person signed out: keep no prompt.
+		expect(readHistory()).toHaveLength(0);
 		expect(stage().querySelector("video")).toBeNull();
 	});
 
